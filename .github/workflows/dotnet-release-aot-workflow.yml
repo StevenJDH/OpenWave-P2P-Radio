@@ -1,0 +1,1025 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_mode:
+        description: 'Generate build artifacts, with the option to create a stable or preview release.'
+        required: true
+        default: artifacts-only
+        type: choice
+        options:
+          - artifacts-only
+          - stable-release
+          - preview-release
+      version:
+        description: 'Optional version override, e.g. 1.0.0.26101. Leave blank to use the project file.'
+        required: false
+        default: ''
+        type: string
+      release_notes_file:
+        description: 'Optional release notes file override. Leave blank to use .github/release-notes/<version>.md if present.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION_FILE: OpenWave.P2P.Radio.slnx
+  PROJECT_FILE: src/OpenWave.Desktop/OpenWave.Desktop.csproj
+  CASTER_PROJECT_FILE: src/OpenWave.Caster/OpenWave.Caster.csproj
+  RELAY_PROJECT_FILE: src/OpenWave.Relay/OpenWave.Relay.csproj
+  DISCOVERY_PROJECT_FILE: src/OpenWave.Discovery/OpenWave.Discovery.csproj
+  MACOS_APP_NAME: OpenWave P2P Radio
+  MACOS_BUNDLE_ID: io.github.stevenjdh.openwave-p2p-radio
+  MACOS_ICON_FILE: src/OpenWave.Desktop/Assets/OpenWave.icns
+
+jobs:
+  # ------------------------------------------------------------
+  # Validate and normalize the requested version and executable names.
+  # ------------------------------------------------------------
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      package_version: ${{ steps.version.outputs.package_version }}
+      assembly_version: ${{ steps.version.outputs.assembly_version }}
+      file_version: ${{ steps.version.outputs.file_version }}
+      tag: ${{ steps.version.outputs.tag }}
+      desktop_app_name: ${{ steps.desktop.outputs.assembly-name }}
+      caster_app_name: ${{ steps.caster.outputs.assembly-name }}
+      relay_app_name: ${{ steps.relay.outputs.assembly-name }}
+      discovery_app_name: ${{ steps.discovery.outputs.assembly-name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
+        with:
+          dotnet-version: '10.0.x'
+          cache-nuget: 'false'
+
+      - name: Resolve version
+        id: version
+        uses: ./.github/actions/resolve-dotnet-version
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          version-override: ${{ inputs.version }}
+
+      - name: Resolve Desktop executable name
+        id: desktop
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.PROJECT_FILE }}
+
+      - name: Resolve Caster executable name
+        id: caster
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.CASTER_PROJECT_FILE }}
+
+      - name: Resolve Relay executable name
+        id: relay
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.RELAY_PROJECT_FILE }}
+
+      - name: Resolve Discovery executable name
+        id: discovery
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.DISCOVERY_PROJECT_FILE }}
+
+  # ------------------------------------------------------------
+  # Windows + Linux
+  #
+  # Native runners are used for each CPU architecture.
+  # ------------------------------------------------------------
+  publish:
+    name: AOT - ${{ matrix.rid }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-latest
+            os: windows
+          - rid: win-arm64
+            runner: windows-11-arm
+            os: windows
+          - rid: linux-x64
+            runner: ubuntu-latest
+            os: linux
+          - rid: linux-arm64
+            runner: ubuntu-26.04-arm
+            os: linux
+
+    runs-on: ${{ matrix.runner }}
+    env:
+      DESKTOP_APP_NAME: ${{ needs.prepare.outputs.desktop_app_name }}
+      CASTER_APP_NAME: ${{ needs.prepare.outputs.caster_app_name }}
+      RELAY_APP_NAME: ${{ needs.prepare.outputs.relay_app_name }}
+      DISCOVERY_APP_NAME: ${{ needs.prepare.outputs.discovery_app_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
+        with:
+          dotnet-version: '10.0.x'
+          linux-aot-prerequisites: 'true'
+          # FFmpeg build dependencies and ICU for non-invariant globalization.
+          linux-extra-packages: libicu-dev build-essential curl zip unzip tar pkg-config file autoconf automake libtool ${{ matrix.rid == 'linux-x64' && 'nasm' || '' }}
+
+      - name: Build RNNoise for Desktop Native AOT
+        shell: pwsh
+        run: ./.github/scripts/prepare-rnnoise.ps1 -Rid "${{ matrix.rid }}"
+
+      - name: Restore or build FFmpeg for Desktop and Caster Native AOT
+        uses: ./.github/actions/prepare-ffmpeg
+        with:
+          rid: ${{ matrix.rid }}
+
+      - name: Publish Desktop Native AOT
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/Desktop/${{ matrix.rid }}
+          executable-name: ${{ env.DESKTOP_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish Caster Native AOT
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.CASTER_PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/Caster/${{ matrix.rid }}
+          executable-name: ${{ env.CASTER_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish Relay Native AOT
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.RELAY_PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/Relay/${{ matrix.rid }}
+          executable-name: ${{ env.RELAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish Discovery Native AOT
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.DISCOVERY_PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/Discovery/${{ matrix.rid }}
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Verify published FFmpeg and package corresponding source
+        shell: pwsh
+        run: ./.github/scripts/prepare-ffmpeg-release.ps1 -Rid "${{ matrix.rid }}" -ReleaseVersion "${{ needs.prepare.outputs.version }}"
+
+      - name: Upload FFmpeg corresponding-source input
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-source-input-${{ matrix.rid }}
+          path: artifacts/ffmpeg-source-inputs/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+      # ----------------------------------------------------------
+      # Package the complete publish output for each application.
+      # ----------------------------------------------------------
+      - name: Create Desktop release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/Desktop/${{ matrix.rid }}
+          executable-name: ${{ env.DESKTOP_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.DESKTOP_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'true'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+          additional-files: THIRD-PARTY-NOTICES.md
+
+      - name: Create Caster release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/Caster/${{ matrix.rid }}
+          executable-name: ${{ env.CASTER_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'true'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+          additional-files: THIRD-PARTY-NOTICES.md
+
+      - name: Create Relay release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/Relay/${{ matrix.rid }}
+          executable-name: ${{ env.RELAY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'true'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+
+      - name: Create Discovery release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/Discovery/${{ matrix.rid }}
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'true'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+
+      - name: Upload release packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: openwave-${{ matrix.rid }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # ------------------------------------------------------------
+  # macOS Universal App Bundle + headless Native AOT packages
+  # ------------------------------------------------------------
+  publish-macos:
+    name: AOT - macOS Universal
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      APP_NAME: ${{ needs.prepare.outputs.desktop_app_name }}
+      CASTER_APP_NAME: ${{ needs.prepare.outputs.caster_app_name }}
+      RELAY_APP_NAME: ${{ needs.prepare.outputs.relay_app_name }}
+      DISCOVERY_APP_NAME: ${{ needs.prepare.outputs.discovery_app_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build RNNoise for macOS (both architectures)
+        shell: pwsh
+        run: |
+          ./.github/scripts/prepare-rnnoise.ps1 -Rid osx-arm64
+          ./.github/scripts/prepare-rnnoise.ps1 -Rid osx-x64
+
+      - name: Install macOS FFmpeg build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          brew install autoconf automake libtool pkg-config nasm
+          # The RNNoise step already exercises Rosetta; require it for FFmpeg as well.
+          arch -x86_64 /usr/bin/true
+
+      - name: Restore or build FFmpeg for macOS arm64
+        uses: ./.github/actions/prepare-ffmpeg
+        with:
+          rid: osx-arm64
+
+      - name: Restore or build FFmpeg for macOS x64
+        uses: ./.github/actions/prepare-ffmpeg
+        with:
+          rid: osx-x64
+
+      # ----------------------------------------------------------
+      # Publish both macOS architectures, for all four applications.
+      # ----------------------------------------------------------
+      - name: Publish macOS Desktop arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/Desktop/osx-arm64
+          executable-name: ${{ env.APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Caster arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.CASTER_PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/Caster/osx-arm64
+          executable-name: ${{ env.CASTER_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Relay arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.RELAY_PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/Relay/osx-arm64
+          executable-name: ${{ env.RELAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Discovery arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.DISCOVERY_PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/Discovery/osx-arm64
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Desktop x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/Desktop/osx-x64
+          executable-name: ${{ env.APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Caster x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.CASTER_PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/Caster/osx-x64
+          executable-name: ${{ env.CASTER_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Relay x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.RELAY_PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/Relay/osx-x64
+          executable-name: ${{ env.RELAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Publish macOS Discovery x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.DISCOVERY_PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/Discovery/osx-x64
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
+          additional-properties: RequireBundledFfmpeg=true
+
+      - name: Verify published FFmpeg and package corresponding source
+        shell: pwsh
+        run: |
+          ./.github/scripts/prepare-ffmpeg-release.ps1 -Rid osx-arm64 -ReleaseVersion "${{ needs.prepare.outputs.version }}"
+          ./.github/scripts/prepare-ffmpeg-release.ps1 -Rid osx-x64 -ReleaseVersion "${{ needs.prepare.outputs.version }}"
+
+      - name: Upload macOS FFmpeg corresponding-source inputs
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-source-input-macos
+          path: artifacts/ffmpeg-source-inputs/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Create universal FFmpeg runtime
+        uses: ./.github/actions/merge-ffmpeg-macos-universal
+        with:
+          arm64-directory: artifacts/ffmpeg/osx-arm64/Native/FFmpeg
+          x64-directory: artifacts/ffmpeg/osx-x64/Native/FFmpeg
+          output-directory: publish/macos-universal/FFmpeg
+
+      - name: Remove thin FFmpeg runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Both applications reuse the merged helper. The generic application
+          # merger must not merge or copy the already validated thin FFmpeg files.
+          for app in Desktop Caster; do
+            for rid in osx-arm64 osx-x64; do
+              rm -rf "publish/$app/$rid/FFmpeg"
+            done
+          done
+
+      # ----------------------------------------------------------
+      # Build OpenWave P2P Radio.app and merge all Mach-O files.
+      # ----------------------------------------------------------
+      - name: Prepare macOS app bundle directory
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! -f "${MACOS_ICON_FILE}" ]]; then
+            echo "::error::Missing macOS icon: ${MACOS_ICON_FILE}"
+            exit 1
+          fi
+
+          rm -rf bundle
+          mkdir -p "bundle/${MACOS_APP_NAME}.app/Contents/Resources"
+
+      - name: Create universal macOS Desktop binaries
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/Desktop/osx-arm64
+          x64-directory: publish/Desktop/osx-x64
+          output-directory: bundle/${{ env.MACOS_APP_NAME }}.app/Contents/MacOS
+          executable-name: ${{ env.APP_NAME }}
+
+      - name: Create universal macOS app bundle
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -euo pipefail
+
+          APP_BUNDLE="bundle/${MACOS_APP_NAME}.app"
+          CONTENTS_DIR="${APP_BUNDLE}/Contents"
+          MACOS_DIR="${CONTENTS_DIR}/MacOS"
+          RESOURCES_DIR="${CONTENTS_DIR}/Resources"
+
+          cp "${MACOS_ICON_FILE}" "${RESOURCES_DIR}/OpenWave.icns"
+
+          # Move the RNNoise license into Resources to avoid bundle signing issues.
+          mv "${MACOS_DIR}/RNNOISE-LICENSE.txt" "${RESOURCES_DIR}/RNNOISE-LICENSE.txt"
+          
+          # Put the shared universal helper and its notices in standard signing locations.
+          mkdir -p "${CONTENTS_DIR}/Helpers"
+          cp -a publish/macos-universal/FFmpeg "${RESOURCES_DIR}/FFmpeg"
+          mv "${RESOURCES_DIR}/FFmpeg/openwave-ffmpeg" "${CONTENTS_DIR}/Helpers/openwave-ffmpeg"
+
+          # Include licensing documentation in the application bundle.
+          cp THIRD-PARTY-NOTICES.md "${RESOURCES_DIR}/"
+          cp LICENSE "${RESOURCES_DIR}/"
+
+          # Your release version is 1.0.0.26101.
+          # macOS marketing version is the three-part 1.0.0.
+          # Use the fourth component as the macOS build number.
+          BUILD_VERSION="${RELEASE_VERSION##*.}"
+
+          cat > "${CONTENTS_DIR}/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+            "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleInfoDictionaryVersion</key>
+              <string>6.0</string>
+
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+
+              <key>CFBundleIdentifier</key>
+              <string>${MACOS_BUNDLE_ID}</string>
+
+              <key>CFBundleName</key>
+              <string>${MACOS_APP_NAME}</string>
+
+              <key>CFBundleDisplayName</key>
+              <string>OpenWave P2P Radio</string>
+
+              <key>CFBundleExecutable</key>
+              <string>${APP_NAME}</string>
+
+              <key>CFBundleIconFile</key>
+              <string>OpenWave.icns</string>
+
+              <key>CFBundleShortVersionString</key>
+              <string>${PACKAGE_VERSION}</string>
+
+              <key>CFBundleVersion</key>
+              <string>${BUILD_VERSION}</string>
+
+              <!-- Register the existing openwave://join/... invitation scheme. -->
+              <key>CFBundleURLTypes</key>
+              <array>
+                  <dict>
+                      <key>CFBundleURLName</key>
+                      <string>${MACOS_BUNDLE_ID}.invitation</string>
+                      <key>CFBundleTypeRole</key>
+                      <string>Viewer</string>
+                      <key>CFBundleURLSchemes</key>
+                      <array>
+                          <string>openwave</string>
+                      </array>
+                  </dict>
+              </array>
+
+              <key>NSHighResolutionCapable</key>
+              <true/>
+
+              <key>NSMicrophoneUsageDescription</key>
+              <string>OpenWave needs access to the microphone for live broadcasting.</string>
+          </dict>
+          </plist>
+          EOF
+
+          plutil -lint "${CONTENTS_DIR}/Info.plist"
+
+      # ----------------------------------------------------------
+      # Merge the headless binaries and native dependencies for both CPU types.
+      # ----------------------------------------------------------
+      - name: Create universal macOS Caster binaries
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/Caster/osx-arm64
+          x64-directory: publish/Caster/osx-x64
+          output-directory: publish/macos-universal/Caster
+          executable-name: ${{ env.CASTER_APP_NAME }}
+
+      - name: Create universal macOS Relay binaries
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/Relay/osx-arm64
+          x64-directory: publish/Relay/osx-x64
+          output-directory: publish/macos-universal/Relay
+          executable-name: ${{ env.RELAY_APP_NAME }}
+
+      - name: Create universal macOS Discovery binaries
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/Discovery/osx-arm64
+          x64-directory: publish/Discovery/osx-x64
+          output-directory: publish/macos-universal/Discovery
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+
+      - name: Stage universal FFmpeg for macOS Caster
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a publish/macos-universal/FFmpeg publish/macos-universal/Caster/FFmpeg
+
+      # ----------------------------------------------------------
+      # Verify that every Mach-O component is universal.
+      # ----------------------------------------------------------
+      - name: Verify universal FFmpeg helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for helper in "bundle/${MACOS_APP_NAME}.app/Contents/Helpers/openwave-ffmpeg" \
+                        "publish/macos-universal/Caster/FFmpeg/openwave-ffmpeg"; do
+            test -x "$helper"
+            lipo "$helper" -verify_arch arm64 x86_64
+          done
+
+      - name: Verify macOS Desktop universal architectures
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: bundle/${{ env.MACOS_APP_NAME }}.app
+          executable-path: Contents/MacOS/${{ env.APP_NAME }}
+
+      - name: Verify macOS Caster universal architectures
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: publish/macos-universal/Caster
+          executable-path: ${{ env.CASTER_APP_NAME }}
+
+      - name: Verify macOS Relay universal architectures
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: publish/macos-universal/Relay
+          executable-path: ${{ env.RELAY_APP_NAME }}
+
+      - name: Verify macOS Discovery universal architectures
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: publish/macos-universal/Discovery
+          executable-path: ${{ env.DISCOVERY_APP_NAME }}
+
+      # ----------------------------------------------------------
+      # Ad-hoc sign nested native code, then the complete bundle.
+      # ----------------------------------------------------------
+      - name: Sign macOS app bundle
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: bundle/${{ env.MACOS_APP_NAME }}.app
+          executable-name: ${{ env.APP_NAME }}
+          app-bundle: 'true'
+
+      - name: Test signed macOS Desktop FFmpeg helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          "bundle/${MACOS_APP_NAME}.app/Contents/Helpers/openwave-ffmpeg" -version
+
+      - name: Sign macOS Caster binaries
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: publish/macos-universal/Caster
+          executable-name: ${{ env.CASTER_APP_NAME }}
+
+      - name: Test signed macOS Caster FFmpeg helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          helper="publish/macos-universal/Caster/FFmpeg/openwave-ffmpeg"
+          lipo "$helper" -verify_arch arm64 x86_64
+          "$helper" -version
+
+      - name: Sign macOS Relay binaries
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: publish/macos-universal/Relay
+          executable-name: ${{ env.RELAY_APP_NAME }}
+
+      - name: Sign macOS Discovery binaries
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: publish/macos-universal/Discovery
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+
+      # ----------------------------------------------------------
+      # Package the .app and universal headless applications.
+      # ----------------------------------------------------------
+      - name: Create macOS Desktop release package
+        uses: ./.github/actions/package-macos-dmg
+        with:
+          app-bundle: bundle/${{ env.MACOS_APP_NAME }}.app
+          archive-path: release-assets/${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.dmg
+          volume-name: ${{ env.MACOS_APP_NAME }}
+          volume-icon: ${{ env.MACOS_ICON_FILE }}
+          background: src/OpenWave.Desktop/Assets/dmg-background.svg
+          window-position: '200 120'
+          window-size: '660 430'
+          icon-size: '112'
+          app-position: '170 215'
+          applications-position: '490 215'
+          install-tools: 'true'
+          require-signature: 'true'
+
+      - name: Create macOS Caster release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/macos-universal/Caster
+          executable-name: ${{ env.CASTER_APP_NAME }}
+          archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          include-dependencies: 'true'
+          exclude-patterns: ''
+          additional-files: THIRD-PARTY-NOTICES.md
+
+      - name: Create macOS Relay release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/macos-universal/Relay
+          executable-name: ${{ env.RELAY_APP_NAME }}
+          archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          include-dependencies: 'true'
+          exclude-patterns: ''
+
+      - name: Create macOS Discovery release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/macos-universal/Discovery
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+          archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          include-dependencies: 'true'
+          exclude-patterns: ''
+
+      - name: Display macOS release packages
+        shell: bash
+        run: |
+          ls -lh release-assets/*
+
+      - name: Upload macOS release packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: openwave-macos-universal
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # ---------------------------------------------------------------
+  # Publish the Linux x64/arm64 Discovery Native AOT image to GHCR.
+  # ---------------------------------------------------------------
+  publish-discovery-container:
+    name: Publish Discovery container
+
+    needs:
+      - prepare
+      - publish
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      DISCOVERY_APP_NAME: ${{ needs.prepare.outputs.discovery_app_name }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Disabling shallow clone is recommended for improving relevancy.
+          fetch-depth: 0
+
+      - name: Download Linux Native AOT packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: openwave-linux-*
+          path: docker-artifacts
+          merge-multiple: false
+
+      - name: Stage AOT Binaries for Docker
+        uses: ./.github/actions/stage-container-binaries
+        with:
+          artifact-directory: docker-artifacts
+          artifact-prefix: openwave-
+          executable-name: ${{ env.DISCOVERY_APP_NAME }}
+          version: ${{ env.RELEASE_VERSION }}
+          output-directory: src/OpenWave.Discovery/publish
+
+      - name: Publish Discovery container
+        uses: ./.github/actions/publish-container
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.discovery_app_name }}
+          dockerfile: src/OpenWave.Discovery/Dockerfile
+          context: .
+          version: ${{ needs.prepare.outputs.version }}
+          release-mode: ${{ inputs.release_mode }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+          architecture-aliases: 'true'
+
+  # ---------------------------------------------------------------
+  # Publish the Linux x64/arm64 Relay Native AOT image to GHCR.
+  # ---------------------------------------------------------------
+  publish-relay-container:
+    name: Publish Relay container
+
+    needs:
+      - prepare
+      - publish
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      RELAY_APP_NAME: ${{ needs.prepare.outputs.relay_app_name }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Disabling shallow clone is recommended for improving relevancy.
+          fetch-depth: 0
+
+      - name: Download Linux Native AOT packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: openwave-linux-*
+          path: docker-artifacts
+          merge-multiple: false
+
+      - name: Stage AOT Binaries for Docker
+        uses: ./.github/actions/stage-container-binaries
+        with:
+          artifact-directory: docker-artifacts
+          artifact-prefix: openwave-
+          executable-name: ${{ env.RELAY_APP_NAME }}
+          version: ${{ env.RELEASE_VERSION }}
+          output-directory: src/OpenWave.Relay/publish
+
+      - name: Publish Relay container
+        uses: ./.github/actions/publish-container
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.relay_app_name }}
+          dockerfile: src/OpenWave.Relay/Dockerfile
+          context: .
+          version: ${{ needs.prepare.outputs.version }}
+          release-mode: ${{ inputs.release_mode }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+          architecture-aliases: 'true'
+
+  # ---------------------------------------------------------------
+  # Publish the Linux x64/arm64 Caster Native AOT image to GHCR.
+  # ---------------------------------------------------------------
+  publish-caster-container:
+    name: Publish Caster container
+
+    needs:
+      - prepare
+      - publish
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      CASTER_APP_NAME: ${{ needs.prepare.outputs.caster_app_name }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Disabling shallow clone is recommended for improving relevancy.
+          fetch-depth: 0
+
+      - name: Download Linux Native AOT packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: openwave-linux-*
+          path: docker-artifacts
+          merge-multiple: false
+
+      - name: Stage AOT Binaries for Docker
+        uses: ./.github/actions/stage-container-binaries
+        with:
+          artifact-directory: docker-artifacts
+          artifact-prefix: openwave-
+          executable-name: ${{ env.CASTER_APP_NAME }}
+          version: ${{ env.RELEASE_VERSION }}
+          output-directory: src/OpenWave.Caster/publish
+
+      - name: Verify bundled FFmpeg for Linux x64
+        uses: ./.github/actions/verify-ffmpeg-runtime
+        with:
+          runtime-directory: src/OpenWave.Caster/publish/amd64/FFmpeg
+          rid: linux-x64
+
+      - name: Verify bundled FFmpeg for Linux arm64
+        uses: ./.github/actions/verify-ffmpeg-runtime
+        with:
+          runtime-directory: src/OpenWave.Caster/publish/arm64/FFmpeg
+          rid: linux-arm64
+
+      - name: Publish Caster container
+        uses: ./.github/actions/publish-container
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.caster_app_name }}
+          dockerfile: src/OpenWave.Caster/Dockerfile
+          context: .
+          version: ${{ needs.prepare.outputs.version }}
+          release-mode: ${{ inputs.release_mode }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+          architecture-aliases: 'true'
+
+  # ------------------------------------------------------------
+  # Consolidate native corresponding source in every release mode.
+  # ------------------------------------------------------------
+  package-ffmpeg-source:
+    name: Package FFmpeg corresponding source
+    needs:
+      - prepare
+      - publish
+      - publish-macos
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
+        with:
+          dotnet-version: '10.0.x'
+          cache-nuget: 'false'
+
+      - name: Download FFmpeg corresponding-source inputs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ffmpeg-source-input-*
+          path: artifacts/ffmpeg-source-inputs
+          merge-multiple: true
+
+      - name: Consolidate all six RID source payloads
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: dotnet run --file .github/scripts/combine-ffmpeg-source.cs -- artifacts/ffmpeg-source-inputs release-assets "$RELEASE_VERSION"
+
+      - name: Upload consolidated FFmpeg corresponding source
+        uses: actions/upload-artifact@v7
+        with:
+          name: openwave-ffmpeg-source
+          path: release-assets/openwave-ffmpeg-source-*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  # ------------------------------------------------------------
+  # GitHub Release
+  #
+  # This only runs after every Native AOT build has completed,
+  # and only when a stable or preview release mode was selected.
+  # ------------------------------------------------------------
+  release:
+    name: Create GitHub Release
+
+    needs:
+      - prepare
+      - publish
+      - publish-macos
+      - package-ffmpeg-source
+
+    if: ${{ inputs.release_mode != 'artifacts-only' }}
+    
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download release packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: openwave-*
+          path: dist
+          merge-multiple: true
+
+      - name: Display release packages
+        shell: bash
+        run: |
+          ls -lah dist
+          if ! compgen -G 'dist/openwave-*' >/dev/null; then
+            echo '::error::No release packages were downloaded.'
+            exit 1
+          fi
+
+      - name: Verify FFmpeg corresponding-source asset
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          source_archive="openwave-ffmpeg-source-${RELEASE_VERSION}.tar.gz"
+          if [[ ! -s "$source_archive" ]]; then
+            echo "::error::Missing FFmpeg corresponding-source asset: $source_archive"
+            exit 1
+          fi
+
+      - name: Create GitHub release
+        uses: ./.github/actions/create-github-release
+        with:
+          tag: ${{ needs.prepare.outputs.tag }}
+          target: ${{ github.sha }}
+          assets-directory: dist
+          asset-pattern: '*'
+          prerelease: ${{ inputs.release_mode == 'preview-release' }}
+          release-notes-file: ${{ inputs.release_notes_file }}
+          version: ${{ needs.prepare.outputs.version }}
+          token: ${{ github.token }}

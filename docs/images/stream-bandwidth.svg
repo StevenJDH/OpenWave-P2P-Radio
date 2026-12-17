@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="273" viewBox="0 0 900 273" role="img" aria-labelledby="title desc">
+    <title id="title">Nominal Bandwidth per Downstream Audio Stream</title>
+    <desc id="desc">A nominal 48 kbit/s Opus payload, 41.2 kbit/s signed header and 11.2 kbit/s IPv4 UDP framing sum to 100.4 kbit/s. The planning allowance is 128 kbit/s, leaving 27.6 kbit/s relative to nominal audio.</desc>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="271" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">Nominal Bandwidth per Downstream Audio Stream</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">Illustrative rates in decimal kbit/s at 50 packets/s, not measured throughput.</text>
+        <path d="M 26 96 L 691.1500000000001 96" fill="none" stroke="#176b56" stroke-width="2"/>
+        <path d="M 26 91 L 26 101" fill="none" stroke="#176b56" stroke-width="2"/>
+        <path d="M 691.1500000000001 91 L 691.1500000000001 101" fill="none" stroke="#176b56" stroke-width="2"/>
+        <text x="358.57500000000005" y="87" font-size="16" font-weight="600" text-anchor="middle" fill="#176b56">100.4 kbit/s nominal IPv4 audio</text>
+        <text x="874" y="87" font-size="16" font-weight="600" text-anchor="end" fill="#394b5e">128 kbit/s</text>
+        <rect x="26" y="112" width="318.0" height="52" rx="0" fill="#bfd9f6" stroke="#17579a"/>
+        <text x="185.0" y="145" font-size="17" font-weight="600" text-anchor="middle" fill="#172b42">48</text>
+        <rect x="344.0" y="112" width="272.95" height="52" rx="0" fill="#e5f4ed" stroke="#176b56"/>
+        <text x="480.475" y="145" font-size="17" font-weight="600" text-anchor="middle" fill="#172b42">41.2</text>
+        <rect x="616.95" y="112" width="74.2" height="52" rx="0" fill="#fff1d7" stroke="#835b1b"/>
+        <text x="654.0500000000001" y="145" font-size="17" font-weight="600" text-anchor="middle" fill="#172b42">11.2</text>
+        <rect x="691.15" y="112" width="182.85" height="52" rx="0" fill="#c6c6c6" stroke="#53585d"/>
+        <text x="782.575" y="145" font-size="17" font-weight="600" text-anchor="middle" fill="#172b42">27.6</text>
+        <rect x="26" y="184" width="16" height="16" rx="3" fill="#bfd9f6" stroke="#17579a"/>
+        <text x="51" y="197" font-size="15" font-weight="400" text-anchor="start" fill="#172b42">Opus payload (48)</text>
+        <rect x="456" y="184" width="16" height="16" rx="3" fill="#e5f4ed" stroke="#176b56"/>
+        <text x="481" y="197" font-size="15" font-weight="400" text-anchor="start" fill="#172b42">Signed 103-byte header (41.2)</text>
+        <rect x="26" y="211" width="16" height="16" rx="3" fill="#fff1d7" stroke="#835b1b"/>
+        <text x="51" y="224" font-size="15" font-weight="400" text-anchor="start" fill="#172b42">IPv4/UDP framing (11.2)</text>
+        <rect x="456" y="211" width="16" height="16" rx="3" fill="#c6c6c6" stroke="#53585d"/>
+        <text x="481" y="224" font-size="15" font-weight="400" text-anchor="start" fill="#172b42">Planning headroom (27.6)</text>
+        <text x="26" y="257" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">The 128 kbit/s allowance is a planning value, and actual audio and other traffic vary.</text>
+    </g>
+</svg>

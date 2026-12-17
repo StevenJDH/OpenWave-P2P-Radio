@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  background: #090f1e;
+  color: #f4f7ff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: radial-gradient(ellipse at top, #172744 0, #090f1e 72%);
+}
+
+.page {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 28px 18px;
+}
+
+.card {
+  width: min(100%, 610px);
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid #303c56;
+  border-radius: 22px;
+  background: #141e32;
+  box-shadow: 0 18px 48px #0000004a;
+}
+
+.station-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.station-logo, .home-logo { flex: 0 0 auto; object-fit: contain; }
+.station-info { min-width: 0; }
+
+h1 {
+  margin: 0 0 8px;
+  font-size: clamp(21px, 4vw, 29px);
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+
+p { line-height: 1.55; }
+.subtitle { margin: 0; color: #abb9d1; font-size: 15px; }
+
+.primary-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 18px;
+  border-radius: 11px;
+  background: #627eff;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 650;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 0.15s ease;
+}
+
+.primary-action:hover { background: #7790ff; }
+.primary-action:focus-visible, a:focus-visible { outline: 3px solid #c0caff; outline-offset: 3px; }
+.primary-action[hidden] { display: none; }
+
+.helper-text { margin: 14px 0 0; color: #aebdd6; font-size: 13px; text-align: center; }
+.download-prompt { margin: 18px 0 0; color: #ccd5e4; text-align: center; font-size: 14px; }
+.download-prompt a { color: #c1ccff; text-underline-offset: 3px; }
+.download-prompt a:hover { color: #ffffff; }
+.page-note { width: min(100%, 540px); color: #97a8c4; font-size: 13px; text-align: center; margin: 0; }
+
+.home-card { text-align: center; }
+.home-logo { display: block; margin: 0 auto 16px; }
+.home-card .subtitle { margin-bottom: 21px; }
+.home-card > p:not(.subtitle):not(.helper-text) { color: #c3cee0; }
+.home-card .primary-action { margin-top: 21px; }
+
+@media (max-width: 430px) {
+  .card { padding: 23px 20px; }
+  .station-heading { gap: 12px; }
+  .station-logo { width: 54px; height: 54px; }
+  .primary-action { font-size: 16px; }
+}

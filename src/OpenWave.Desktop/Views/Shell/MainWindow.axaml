@@ -1,0 +1,332 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:OpenWave.Desktop"
+        xmlns:controls="using:OpenWave.Desktop.Controls"
+        xmlns:vm="using:OpenWave.Desktop.ViewModels"
+        xmlns:views="using:OpenWave.Desktop.Views"
+        x:Class="OpenWave.Desktop.Views.Shell.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Icon="/Assets/OpenWave-logo.png"
+        Width="1280" Height="800" MinWidth="1010" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="#090F1E">
+  <Window.Styles>
+    <StyleInclude Source="/Styles/Typography.axaml"/>
+    <StyleInclude Source="/Styles/Controls.axaml"/>
+    <StyleInclude Source="/Styles/Navigation.axaml"/>
+    <StyleInclude Source="/Styles/Status.axaml"/>
+    <StyleInclude Source="/Styles/Support.axaml"/>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="210,*,282" RowDefinitions="Auto,*">
+    <!-- Persistent masthead: compact logo, brand message and listener/caster status. -->
+    <Border Grid.Row="0" Grid.ColumnSpan="3" Background="#10182A" Padding="26,14">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="26">
+        <!-- Star-sized text column can wrap at the minimum supported window width. -->
+        <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="15"
+              VerticalAlignment="Center">
+          <Image Grid.Column="0" Source="/Assets/OpenWave-logo.png"
+                 Width="72" Height="72" Stretch="Uniform"
+                 VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+            <TextBlock Text="OPENWAVE  /  PEER-POWERED RADIO" Classes="eyebrow"/>
+            <TextBlock Text="Your signal. Your community."
+                       FontSize="21" FontWeight="SemiBold" Foreground="#F4F7FF"
+                       TextWrapping="Wrap"/>
+            <TextBlock Text="Broadcast freely, tune in anywhere, and help carry the signal."
+                       FontSize="12" Foreground="#A3B3CC" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Grid>
+        <Border Name="ModeBadgeBorder" Grid.Column="1" Classes="status-ready"
+                CornerRadius="16" Padding="13,8" VerticalAlignment="Center">
+          <TextBlock Name="ModeBadge" Classes="status-ready"
+                     Text="{Binding ModeBadgeText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold"/>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Navigation rail. Views are hidden, not reconstructed, so input fields remain intact. -->
+    <Border Grid.Column="0" Grid.Row="1" Margin="16,16,8,16" Background="#101A2D" CornerRadius="17" Padding="12">
+      <!-- Allow workspace navigation to scroll while keeping Open Radio within the card. -->
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Name="NavigationScrollViewer" Grid.Row="0"
+                      VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.IsScrollChainingEnabled="False">
+          <StackPanel Spacing="8">
+            <TextBlock Text="YOUR WORKSPACE" Classes="eyebrow" Margin="12,13,0,11"/>
+            <!-- A fixed icon column aligns all labels without replacing the existing glyphs. -->
+            <Button Name="NavStation" Classes="nav" Classes.active="{Binding Station.IsVisible}" Command="{Binding ShowStationCommand}" IsEnabled="{Binding CanNavStation, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <!-- Station identity card, matching the existing monochrome nav artwork. -->
+                <Viewbox Grid.Column="0" Width="12" Height="12" VerticalAlignment="Center">
+                  <Path Stroke="#A7B8D3" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                        Data="M3,4 L21,4 L21,20 L3,20 Z M11,10 A2,2 0 1 1 7,10 A2,2 0 1 1 11,10 M6,17 Q9,13 12,17 M15,10 L19,10 M15,14 L19,14"/>
+                </Viewbox>
+                <TextBlock Grid.Column="1" Text="Station" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <Button Name="NavCaster" Classes="nav" Classes.active="{Binding Caster.IsVisible}" Command="{Binding ShowCasterCommand}" IsEnabled="{Binding CanNavCaster, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="●" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="Caster" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <Button Name="NavTuner" Classes="nav" Classes.active="{Binding Tuner.IsVisible}" Command="{Binding ShowTunerCommand}" IsEnabled="{Binding CanNavTuner, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="♫" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="Tuner" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <Button Name="NavFavorites" Classes="nav" Classes.active="{Binding Favorites.IsVisible}" Command="{Binding ShowFavoritesCommand}" IsEnabled="{Binding CanNavFavorites, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <Viewbox Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center">
+                  <Path Stroke="#A7B8D3" Fill="Transparent" StrokeThickness="2" StrokeJoin="Round"
+                        Data="M12,2 L15.1,8.6 L22.4,9.5 L17.2,14.6 L18.5,22 L12,18.4 L5.5,22 L6.8,14.6 L1.6,9.5 L8.9,8.6 Z"/>
+                </Viewbox>
+                <TextBlock Grid.Column="1" Text="Favorites" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <Button Name="NavDiscover" Classes="nav" Classes.active="{Binding Discover.IsVisible}" Command="{Binding ShowDiscoverCommand}" IsEnabled="{Binding CanNavDiscover, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="⌕" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="Discover" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <!-- Settings is an application workspace rather than a streaming session. -->
+            <Border Height="1" Background="#26324C" Margin="12,12,12,4"/>
+            <Button Name="NavSettings" Classes="nav" Classes.active="{Binding Settings.IsVisible}" Command="{Binding ShowSettingsCommand}" IsEnabled="{Binding CanNavSettings, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <Viewbox Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center">
+                  <Canvas Width="24" Height="24">
+                    <Path Stroke="#A7B8D3" StrokeThickness="1.8" StrokeLineCap="Round"
+                          StrokeJoin="Round" Fill="Transparent"
+                          Data="M10,2 L14,2 L15,5 L17,6 L20,5 L22,8 L20,10 L20,14 L22,16 L20,19 L17,18 L15,19 L14,22 L10,22 L9,19 L7,18 L4,19 L2,16 L4,14 L4,10 L2,8 L4,5 L7,6 L9,5 Z"/>
+                    <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
+                             Stroke="#A7B8D3" StrokeThickness="1.8"/>
+                  </Canvas>
+                </Viewbox>
+                <TextBlock Grid.Column="1" Text="Settings" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <Button Name="NavAbout" Classes="nav" Classes.active="{Binding About.IsVisible}" Command="{Binding ShowAboutCommand}" IsEnabled="{Binding CanNavAbout, Mode=OneWay}">
+              <Grid ColumnDefinitions="16,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <Viewbox Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center">
+                  <Canvas Width="24" Height="24">
+                    <Ellipse Canvas.Left="2" Canvas.Top="2" Width="20" Height="20"
+                             Stroke="#A7B8D3" StrokeThickness="1.8" Fill="Transparent"/>
+                    <Path Data="M12,11 L12,17 M12,7 L12,7.5" Stroke="#A7B8D3"
+                          StrokeThickness="1.8" StrokeLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
+                <TextBlock Grid.Column="1" Text="About" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <TextBlock Name="NavigationHint" Classes="hint" Margin="12,15,7,0"
+                       Text="Stop the session to switch modes. Other views remain available."
+                       IsVisible="{Binding IsNavigationHintVisible}"/>
+          </StackPanel>
+        </ScrollViewer>
+        <!-- The hint floats over navigation, so it never pushes the fixed footer down. -->
+        <Border Name="MoreNavigationContentHint" Grid.Row="0" VerticalAlignment="Bottom"
+                HorizontalAlignment="Stretch" Padding="12,16,12,7"
+                Opacity="0" IsHitTestVisible="False">
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="QuadraticEaseInOut"/>
+            </Transitions>
+          </Border.Transitions>
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Color="#00081120" Offset="0"/>
+              <GradientStop Color="#D8081120" Offset="0.48"/>
+              <GradientStop Color="#E8081120" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                      RenderTransform="translateX(-6px)">
+            <!-- Match the status panel's double-chevron overflow hint. -->
+            <Viewbox Width="16" Height="16">
+              <Canvas Width="24" Height="24">
+                <Path Stroke="#C0CEE3" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="M7,10 L12,15 L17,10 M7,5 L12,10 L17,5"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock Text="More content below" FontSize="12" Foreground="#DCE6F4"/>
+          </StackPanel>
+        </Border>
+        <!-- This footer stays in the navigation card when the list overflows. -->
+        <StackPanel Grid.Row="1" Spacing="9" Margin="12,20,10,10">
+          <TextBlock Text="OPEN RADIO" Classes="eyebrow"/>
+          <TextBlock Text="No account. No compulsory directory. Your community carries the signal." Classes="hint"/>
+          <TextBlock Text="Windows · macOS · Linux" FontSize="11" Foreground="#7E92B3"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Selected workspace content. -->
+    <ScrollViewer Name="WorkspaceScrollViewer" Grid.Column="1" Grid.Row="1" Margin="0,16,8,16"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="7,5,8,12" Spacing="20">
+        <views:StationView Name="StationView" IsVisible="{Binding Station.IsVisible}"/>
+
+        <views:CasterView Name="CasterView" IsVisible="{Binding Caster.IsVisible}"/>
+
+        <views:TunerView Name="TunerView" IsVisible="{Binding Tuner.IsVisible}"/>
+
+        <views:FavoritesView Name="FavoritesView" IsVisible="{Binding Favorites.IsVisible}"/>
+
+        <views:DiscoverView Name="DiscoverView" IsVisible="{Binding Discover.IsVisible}"/>
+
+
+        <views:SettingsView Name="SettingsView" IsVisible="{Binding Settings.IsVisible}"/>
+
+        <views:AboutView Name="AboutView" IsVisible="{Binding About.IsVisible}"/>
+        <!-- Workspace-only footer: naturally spaced after the current view. -->
+        <TextBlock Text="OPENWAVE  /  Broadcast openly. Listen together. Powered by peers."
+                   FontSize="11" Foreground="#8294B3"
+                   TextAlignment="Center" TextWrapping="Wrap"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Persistent connection and playback panel; visible regardless of selected view. -->
+    <Border Grid.Column="2" Grid.Row="1" Margin="0,16,16,16" Background="#141E32" CornerRadius="17" Padding="18">
+      <!-- Scroll long connection messages and diagnostics, but always keep Stop visible. -->
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Name="StatusPanelScrollViewer" Grid.Row="0"
+                      VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.IsScrollChainingEnabled="False">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+            <StackPanel Grid.Row="0" Spacing="9">
+              <TextBlock Classes="eyebrow" Text="ALWAYS ON  /  STATUS"/>
+              <TextBlock Classes="heading" Text="Connection health"/>
+              <Border Background="#0E2A35" CornerRadius="11" Padding="12">
+                <TextBlock Name="ConnectionStatus" Text="{Binding ConnectionStatus, Mode=OneWay}" Foreground="#93EBCB" TextWrapping="Wrap"/>
+              </Border>
+              <!-- Caster-only connection modes; each row is independent and shown only when configured. -->
+              <StackPanel Name="CasterConnectivityIndicators" Spacing="0" Margin="0,10,0,0" IsVisible="{Binding ShowCasterConnectivityIndicators, Mode=OneWay}">
+                <Grid Name="StunIndicator" ColumnDefinitions="18,*,20" ColumnSpacing="9"
+                      Margin="0,8,0,8" VerticalAlignment="Center" IsVisible="{Binding ShowStunIndicator, Mode=OneWay}">
+                  <TextBlock Grid.Column="0" Text="◎" FontSize="19" Foreground="#A3B3CC"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="STUN" FontSize="14" FontWeight="SemiBold" Foreground="#F4F7FF"/>
+                    <TextBlock Name="StunIndicatorDetail" Classes="hint" Text="{Binding StunIndicatorDetailText, Mode=OneWay}"/>
+                  </StackPanel>
+                    <Grid Grid.Column="2" Width="20" Height="20" VerticalAlignment="Center">
+                      <Ellipse Name="StunIndicatorDot" Width="9" Height="9" HorizontalAlignment="Center"
+                               Classes="connection-pending" VerticalAlignment="Center"/>
+                      <Viewbox Name="StunIndicatorCheck" Width="20" Height="20" IsVisible="False">
+                        <Canvas Width="100" Height="100">
+                          <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                   Stroke="#6ED398" StrokeThickness="8.5"/>
+                          <Path Data="M33,50.5 L44.5,62 L68,38.5" Stroke="#6ED398"
+                                StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                    </Grid>
+                </Grid>
+                <Grid Name="ReverseUplinkIndicator" ColumnDefinitions="18,*,20" ColumnSpacing="9"
+                      Margin="0,8,0,8" VerticalAlignment="Center" IsVisible="{Binding ShowReverseUplinkIndicator, Mode=OneWay}">
+                  <TextBlock Grid.Column="0" Text="↗" FontSize="19" Foreground="#A3B3CC"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="Reverse uplink" FontSize="14" FontWeight="SemiBold" Foreground="#F4F7FF"/>
+                    <TextBlock Name="ReverseUplinkIndicatorDetail" Classes="hint" Text="{Binding ReverseUplinkIndicatorDetailText, Mode=OneWay}"/>
+                  </StackPanel>
+                    <Grid Grid.Column="2" Width="20" Height="20" VerticalAlignment="Center">
+                      <Ellipse Name="ReverseUplinkIndicatorDot" Width="9" Height="9" HorizontalAlignment="Center"
+                               Classes="connection-pending" VerticalAlignment="Center"/>
+                      <Viewbox Name="ReverseUplinkIndicatorCheck" Width="20" Height="20" IsVisible="False">
+                        <Canvas Width="100" Height="100">
+                          <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                   Stroke="#6ED398" StrokeThickness="8.5"/>
+                          <Path Data="M33,50.5 L44.5,62 L68,38.5" Stroke="#6ED398"
+                                StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                    </Grid>
+                </Grid>
+                <!-- Divide connectivity status from the Now playing section. -->
+                <Border Name="CasterConnectivitySeparator" Background="#26324C" Height="1"
+                        Margin="0,14,0,0" IsVisible="{Binding ShowCasterConnectivitySeparator, Mode=OneWay}"/>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Row="1" Margin="0,20,0,0" Spacing="9">
+              <TextBlock Classes="eyebrow" Text="NOW PLAYING"/>
+              <TextBlock Name="PlayingMode" Text="{Binding PlayingMode, Mode=OneWay}" FontSize="21" FontWeight="Bold" Foreground="#F5F7FF" TextWrapping="Wrap"/>
+              <StackPanel Name="PlayingTrackPanel" Spacing="2" IsVisible="{Binding ShowPlayingTrackPanel, Mode=OneWay}" Margin="0,2,0,0">
+                <TextBlock Name="PlayingTrackTitle" FontSize="15" FontWeight="SemiBold"
+                           Foreground="#F5F7FF" TextWrapping="Wrap" Text="{Binding PlayingTrackTitle, Mode=OneWay}"/>
+                <TextBlock Name="PlayingTrackArtist" Classes="hint" TextWrapping="Wrap" IsVisible="{Binding ShowPlayingTrackArtist, Mode=OneWay}" Text="{Binding PlayingTrackArtist, Mode=OneWay}"/>
+                <TextBlock Name="PlayingTrackAlbum" Classes="hint" TextWrapping="Wrap" IsVisible="{Binding ShowPlayingTrackAlbum, Mode=OneWay}" Text="{Binding PlayingTrackAlbum, Mode=OneWay}"/>
+              </StackPanel>
+              <TextBlock Name="PlayingDetail" Classes="hint" Text="{Binding PlayingDetail, Mode=OneWay}"/>
+            </StackPanel>
+            <Border Grid.Row="2" Background="#26324C" Height="1" Margin="0,23,0,20"/>
+            <StackPanel Grid.Row="3" Spacing="10">
+              <TextBlock Classes="eyebrow" Text="PEER NETWORK"/>
+              <TextBlock Name="PeerDetails" Classes="hint" Text="{Binding PeerDetails, Mode=OneWay}"/>
+              <TextBlock Name="MicDetails" Classes="hint" Margin="0,10,0,0" IsVisible="{Binding ShowMicDetails, Mode=OneWay}" Text="{Binding MicDetails, Mode=OneWay}"/>
+              <Border Classes="inset-panel" Margin="0,6,0,0">
+                <TextBlock Classes="hint" Text="On LAN, the radio can work without internet or a directory. For internet broadcasting, the UDP port must be reachable."/>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+        <!-- Keep the hint over the scroll viewport so showing/hiding it never changes the layout. -->
+        <Border Name="MoreStatusContentHint" Grid.Row="0" VerticalAlignment="Bottom"
+                HorizontalAlignment="Stretch" Padding="12,16,12,7"
+                Opacity="0" IsHitTestVisible="False">
+          <Border.Transitions>
+            <!-- A brief fade keeps the hint readable without changing scroll layout. -->
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="QuadraticEaseInOut"/>
+            </Transitions>
+          </Border.Transitions>
+          <Border.Background>
+            <!-- Blend into the existing smoky color without a visible top edge. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Color="#000C1525" Offset="0"/>
+              <GradientStop Color="#D80C1525" Offset="0.48"/>
+              <GradientStop Color="#E80C1525" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                      RenderTransform="translateX(-6px)">
+            <!-- Double-chevron-down geometry. -->
+            <Viewbox Width="16" Height="16">
+              <Canvas Width="24" Height="24">
+                <Path Stroke="#C0CEE3" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="M7,10 L12,15 L17,10 M7,5 L12,10 L17,5"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock Text="More content below" FontSize="12" Foreground="#DCE6F4"/>
+          </StackPanel>
+        </Border>
+        <Button Name="StopSessionButton" Grid.Row="1" IsEnabled="{Binding CanStopSession, Mode=OneWay}" Command="{Binding StopCommand}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,20,0,0">
+          <TextBlock Text="■   Stop current session" HorizontalAlignment="Stretch" TextAlignment="Center"/>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

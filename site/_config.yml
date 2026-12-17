@@ -1,0 +1,4 @@
+# GitHub Pages builds this site's root-level site/ directory with Jekyll.
+# Tests are kept alongside the site but are not published.
+exclude:
+  - _tests

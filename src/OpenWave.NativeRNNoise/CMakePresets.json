@@ -1,0 +1,178 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "rnnoise-base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "XIPH_RNNOISE_SOURCE": {
+          "type": "PATH",
+          "value": "${sourceDir}/.cache/rnnoise-xiph-source"
+        },
+        "OPENWAVE_RNNOISE_RID": "${presetName}",
+        "OPENWAVE_RNNOISE_RELEASE_BUILD": true,
+        "BUILD_TESTING": true
+      }
+    },
+    {
+      "name": "win-x64",
+      "displayName": "win-x64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      }
+    },
+    {
+      "name": "win-arm64",
+      "displayName": "win-arm64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "architecture": {
+        "value": "ARM64",
+        "strategy": "set"
+      }
+    },
+    {
+      "name": "linux-x64",
+      "displayName": "linux-x64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-arm64",
+      "displayName": "linux-arm64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "osx-x64",
+      "displayName": "osx-x64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64"
+      }
+    },
+    {
+      "name": "osx-arm64",
+      "displayName": "osx-arm64 (Release)",
+      "inherits": "rnnoise-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release-build-base",
+      "hidden": true,
+      "configuration": "Release"
+    },
+    {
+      "name": "win-x64",
+      "inherits": "release-build-base",
+      "configurePreset": "win-x64"
+    },
+    {
+      "name": "win-arm64",
+      "inherits": "release-build-base",
+      "configurePreset": "win-arm64"
+    },
+    {
+      "name": "linux-x64",
+      "inherits": "release-build-base",
+      "configurePreset": "linux-x64"
+    },
+    {
+      "name": "linux-arm64",
+      "inherits": "release-build-base",
+      "configurePreset": "linux-arm64"
+    },
+    {
+      "name": "osx-x64",
+      "inherits": "release-build-base",
+      "configurePreset": "osx-x64"
+    },
+    {
+      "name": "osx-arm64",
+      "inherits": "release-build-base",
+      "configurePreset": "osx-arm64"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "release-test-base",
+      "hidden": true,
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "win-x64",
+      "inherits": "release-test-base",
+      "configurePreset": "win-x64"
+    },
+    {
+      "name": "win-arm64",
+      "inherits": "release-test-base",
+      "configurePreset": "win-arm64"
+    },
+    {
+      "name": "linux-x64",
+      "inherits": "release-test-base",
+      "configurePreset": "linux-x64"
+    },
+    {
+      "name": "linux-arm64",
+      "inherits": "release-test-base",
+      "configurePreset": "linux-arm64"
+    },
+    {
+      "name": "osx-x64",
+      "inherits": "release-test-base",
+      "configurePreset": "osx-x64"
+    },
+    {
+      "name": "osx-arm64",
+      "inherits": "release-test-base",
+      "configurePreset": "osx-arm64"
+    }
+  ]
+}

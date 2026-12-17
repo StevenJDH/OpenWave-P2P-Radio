@@ -1,0 +1,139 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OpenWave.Desktop"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             x:Class="OpenWave.Desktop.Views.AboutView"
+             x:DataType="vm:MainWindowViewModel"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="About"/>
+            <TextBlock Classes="muted" Text="Application information, open-source licensing, and ways to support development." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="54,*" ColumnSpacing="15">
+                <Image Grid.Column="0" Source="/Assets/OpenWave-logo.png"
+                       Width="54" Height="54" Stretch="Uniform" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Name="AboutProductVersion" Text="{Binding About.ProductVersion}" Classes="heading" TextWrapping="Wrap"/>
+                  <TextBlock Name="AboutCopyright" Text="{Binding About.Copyright}" Foreground="#A7B8D3" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Name="AboutLicenseSummary" Text="{Binding About.LicenseSummary}" Foreground="#D6E0F0" TextWrapping="Wrap"/>
+              <WrapPanel Name="AboutSourceLinkRow" Orientation="Horizontal"
+                         Margin="0,4,0,0" ItemSpacing="6" LineSpacing="4">
+                <TextBlock Text="C# source code is available on GitHub:"
+                           Foreground="#F4F7FF" TextWrapping="Wrap"
+                           MaxWidth="{Binding #AboutSourceLinkRow.Bounds.Width}"/>
+                <Button Name="AboutRepositoryButton" Classes="link" Command="{Binding About.OpenRepositoryCommand}" IsEnabled="{Binding About.CanOpenRepository}"
+                        MaxWidth="{Binding #AboutSourceLinkRow.Bounds.Width}">
+                  <TextBlock Name="AboutRepositoryText" Text="{Binding About.RepositoryUrl}"/>
+                </Button>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Text="GNU General Public License" FontWeight="SemiBold" Foreground="#D6E0F1"/>
+              <!-- The license viewer fills the card width, without the fieldset-style frame. -->
+              <Border Background="#0C1526" BorderBrush="#303C56"
+                      BorderThickness="1" CornerRadius="10">
+                <ScrollViewer Name="AboutLicenseScrollViewer" MaxHeight="195"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              ScrollViewer.IsScrollChainingEnabled="True">
+                  <TextBlock Name="AboutLicenseText" Text="{Binding About.LicenseText}" Margin="14" MaxWidth="780"
+                             HorizontalAlignment="Center" TextAlignment="Left"
+                             FontFamily="monospace" FontSize="12"
+                             Foreground="#DCE5F5" TextWrapping="Wrap"/>
+                </ScrollViewer>
+              </Border>
+              <!-- Third-party attribution follows the license viewer in the same card. -->
+              <StackPanel Spacing="6" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Grid.Column="0" Text="Third-party software" FontWeight="SemiBold" Foreground="#D6E0F1"
+                             VerticalAlignment="Bottom" TextWrapping="Wrap"/>
+                  <Button Grid.Column="1" Name="AboutThirdPartyNoticesButton" Classes="link"
+                          Command="{Binding About.OpenThirdPartyNoticesCommand}" IsEnabled="{Binding About.CanOpenThirdPartyNotices}"
+                          HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                    <TextBlock Text="Attribution and license details" FontSize="12"/>
+                  </Button>
+                </Grid>
+                <TextBlock Text="RNNoise © Xiph.Org and contributors — BSD 3-Clause License."
+                           Classes="hint" TextWrapping="Wrap"/>
+                <TextBlock Text="FFmpeg and LAME — GNU Lesser General Public License."
+                           Classes="hint" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="5" VerticalAlignment="Center">
+                <TextBlock Text="Support the project" FontWeight="SemiBold" Foreground="#F4F7FF"/>
+                <TextBlock Classes="hint" Text="Voluntary donations and sponsorships help support development."/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Name="AboutDonateButton" Classes="primary"
+                        BorderBrush="#8E702C" BorderThickness="1"
+                        Foreground="#1F2937" Command="{Binding About.OpenDonateCommand}" IsEnabled="{Binding About.CanDonate}">
+                  <!-- Curved glass sheen over the upper half; retain the existing yellow below it. -->
+                  <Button.Background>
+                    <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%"
+                                         RadiusX="80%" RadiusY="50%">
+                      <GradientStop Color="#E0C579" Offset="0"/>
+                      <GradientStop Color="#D2B259" Offset="0.55"/>
+                      <GradientStop Color="#C4A135" Offset="0.95"/>
+                      <GradientStop Color="#C4A135" Offset="1"/>
+                    </RadialGradientBrush>
+                  </Button.Background>
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                    <!-- Visual enlargement without affecting the button's measured size. -->
+                    <Viewbox Grid.Column="0" Width="16" Height="16"
+                             RenderTransform="scale(1.3)" RenderTransformOrigin="50%,50%">
+                        <Canvas Width="24" Height="24">
+                        <Path Data="M17.3 5.4H10.9C10.4 5.4 10.0 5.7 9.9 6.2L7.2 22.7C7.1 23.1 7.4 23.4 7.8 23.4H11.1C11.6 23.4 12.0 23.1 12.1 22.6L12.9 17.6C13.0 17.1 13.4 16.8 13.9 16.8H16.1C20.4 16.8 23.2 14.6 23.8 10.6C24.3 7.4 21.9 5.4 17.3 5.4Z" Fill="#179BD7"/>
+                        <Path Data="M13.05 1.5H6.65C6.15 1.5 5.75 1.8 5.65 2.3L2.95 18.8C2.85 19.2 3.15 19.5 3.55 19.5H6.85C7.35 19.5 7.75 19.2 7.85 18.7L8.65 13.7C8.75 13.2 9.15 12.9 9.65 12.9H11.85C16.15 12.9 18.95 10.7 19.55 6.7C20.05 3.5 17.65 1.5 13.05 1.5Z" Fill="#263B80"/>
+                        <Path Data="M17.3 5.4H10.9C10.4 5.4 10.0 5.7 9.9 6.2L8.8 12.9H11.85C16.15 12.9 18.95 10.7 19.55 6.7C19.62 6.3 19.65 5.9 19.65 5.6C18.95 5.5 18.15 5.4 17.3 5.4Z" Fill="#222D65"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Grid.Column="1" Text="Donate" VerticalAlignment="Center"/>
+                  </Grid>
+                </Button>
+                <Button Name="AboutSponsorButton" Background="#1F272F" BorderBrush="#515B65"
+                        BorderThickness="1" Foreground="#F4F7FF" Command="{Binding About.OpenSponsorCommand}" IsEnabled="{Binding About.CanSponsor}">
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                    <!-- Scale only the heart artwork, preserving the existing button layout size. -->
+                    <Viewbox Grid.Column="0" Width="16" Height="16"
+                             RenderTransform="scale(1.4)" RenderTransformOrigin="50%,50%">
+                        <Canvas Width="236" Height="200">
+                          <Path Data="M 116.05 52.55 C 108.25 29.15 87.45 13.55 66.65 13.55 C 36.75 13.55 21.15 35 21.15 61 C 21.15 105.2 68.6 146.8 116.05 175.4 C 163.5 146.8 210.3 105.2 210.3 61 C 210.3 35 194.7 13.55 165.45 13.55 C 144.65 13.55 123.85 29.15 116.05 52.55 Z" Fill="Transparent" Stroke="#CE6E9E"
+                                StrokeThickness="19.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Grid.Column="1" Text="Sponsor" VerticalAlignment="Center"/>
+                  </Grid>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+</UserControl>

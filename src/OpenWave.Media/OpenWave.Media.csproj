@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <PackageReference Include="Concentus" />
+        <ProjectReference Include="../OpenWave.Protocol/OpenWave.Protocol.csproj" />
+    </ItemGroup>
+
+</Project>

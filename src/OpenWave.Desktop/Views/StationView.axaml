@@ -1,0 +1,246 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OpenWave.Desktop"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.StationView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="Manage Station"/>
+            <TextBlock Classes="muted" Text="Station identity, sharing, and directory registration." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Station details"/>
+              <TextBlock Classes="hint" Text="A name and a reachable address let others tune in without an account."/>
+              <TextBlock Text="Station name" Foreground="#D6E0F0"/>
+              <TextBox Name="StationName" Text="{Binding Station.StationName, Mode=TwoWay}" PlaceholderText="Name your station" IsEnabled="{Binding Station.CanStationName, Mode=OneWay}"/>
+              <TextBlock Text="Host in invitation link" Foreground="#D6E0F0"/>
+              <TextBox Name="AdvertisedHost" PlaceholderText="LAN IP or forwarded public hostname with optional :port" LostFocus="OnAdvertisedHostLostFocus" Text="{Binding Station.AdvertisedHost, Mode=TwoWay}" IsEnabled="{Binding Station.CanAdvertisedHost, Mode=OneWay}"/>
+              <TextBlock Classes="hint" Text="Clear the host field and move focus away to restore automatic LAN detection. An advertised public STUN mapping always takes priority."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Share your station"/>
+              <TextBlock Classes="hint" Text="Share the direct invitation or generate a website button. The advertised address can change when switching networks or your STUN mapping changes. Your station must be broadcasting and reachable for listeners to connect."/>
+              <TextBlock Text="Share format" FontSize="14" FontWeight="SemiBold" Foreground="#D6E0F0"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="ShareUrlButton" Classes="share-option active" Content="URL" Command="{Binding Station.SelectUrlCommand}"/>
+                <Button Name="ShareMarkdownButton" Classes="share-option" Content="Markdown" Command="{Binding Station.SelectMarkdownCommand}"/>
+                <Button Name="ShareHtmlButton" Classes="share-option" Content="HTML" Command="{Binding Station.SelectHtmlCommand}"/>
+              </StackPanel>
+              <StackPanel Name="ShareMarkdownStyleOptions" Spacing="8" IsVisible="{Binding Station.ShowShareMarkdownStyleOptions, Mode=OneWay}">
+                <TextBlock Text="Markdown button style" FontSize="13" Foreground="#D6E0F0"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Name="ShareMarkdownButtonStyleButton" Classes="share-option active" Content="Button" Command="{Binding Station.SelectMarkdownButtonCommand}"/>
+                  <Button Name="ShareMarkdownButton2StyleButton" Classes="share-option" Content="Button 2" Command="{Binding Station.SelectMarkdownButton2Command}"/>
+                  <Button Name="ShareMarkdownBannerStyleButton" Classes="share-option" Content="Banner" Command="{Binding Station.SelectMarkdownBannerCommand}"/>
+                  <Button Name="ShareMarkdownBanner2StyleButton" Classes="share-option" Content="Banner 2" Command="{Binding Station.SelectMarkdownBanner2Command}"/>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Name="ShareHtmlStyleOptions" Spacing="8" IsVisible="{Binding Station.ShowShareHtmlStyleOptions, Mode=OneWay}">
+                <TextBlock Text="HTML button style" FontSize="13" Foreground="#D6E0F0"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Name="ShareHtmlCardButton" Classes="share-option active" Content="Station card" Command="{Binding Station.SelectHtmlCardCommand}"/>
+                  <Button Name="ShareHtmlCompactButton" Classes="share-option" Content="Compact button" Command="{Binding Station.SelectHtmlCompactButtonCommand}"/>
+                  <Button Name="ShareHtmlCompact2Button" Classes="share-option" Content="Compact button 2" Command="{Binding Station.SelectHtmlCompact2Command}"/>
+                </StackPanel>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Name="ShareOutputTitle" Grid.Column="0" Text="{Binding Station.ShareOutputTitleText, Mode=OneWay}" Foreground="#D6E0F0"
+                           FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <!-- Copy icon: two offset documents, not a platform-specific glyph. -->
+                <!-- Match the Tuner Favorites icon target without increasing the label row height. -->
+                <Button Name="CopyStationShareButton" Grid.Column="1" Width="36" Height="34" Padding="7"
+                        Margin="0,-9,4,-9" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" Command="{Binding Station.CopyShareCommand}"
+                        ToolTip.Tip="Copy selected share format" IsEnabled="{Binding Station.CanCopyStationShare, Mode=OneWay}">
+                  <Viewbox Width="17" Height="17">
+                    <Canvas Width="24" Height="24">
+                      <Path Data="M8,8 L20,8 L20,21 L8,21 Z M4,16 L4,3 L16,3 L16,5"
+                            Stroke="#D6E0F0" StrokeThickness="1.8" StrokeLineCap="Round"
+                            StrokeJoin="Round" Fill="Transparent"/>
+                    </Canvas>
+                  </Viewbox>
+                </Button>
+              </Grid>
+              <!-- Existing invitation remains the authoritative source for all share formats. -->
+              <TextBox Name="InviteOutput" IsReadOnly="True" PlaceholderText="Your permanent station invitation"
+                       ScrollViewer.IsScrollChainingEnabled="False"
+                       TextWrapping="Wrap" MinHeight="78" MaxHeight="150" Text="{Binding Station.Invitation, Mode=OneWay}" IsVisible="{Binding Station.ShowInviteOutput, Mode=OneWay}"/>
+              <TextBox Name="ShareSnippetOutput" IsReadOnly="True" IsVisible="{Binding Station.ShowShareSnippetOutput, Mode=OneWay}"
+                       ScrollViewer.IsScrollChainingEnabled="False"
+                       TextWrapping="Wrap" AcceptsReturn="True" Height="126" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       Text="{Binding Station.ShareSnippet, Mode=OneWay}"/>
+              <TextBlock Name="ShareOutputHint" Classes="hint"
+                         Text="{Binding Station.ShareOutputHintText, Mode=OneWay}"/>
+              <StackPanel Name="SharePreviewPanel" Spacing="9" IsVisible="{Binding Station.ShowSharePreviewPanel, Mode=OneWay}">
+                <TextBlock Text="Button preview" FontSize="13" FontWeight="SemiBold" Foreground="#D6E0F0"/>
+                <Border Background="#0B1529" BorderBrush="#26324C" BorderThickness="1"
+                        CornerRadius="11" Padding="16">
+                  <Grid>
+                    <StackPanel Name="ShareMarkdownPreview" IsVisible="{Binding Station.ShowShareMarkdownPreview, Mode=OneWay}"
+                                HorizontalAlignment="Center">
+                      <!-- Avalonia DrawingImage uses the hosted SVG geometry without an SVG NuGet package. -->
+                      <Viewbox MaxWidth="318" Stretch="Uniform">
+                        <Grid Width="318" Height="75">
+                          <Image Name="ShareMarkdownVectorImage" Width="318" Height="75" Stretch="Uniform" IsVisible="{Binding Station.ShowShareMarkdownVectorImage, Mode=OneWay}"/>
+                          <Image Name="ShareMarkdownButton2VectorImage" Width="318" Height="75"
+                                 Stretch="Uniform" IsVisible="{Binding Station.ShowShareMarkdownButton2VectorImage, Mode=OneWay}"/>
+                          <Image Name="ShareMarkdownBannerVectorImage" Width="318" Height="75"
+                                 Stretch="Uniform" IsVisible="{Binding Station.ShowShareMarkdownBannerVectorImage, Mode=OneWay}"/>
+                          <Image Name="ShareMarkdownBanner2VectorImage" Width="318" Height="75"
+                                 Stretch="Uniform" IsVisible="{Binding Station.ShowShareMarkdownBanner2VectorImage, Mode=OneWay}"/>
+                        </Grid>
+                      </Viewbox>
+                    </StackPanel>
+                    <Border Name="ShareHtmlCardPreview" Background="#141E32" BorderBrush="#303C56"
+                            BorderThickness="1" CornerRadius="18" Padding="24" MaxWidth="630"
+                            HorizontalAlignment="Stretch" IsVisible="{Binding Station.ShowShareHtmlCardPreview, Mode=OneWay}">
+                      <!-- Match the HTML card's independent header and footer margins. -->
+                      <StackPanel Spacing="0">
+                        <Grid ColumnDefinitions="56,*" ColumnSpacing="14" Margin="0,0,0,20">
+                          <Image Name="ShareHtmlCardVectorLogo" Grid.Column="0"
+                                 Width="56" Height="56" Stretch="Uniform" VerticalAlignment="Center"/>
+                          <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                            <TextBlock Name="SharePreviewStationName" Text="{Binding Station.SharePreviewStationNameText, Mode=OneWay}" FontSize="20"
+                                       FontWeight="Bold" Foreground="#F4F7FF" TextWrapping="Wrap"/>
+                            <TextBlock Text="Listen through OpenWave P2P Radio" FontSize="13"
+                                       Foreground="#ABB9D1" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                          </StackPanel>
+                        </Grid>
+                        <Border Background="#627EFF" CornerRadius="10" Padding="20,17" Margin="0,0,0,17">
+                          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                            <!-- Match the inline SVG triangle in the generated HTML station card. -->
+                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                              <Canvas Width="24" Height="24">
+                                <Path Data="M6 3.5 L20 12 L6 20.5 Z" Fill="White"/>
+                              </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="Open in OpenWave" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="White" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Foreground="#CCD5E4" FontSize="13" TextAlignment="Center">
+                          <Run Text="Don't have OpenWave? "/>
+                          <Run Text="Download the application" Foreground="#C1CCFF" TextDecorations="Underline"/>
+                        </TextBlock>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel Name="ShareHtmlCompactPreview" Spacing="11" IsVisible="{Binding Station.ShowShareHtmlCompactPreview, Mode=OneWay}"
+                                HorizontalAlignment="Center">
+                      <Image Name="ShareHtmlCompactVectorImage" Width="329" Height="54" Stretch="Uniform" IsVisible="{Binding Station.ShowShareHtmlCompactVectorImage, Mode=OneWay}"/>
+                      <Image Name="ShareHtmlCompact2VectorImage" Width="329" Height="54"
+                             Stretch="Uniform" IsVisible="{Binding Station.ShowShareHtmlCompact2VectorImage, Mode=OneWay}"/>
+                      <TextBlock Foreground="#CCD5E4" FontSize="12" TextAlignment="Center">
+                        <Run Text="Don't have OpenWave? "/>
+                        <Run Text="Download the application" Foreground="#C1CCFF" TextDecorations="Underline"/>
+                      </TextBlock>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <TextBlock Classes="hint" Text="Preview only. The generated button links to the HTTPS landing page, which opens the desktop application."/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Name="DirectoryRegistrationCard" Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Directory registration"/>
+              <StackPanel Spacing="7">
+                <TextBlock Text="Register with directories" Foreground="#D6E0F0"/>
+                <StackPanel Orientation="Horizontal" Spacing="20">
+                  <CheckBox Name="RegisterInDirectoryCheck" Content="Broadcasts" IsChecked="{Binding Station.RegisterInDirectory, Mode=TwoWay}" IsEnabled="{Binding Station.CanRegisterInDirectory, Mode=OneWay}"/>
+                  <CheckBox Content="Tuner relays" IsChecked="{Binding Station.RegisterTunerRelays, Mode=TwoWay}"
+                            IsEnabled="{Binding Station.CanRegisterInDirectory, Mode=OneWay}"/>
+                </StackPanel>
+              </StackPanel>
+              <TextBlock Text="Directory URL" Foreground="#D6E0F0"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Name="RegistrationDirectoryUrl" PlaceholderText="https://directory.example"
+                         Text="{Binding Station.RegistrationDirectoryUrl, Mode=TwoWay}" KeyDown="OnRegistrationDirectoryUrlKeyDown"
+                         IsEnabled="{Binding Station.CanRegistrationDirectoryUrl, Mode=OneWay}"/>
+                <Button Grid.Column="1" Content="Apply" VerticalAlignment="Stretch" Margin="8,0,0,0"
+                        IsVisible="{Binding Station.ShowApplyRegistrationDirectoryUrl, Mode=OneWay}"
+                        IsEnabled="{Binding Station.CanApplyRegistrationDirectoryUrl, Mode=OneWay}"
+                        Command="{Binding Station.ApplyRegistrationDirectoryUrlCommand}"/>
+              </Grid>
+              <TextBlock Classes="hint" Text="Enter a valid directory URL and select Apply. Until then, the current directory remains in use."
+                         IsVisible="{Binding Station.ShowApplyRegistrationDirectoryUrl, Mode=OneWay}"/>
+              <TextBlock Classes="hint" Text="Registrations refresh every 12 seconds while broadcasting or relaying. Directory connections require HTTPS, except on localhost. Private endpoints are published only to directories recognized as local. Each relay independently authenticates its own registration."/>
+              <TextBlock Text="Registration status" FontSize="14" FontWeight="SemiBold" Foreground="#D6E0F0" Margin="0,13,0,0"/>
+              <Border Name="RegistrationStatusCard" Classes="registration-disabled"
+                      CornerRadius="11" BorderThickness="1" Padding="13,11">
+                <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center">
+                  <Grid Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
+                    <Ellipse Name="RegistrationStatusDot" Classes="registration-disabled"
+                             Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Station.ShowRegistrationStatusDot, Mode=OneWay}"/>
+                    <Viewbox Name="RegistrationStatusCheck" Width="20" Height="20" IsVisible="{Binding Station.ShowRegistrationStatusCheck, Mode=OneWay}">
+                      <Canvas Width="100" Height="100">
+                        <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                 Stroke="#6ED398" StrokeThickness="8.5"/>
+                        <Path Data="M33,50.5 L44.5,62 L68,38.5" Stroke="#6ED398"
+                              StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      </Canvas>
+                    </Viewbox>
+                  </Grid>
+                  <TextBlock Name="RegistrationStatus" Grid.Column="1" Classes="registration-disabled"
+                             Text="{Binding Station.RegistrationStatus, Mode=OneWay}" FontSize="13" FontWeight="SemiBold"
+                             VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+          <!-- Destructive identity management is isolated from sharing and directory settings. -->
+          <Border Classes="panel" BorderBrush="#A93947" BorderThickness="1">
+            <StackPanel Spacing="13">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <!-- Triangle alert outline. -->
+                <Viewbox Width="20" Height="20" VerticalAlignment="Center">
+                  <Canvas Width="24" Height="24">
+                    <Path Data="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                          Stroke="#F08087" StrokeThickness="2" StrokeLineCap="Round"
+                          StrokeJoin="Round" Fill="Transparent"/>
+                    <Path Data="M12 9v4" Stroke="#F08087" StrokeThickness="2" StrokeLineCap="Round"/>
+                    <Path Data="M12 17h.01" Stroke="#F08087" StrokeThickness="2" StrokeLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
+                <TextBlock Classes="heading" Text="Danger zone" Foreground="#F08087"
+                           VerticalAlignment="Center"/>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="Regenerate station identity" FontWeight="SemiBold"
+                             Foreground="#F4F7FF" TextWrapping="Wrap"/>
+                  <TextBlock Classes="hint"
+                             Text="Replace your station ID and signing key. Previously shared invitation links will no longer identify this station."/>
+                </StackPanel>
+                <Button Grid.Column="1" Name="RegenerateIdentityButton"
+                        Content="Regenerate identity" Command="{Binding Station.RegenerateIdentityCommand}"
+                        Background="#A93947" Foreground="White" FontWeight="SemiBold"
+                        VerticalAlignment="Center" IsEnabled="{Binding Station.CanRegenerateIdentity, Mode=OneWay}"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

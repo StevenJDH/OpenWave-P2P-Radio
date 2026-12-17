@@ -1,0 +1,54 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Support buttons override Fluent's stock hover and pressed fills in its template. -->
+    <!-- Donate: brighten the upper glass sheen on hover; depress it into deeper gold on press. -->
+    <Style Selector="Button#AboutDonateButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%" RadiusX="80%" RadiusY="50%">
+          <GradientStop Color="#EBD491" Offset="0"/>
+          <GradientStop Color="#DBBC6A" Offset="0.55"/>
+          <GradientStop Color="#D0AD4A" Offset="0.95"/>
+          <GradientStop Color="#D0AD4A" Offset="1"/>
+        </RadialGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#B5913C"/>
+    </Style>
+    <Style Selector="Button#AboutDonateButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%" RadiusX="80%" RadiusY="50%">
+          <GradientStop Color="#C7A857" Offset="0"/>
+          <GradientStop Color="#BD993C" Offset="0.55"/>
+          <GradientStop Color="#A7852B" Offset="0.95"/>
+          <GradientStop Color="#A7852B" Offset="1"/>
+        </RadialGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#70571E"/>
+    </Style>
+    <!-- Sponsor: a subtle charcoal lift, then a darker inset-looking pressed state. -->
+    <Style Selector="Button#AboutSponsorButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#303943"/>
+      <Setter Property="BorderBrush" Value="#75808B"/>
+    </Style>
+    <Style Selector="Button#AboutSponsorButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#151B22"/>
+      <Setter Property="BorderBrush" Value="#424A53"/>
+    </Style>
+</Styles>

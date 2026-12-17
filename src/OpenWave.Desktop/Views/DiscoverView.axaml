@@ -1,0 +1,158 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.DiscoverView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="Discover Stations"/>
+            <TextBlock Classes="muted" Text="Find stations nearby without internet, or browse an optional public directory." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Nearby and online"/>
+              <TextBlock Classes="hint" Text="LAN discovery works on supporting local networks. A directory improves discovery but is never involved in carrying the sound."/>
+              <TextBlock Text="Optional directory URL" Foreground="#D6E0F0"/>
+              <TextBox Name="DirectoryUrl" PlaceholderText="https://directory-to-browse.example" Text="{Binding Discover.DirectoryUrl, Mode=TwoWay}"/>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Name="ScanLanButton" MinWidth="185" Content="⌕   Scan local network" Command="{Binding Discover.ScanLanCommand}" IsEnabled="{Binding Discover.CanScanLan, Mode=OneWay}"/>
+                <Button Name="ScanDirectoryButton" MinWidth="185" Content="◉   Browse directory" Command="{Binding Discover.ScanDirectoryCommand}" IsEnabled="{Binding Discover.CanScanDirectory, Mode=OneWay}"/>
+              </StackPanel>
+              <TextBlock Name="DiscoveryStatus" Classes="hint" Text="{Binding Discover.DiscoveryStatusText, Mode=OneWay}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Available stations"/>
+              <TextBlock Classes="hint" Text="Select a station for automatic routing, or expand it and select an endpoint to try that address first. Other endpoints remain available for failover."/>
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="13">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Filter stations" Foreground="#D6E0F0"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="Per page" Foreground="#D6E0F0"/>
+                <TextBox Grid.Row="1" Grid.Column="0" Name="StationSearchBox"
+                         PlaceholderText="Name, station ID, or address..." Text="{Binding Discover.SearchText, Mode=TwoWay}"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" Name="StationPageSizeSelector"
+                          Width="105" SelectedIndex="{Binding Discover.PageSizeIndex, Mode=TwoWay}" VerticalAlignment="Stretch">
+                  <ComboBoxItem Content="10"/>
+                  <ComboBoxItem Content="25"/>
+                  <ComboBoxItem Content="50"/>
+                </ComboBox>
+              </Grid>
+              <TextBlock Name="StationPageSummary" Classes="hint" Text="{Binding Discover.StationPageSummaryText, Mode=OneWay}"/>
+              <Border Background="#0B1529" BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1"
+                      CornerRadius="11" Padding="8">
+                <Grid>
+                  <TreeView Name="StationsList" MinHeight="260" MaxHeight="460" SelectionMode="Single"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemsSource="{Binding Discover.Stations, Mode=OneWay}" SelectedItem="{Binding Discover.SelectedStation, Mode=TwoWay}">
+                    <!-- Station rows are collapsed by default; selecting a child prefers that endpoint. -->
+                  <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:DiscoveryTreeItemViewModel" ItemsSource="{Binding Children}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9" Margin="0,3"
+                            HorizontalAlignment="Stretch">
+                        <!-- Vector radio-tower icons. -->
+                        <Grid Grid.Column="0" Width="28" Height="28" VerticalAlignment="Center">
+                          <!-- Explicit 28x28 geometry bounds prevent antenna strokes from clipping. -->
+                          <Viewbox Width="24" Height="24" HorizontalAlignment="Center" IsVisible="{Binding IsStation}">
+                            <Canvas Width="100" Height="100">
+                              <Path Stroke="#35D78B" StrokeThickness="5.2" StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="M28.99,60.53 A30.80,30.80 0 0 1 28.99,15.47
+                                          M71.01,15.47 A30.80,30.80 0 0 1 71.01,60.53
+                                          M36.91,52.04 A19.20,19.20 0 0 1 36.91,23.96
+                                          M63.09,23.96 A19.20,19.20 0 0 1 63.09,52.04"/>
+                              <Path Stroke="#35D78B" StrokeThickness="5.4" StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="M46.4,45.8 L33.5,85 M53.6,45.8 L66.5,85"/>
+                              <Path Stroke="#35D78B" StrokeThickness="5.0" StrokeLineCap="Round"
+                                    Data="M39.5,69 L60.5,69"/>
+                              <Ellipse Canvas.Left="41.5" Canvas.Top="29.5" Width="17" Height="17"
+                                       Stroke="#35D78B" StrokeThickness="5.0"/>
+                            </Canvas>
+                          </Viewbox>
+                          <Viewbox Width="24" Height="24" HorizontalAlignment="Center" IsVisible="{Binding IsCasterEndpoint}">
+                            <Canvas Width="100" Height="100">
+                              <Path Stroke="#A0B0C9" StrokeThickness="5.2" StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="M28.99,60.53 A30.80,30.80 0 0 1 28.99,15.47
+                                          M71.01,15.47 A30.80,30.80 0 0 1 71.01,60.53
+                                          M36.91,52.04 A19.20,19.20 0 0 1 36.91,23.96
+                                          M63.09,23.96 A19.20,19.20 0 0 1 63.09,52.04"/>
+                              <Path Stroke="#A0B0C9" StrokeThickness="5.4" StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="M46.4,45.8 L33.5,85 M53.6,45.8 L66.5,85"/>
+                              <Path Stroke="#A0B0C9" StrokeThickness="5.0" StrokeLineCap="Round"
+                                    Data="M39.5,69 L60.5,69"/>
+                              <Ellipse Canvas.Left="41.5" Canvas.Top="29.5" Width="17" Height="17"
+                                       Stroke="#A0B0C9" StrokeThickness="5.0"/>
+                            </Canvas>
+                          </Viewbox>
+                          <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsRelayEndpoint}">
+                            <Canvas Width="28" Height="28">
+                              <!-- Two-arrow refresh icon, with padding to avoid clipping. -->
+                              <Path Stroke="#A0B0C9" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                    Data="M5,14 A9,9 0 0 1 20.36,7.64 L23,10 M23,5 L23,10 L18,10 M23,14 A9,9 0 0 1 7.64,20.36 L5,18 M10,18 L5,18 L5,23"/>
+                            </Canvas>
+                          </Viewbox>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="2" MinWidth="0">
+                          <TextBlock Text="{Binding Title}" FontWeight="{Binding TitleWeight}"
+                                     Foreground="#EAF0FF" TextWrapping="Wrap" ToolTip.Tip="{Binding FullStationId}"/>
+                          <TextBlock Text="{Binding Description}" Classes="hint" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Width="36" Height="34" Padding="7" Margin="0,0,4,0"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="Transparent" BorderThickness="0"
+                                Tag="{Binding}" IsVisible="{Binding IsStation}"
+                                IsEnabled="{Binding CanToggleFavorite}"
+                                ToolTip.Tip="{Binding FavoriteTooltip}"
+                                PointerPressed="OnDiscoverFavoriteStarPointerPressed"
+                                PointerReleased="OnDiscoverFavoriteStarPointerReleased"
+                                DoubleTapped="OnDiscoverFavoriteStarDoubleTapped"
+                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Discover.ToggleDiscoveredFavoriteCommand}" CommandParameter="{Binding}">
+                          <Viewbox Width="19" Height="19">
+                            <Path Data="M12,2 L15.1,8.6 L22.4,9.5 L17.2,14.6 L18.5,22 L12,18.4 L5.5,22 L6.8,14.6 L1.6,9.5 L8.9,8.6 Z"
+                                  Stroke="{Binding FavoriteStarStroke}" Fill="{Binding FavoriteStarFill}"
+                                  StrokeThickness="1.8" StrokeJoin="Round"/>
+                          </Viewbox>
+                        </Button>
+                      </Grid>
+                    </TreeDataTemplate>
+                  </TreeView.ItemTemplate>
+                </TreeView>
+                  <TextBlock Name="StationEmptyMessage" Classes="hint" Text="{Binding Discover.StationEmptyMessageText, Mode=OneWay}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding Discover.ShowStationEmptyMessage, Mode=OneWay}"/>
+                </Grid>
+              </Border>
+              <Grid Name="StationPager" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding Discover.ShowStationPager, Mode=OneWay}">
+                <Button Grid.Column="0" Name="StationPreviousPageButton" Width="128"
+                        Content="‹   Previous" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" IsEnabled="{Binding Discover.CanStationPreviousPage, Mode=OneWay}" Command="{Binding Discover.PreviousPageCommand}"/>
+                <TextBlock Grid.Column="1" Name="StationPageIndicator" Foreground="#A0B0C9"
+                           TextAlignment="Center" VerticalAlignment="Center" Text="{Binding Discover.StationPageIndicatorText, Mode=OneWay}"/>
+                <Button Grid.Column="2" Name="StationNextPageButton" Width="128"
+                        Content="Next   ›" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" IsEnabled="{Binding Discover.CanStationNextPage, Mode=OneWay}" Command="{Binding Discover.NextPageCommand}"/>
+              </Grid>
+              <Button Content="Load more stations" HorizontalAlignment="Stretch"
+                      IsVisible="{Binding Discover.ShowLoadMoreDirectory, Mode=OneWay}" IsEnabled="{Binding Discover.CanLoadMoreDirectory, Mode=OneWay}"
+                      Command="{Binding Discover.LoadMoreDirectoryCommand}"/>
+              <Button Name="TuneSelectedStationButton" Classes="primary" Content="♫   Tune into selected station" Command="{Binding Discover.TuneSelectedCommand}" HorizontalAlignment="Stretch" IsEnabled="{Binding Discover.CanTuneSelectedStation, Mode=OneWay}"/>
+              <TextBlock Classes="hint" Text="If nothing appears, you can always paste a direct invitation in Tuner."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

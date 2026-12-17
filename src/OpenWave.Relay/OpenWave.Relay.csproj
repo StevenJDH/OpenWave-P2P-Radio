@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <RootNamespace>OpenWave.Relay</RootNamespace>
+        <AssemblyName>openwave-relay</AssemblyName>
+        <ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">../OpenWave.Desktop/Assets/OpenWave.ico</ApplicationIcon>
+        <Product>OpenWave Relay</Product>
+        <Description>Headless peer-to-peer audio relay that forwards signed OpenWave radio streams to additional listeners without transcoding.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <ProjectReference Include="../OpenWave.Logging/OpenWave.Logging.csproj" />
+        <ProjectReference Include="../OpenWave.Network/OpenWave.Network.csproj" />
+        <ProjectReference Include="../OpenWave.Persistence/OpenWave.Persistence.csproj" />
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <!-- Excludes *.pdb files from the publish directory to avoid macOS bundle signing issues. -->
+        <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+        <!-- Does the same for debugging symbols from referenced nuget packages. -->
+        <PublishReferencesSymbols>false</PublishReferencesSymbols>
+    </PropertyGroup>
+
+    <!-- Remove debugging symbols from Release publish output when above is ignored. -->
+    <Target Name="RemovePublishedPdbFiles" AfterTargets="Publish"
+        Condition="'$(Configuration)' == 'Release' and '$(PublishDir)' != ''">
+        <ItemGroup>
+            <_PublishedPdbFiles Include="$(PublishDir)**/*.pdb" />
+        </ItemGroup>
+
+        <Delete Files="@(_PublishedPdbFiles)" />
+    </Target>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>Authors</_Parameter1>
+            <_Parameter2>$(Authors)</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

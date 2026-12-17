@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsTestProject>true</IsTestProject>
+        <IsPackable>false</IsPackable>
+        <!-- Keep generated test results out of the repository root. -->
+        <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --results-directory "$(MSBuildProjectDirectory)/bin/TestResults"</TestingPlatformCommandLineArguments>
+    </PropertyGroup>
+    
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="xunit.v3" />
+        <PackageReference Include="xunit.runner.visualstudio">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <!-- Link the pure UI input policy without referencing the desktop executable. -->
+        <Compile Include="../OpenWave.Desktop/Workarounds/WindowsScrollDirectionFilter.cs" Link="Desktop/Workarounds/WindowsScrollDirectionFilter.cs" />
+        <Compile Include="../OpenWave.Discovery/Stations/StationDirectory.cs" Link="Discovery/Stations/StationDirectory.cs" />
+        <Compile Include="../OpenWave.Discovery/Stations/StationDirectory.Authentication.cs" Link="Discovery/Stations/StationDirectory.Authentication.cs" />
+        <Compile Include="../OpenWave.Discovery/Stations/StationDirectory.Browse.cs" Link="Discovery/Stations/StationDirectory.Browse.cs" />
+        <Compile Include="../OpenWave.Discovery/Queries/DirectoryBrowseQuery.cs" Link="Discovery/Queries/DirectoryBrowseQuery.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/Logging/DirectoryOperationDetails.cs" Link="Discovery/Logging/DirectoryOperationDetails.cs" />
+        <Compile Include="../OpenWave.Relay/Infrastructure/Logging/RelayLog.cs" Link="Relay/Logging/RelayLog.cs" />
+        <Compile Include="../OpenWave.Relay/Infrastructure/Logging/RelayLoggingProfile.cs" Link="Relay/Logging/RelayLoggingProfile.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/Logging/DiscoveryLoggingProfile.cs" Link="Discovery/Logging/DiscoveryLoggingProfile.cs" />
+        <Compile Include="../OpenWave.Caster/Infrastructure/Logging/CasterLoggingProfile.cs" Link="Caster/Logging/CasterLoggingProfile.cs" />
+        <Compile Include="../OpenWave.Caster/Infrastructure/Logging/CasterLog.cs" Link="Caster/Logging/CasterLog.cs" />
+        <Compile Include="../OpenWave.Relay/Infrastructure/Logging/RelayStatusMonitor.cs" Link="Relay/Logging/RelayStatusMonitor.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/Logging/DiscoveryLog.cs" Link="Discovery/Logging/DiscoveryLog.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/Logging/RejectionLogThrottle.cs" Link="Discovery/Logging/RejectionLogThrottle.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/Logging/DiscoveryRequestLogging.cs" Link="Discovery/Logging/DiscoveryRequestLogging.cs" />
+        <Compile Include="../OpenWave.Discovery/Registration/DirectoryRegistrationResponses.cs" Link="Discovery/Registration/DirectoryRegistrationResponses.cs" />
+        <Compile Include="../OpenWave.Discovery/Registration/DirectoryRegistrationRateLimiter.cs" Link="Discovery/Registration/DirectoryRegistrationRateLimiter.cs" />
+        <Compile Include="../OpenWave.Discovery/Queries/DirectoryQueryAdmission.cs" Link="Discovery/Queries/DirectoryQueryAdmission.cs" />
+        <Compile Include="../OpenWave.Discovery/Queries/DirectoryListingQuery.cs" Link="Discovery/Queries/DirectoryListingQuery.cs" />
+        <Compile Include="../OpenWave.Discovery/Infrastructure/TrustedDiscoveryProxies.cs" Link="Discovery/Infrastructure/TrustedDiscoveryProxies.cs" />
+        <Compile Include="../OpenWave.Desktop/Models/DesktopPreferences.cs" Link="Desktop/Models/DesktopPreferences.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/DesktopPreferencesStore.cs" Link="Desktop/Services/DesktopPreferencesStore.cs" />
+        <Compile Include="../OpenWave.Desktop/Models/FavoriteStation.cs" Link="Desktop/Models/FavoriteStation.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/FavoriteStationStore.cs" Link="Desktop/Services/FavoriteStationStore.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/FavoriteDirectoryRefresh.cs" Link="Desktop/Services/FavoriteDirectoryRefresh.cs" />
+        <Compile Include="../OpenWave.Desktop/Discovery/StationBrowseFilter.cs" Link="Desktop/Discovery/StationBrowseFilter.cs" />
+        <!-- Test the shared endpoint and host preference policies without referencing the Desktop UI. -->
+        <Compile Include="../OpenWave.Desktop/Infrastructure/AdvertisedEndpoint.cs" Link="Desktop/Infrastructure/AdvertisedEndpoint.cs" />
+        <Compile Include="../OpenWave.Desktop/Infrastructure/AdvertisedHostPreference.cs" Link="Desktop/Infrastructure/AdvertisedHostPreference.cs" />
+        <Compile Include="../OpenWave.Desktop/Infrastructure/CasterNavigationPolicy.cs" Link="Desktop/Infrastructure/CasterNavigationPolicy.cs" />
+        <!-- Application metadata and copyright-year logic are testable without the UI. -->
+        <Compile Include="../OpenWave.Desktop/Infrastructure/DesktopApplicationMetadata.cs" Link="Desktop/Infrastructure/DesktopApplicationMetadata.cs" />
+        <!-- Exercise the same project-provided Sponsor URL metadata lookup in test builds. -->
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>SponsorUrl</_Parameter1>
+            <_Parameter2>$(SponsorUrl)</_Parameter2>
+        </AssemblyAttribute>
+        <!-- Exercise the shared repository URL metadata alongside the sponsor URL. -->
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>RepositoryUrl</_Parameter1>
+            <_Parameter2>$(RepositoryUrl)</_Parameter2>
+        </AssemblyAttribute>
+        <!-- Share generation is testable without running the Avalonia UI. -->
+        <Compile Include="../OpenWave.Desktop/Infrastructure/StationShareMarkup.cs" Link="Desktop/Infrastructure/StationShareMarkup.cs" />
+        <!-- Validate desktop URI activation arguments without loading Avalonia. -->
+        <Compile Include="../OpenWave.Desktop/Infrastructure/UrlActivationArguments.cs" Link="Desktop/Infrastructure/UrlActivationArguments.cs" />
+        <!-- The navigation and About ViewModels contain no Avalonia references and can be tested directly. -->
+        <Compile Include="../OpenWave.Desktop/ViewModels/ViewModelBase.cs" Link="Desktop/ViewModels/ViewModelBase.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs" Link="Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/RecordingWorkspaceViewModel.cs" Link="Desktop/ViewModels/RecordingWorkspaceViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/WorkspaceViewModel.cs" Link="Desktop/ViewModels/WorkspaceViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/RelayCommand.cs" Link="Desktop/ViewModels/RelayCommand.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/AsyncRelayCommand.cs" Link="Desktop/ViewModels/AsyncRelayCommand.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/StationViewModel.cs" Link="Desktop/ViewModels/StationViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/CasterViewModel.cs" Link="Desktop/ViewModels/CasterViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/TunerViewModel.cs" Link="Desktop/ViewModels/TunerViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/RelayViewModel.cs" Link="Desktop/ViewModels/RelayViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/FavoritesViewModel.cs" Link="Desktop/ViewModels/FavoritesViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/DiscoverViewModel.cs" Link="Desktop/ViewModels/DiscoverViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/SettingsViewModel.cs" Link="Desktop/ViewModels/SettingsViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/AboutViewModel.cs" Link="Desktop/ViewModels/AboutViewModel.cs" />
+        <Compile Include="../OpenWave.Desktop/ViewModels/MainWindowViewModel.cs" Link="Desktop/ViewModels/MainWindowViewModel.cs" />
+        <!-- Test the dispatcher-independent session transition guard without loading Avalonia. -->
+        <Compile Include="../OpenWave.Desktop/Services/SessionTransitionGate.cs" Link="Desktop/Services/SessionTransitionGate.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/DesktopDirectoryRegistration.cs" Link="Desktop/Services/DesktopDirectoryRegistration.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/RegistrationDirectorySettings.cs" Link="Desktop/Services/RegistrationDirectorySettings.cs" />
+        <Compile Include="../OpenWave.Desktop/Services/TunerRelayService.cs" Link="Desktop/Services/TunerRelayService.cs" />
+        <!-- Link the Tuner playback-health policy without referencing the desktop executable. -->
+        <Compile Include="../OpenWave.Desktop/Playback/PlaybackHealth.cs" Link="Desktop/Playback/PlaybackHealth.cs" />
+        <ProjectReference Include="../OpenWave.Media/OpenWave.Media.csproj" />
+        <ProjectReference Include="../OpenWave.Caster/OpenWave.Caster.csproj" />
+        <ProjectReference Include="../OpenWave.Protocol/OpenWave.Protocol.csproj" />
+        <ProjectReference Include="../OpenWave.Persistence/OpenWave.Persistence.csproj" />
+        <ProjectReference Include="../OpenWave.Logging/OpenWave.Logging.csproj" />
+        <ProjectReference Include="../OpenWave.Network/OpenWave.Network.csproj" />
+        <ProjectReference Include="../OpenWave.Audio/OpenWave.Audio.csproj" />
+        <ProjectReference Include="../OpenWave.Recording/OpenWave.Recording.csproj" />
+        <ProjectReference Include="../OpenWave.Relay/OpenWave.Relay.csproj" />
+    </ItemGroup>
+
+</Project>

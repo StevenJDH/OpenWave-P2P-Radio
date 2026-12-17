@@ -1,0 +1,50 @@
+<!--
+This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+OpenWave P2P Radio is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+OpenWave P2P Radio is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<Project>
+  <!-- Only Desktop and Caster import this file. Staging is an explicit native build operation. -->
+  <PropertyGroup>
+    <FfmpegNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</FfmpegNativeRid>
+    <FfmpegNativeRid Condition="'$(FfmpegNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</FfmpegNativeRid>
+    <FfmpegNativeDirectory>Native/FFmpeg/$(FfmpegNativeRid)</FfmpegNativeDirectory>
+    <FfmpegExecutableName Condition="$(FfmpegNativeRid.StartsWith('win-'))">openwave-ffmpeg.exe</FfmpegExecutableName>
+    <FfmpegExecutableName Condition="'$(FfmpegExecutableName)' == ''">openwave-ffmpeg</FfmpegExecutableName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Native/FFmpeg/**/*" />
+    <Content Include="$(FfmpegNativeDirectory)/**/*" Condition="'$(FfmpegNativeRid)' != ''"
+             TargetPath="FFmpeg/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Developer builds may use PATH when nothing is staged. Release CI requires the bundle. -->
+  <Target Name="ValidateFfmpegNativeRuntime" BeforeTargets="PrepareForBuild;ComputeFilesToPublish"
+          Condition="'$(RequireBundledFfmpeg)' == 'true' Or ('$(FfmpegNativeRid)' != '' And Exists('$(FfmpegNativeDirectory)'))">
+    <Error Condition="'$(FfmpegNativeRid)' == ''" Text="FFmpeg bundle requires a target RID." />
+    <ItemGroup>
+      <_FfmpegRequiredFile Include="$(FfmpegNativeDirectory)/$(FfmpegExecutableName)" />
+      <_FfmpegRequiredFile Include="$(FfmpegNativeDirectory)/BUILD-CONFIG.txt" />
+      <_FfmpegRequiredFile Include="$(FfmpegNativeDirectory)/licenses/FFMPEG-LICENSE.txt" />
+      <_FfmpegRequiredFile Include="$(FfmpegNativeDirectory)/licenses/LAME-LICENSE.txt" />
+      <_FfmpegRequiredFile Include="$(FfmpegNativeDirectory)/licenses/SOURCE.txt" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_FfmpegRequiredFile.Identity)')"
+           Text="Missing FFmpeg bundle file '%(_FfmpegRequiredFile.Identity)'. Run make build-ffmpeg rid=$(FfmpegNativeRid)." />
+  </Target>
+</Project>

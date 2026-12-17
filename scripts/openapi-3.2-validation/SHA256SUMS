@@ -1,0 +1,13 @@
+767cd07c202e8b7642e82dece371b21edb56d705a14d4e4554ae1e9bca89923a  schemas/json-schema/draft-2020-12/meta/applicator.json
+b1d9b4049a478a1d28bc16ef8c9a34467672e1cfac391d13879ee4a216c871be  schemas/json-schema/draft-2020-12/meta/content.json
+2b011692347ee7437ffb9f8f1fc4904988fea7bf29725d518cd3ad1a40895140  schemas/json-schema/draft-2020-12/meta/core.json
+bbefe7c35b07fa6402393d1dfe51f9cc8643c01968f2f1d5271a944b24cf5fea  schemas/json-schema/draft-2020-12/meta/format-annotation.json
+b5ba70004cf46520447e5174e6fd289f1b69bd8c21f8fb06da869658d16e4ac6  schemas/json-schema/draft-2020-12/meta/format-assertion.json
+634c3b69e0637b33b0746b56885d175153ee48129add099af444ea6b5b92dc9d  schemas/json-schema/draft-2020-12/meta/meta-data.json
+3ce123a698d89b89cfeaed9a551b335e5964c832e492d3868fcc37c997b29ce3  schemas/json-schema/draft-2020-12/meta/unevaluated.json
+9ddf545b8b410a202527b0247213fc1cbe19d65db1c079739568a04a735dc059  schemas/json-schema/draft-2020-12/meta/validation.json
+66405cd0ee12c84e72d62d0965ed4efe5cbaf99e15795e7c2a2fa31297d8ba90  schemas/json-schema/draft-2020-12/schema.json
+53a4c7115b52002e660bf665ffd16bc91cdd288c392353b1d7bde84a895e9849  schemas/openapi/dialect-2026-02-26.json
+bc0b49631b01947ec3f44651bb9fcad79d130669ffbca9b8d9ef3a1bbb6e31ab  schemas/openapi/meta-2026-02-26.json
+821b587a200d882d9bf78f651041b77c412250b0f0c82e653ee1825943c9cb85  schemas/openapi/schema-2026-11-12.json
+40afb888da1d204c01bb2c48893e64e02bfbe2b243c542ef5b290bd987090950  schemas/openapi/schema-base-2026-11-12.json

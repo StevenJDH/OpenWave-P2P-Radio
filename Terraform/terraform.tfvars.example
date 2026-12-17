@@ -1,0 +1,53 @@
+# GENERIC TEMPLATE for publishing/forking. Copy to terraform.tfvars and edit.
+project_name     = "openwave-test"
+aws_region       = "eu-west-3"
+instance_type    = "t4g.micro"
+root_volume_gb   = 8
+ssh_allowed_cidr = "REPLACE_WITH_YOUR_PUBLIC_IPV4/32"
+
+# Relay is started manually after you provide a reachable upstream Caster invite.
+enable_relay_udp                    = true
+relay_allowed_cidrs                 = [] # Empty [] = SSH admin CIDR; use other /32 tester IPs if needed.
+relay_port                          = 43122
+relay_max_children                  = 5
+enable_relay_reverse_uplink         = false
+enable_relay_discovery_registration = true
+relay_display_name                  = "OpenWave AWS Relay"
+
+# Caster starts only after media upload and explicit startup.
+enable_caster_udp     = true
+caster_allowed_cidrs  = []
+caster_port           = 43120
+caster_max_children   = 3
+caster_display_name   = "OpenWave AWS Caster"
+enable_caster_repeat  = true
+enable_caster_shuffle = false
+
+discovery_image      = "ghcr.io/stevenjdh/openwave-discovery:main"
+relay_image          = "ghcr.io/stevenjdh/openwave-relay:main"
+caster_image         = "ghcr.io/stevenjdh/openwave-caster:main"
+caddy_image          = "caddy:2.11.9-alpine"
+discovery_local_port = 5080
+
+# Optional private GHCR images: pre-create a Standard SecureString in SSM.
+# The token itself must never appear in terraform.tfvars or Terraform state.
+# Example: ghcr_username = "GitHubUser"; ghcr_token_ssm_parameter = "/openwave/ghcr/token"
+ghcr_username            = ""
+ghcr_token_ssm_parameter = ""
+
+# Switch off public Discovery to use only the SSH tunnel.
+enable_public_discovery = false
+
+# Reuse YOUR existing public Route 53 zone. No extra zone is created.
+enable_route53_dns  = false
+route53_zone_name   = "example.com"
+discovery_subdomain = "discovery"
+enable_relay_dns    = true
+relay_subdomain     = "relay"
+enable_caster_dns   = true
+caster_subdomain    = "caster"
+dns_ttl             = 60
+
+# Boot + periodic Route 53 updates whenever the ephemeral public IP changes.
+enable_dns_updater          = true
+dns_update_interval_minutes = 5

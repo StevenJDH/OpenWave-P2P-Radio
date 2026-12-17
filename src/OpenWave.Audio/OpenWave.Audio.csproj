@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- Source-generated RNNoise C-ABI bindings use pinned float spans. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="OwnAudioSharp.Basic" />
+        <PackageReference Include="Concentus" />
+        <ProjectReference Include="../OpenWave.Media/OpenWave.Media.csproj" />
+        <ProjectReference Include="../OpenWave.Protocol/OpenWave.Protocol.csproj" />
+    </ItemGroup>
+    
+</Project>

@@ -1,0 +1,54 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Stage container binaries
+description: Stage and validate Linux x64 and ARM64 Native AOT release archives for Docker.
+
+inputs:
+  artifact-directory:
+    description: Downloaded artifact parent directory.
+    required: true
+
+  artifact-prefix:
+    description: 'Artifact folder prefix preceding RID, e.g. myapp-. '
+    required: true
+
+  executable-name:
+    description: Linux executable filename.
+    required: true
+
+  version:
+    description: Release version used in archive filenames.
+    required: true
+
+  output-directory:
+    description: New or empty directory containing amd64 and arm64 folders.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Stage AOT Binaries for Docker
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_ARTIFACT_DIRECTORY: ${{ inputs.artifact-directory }}
+        INPUT_ARTIFACT_PREFIX: ${{ inputs.artifact-prefix }}
+        INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+      run: |
+        bash "${ACTION_PATH//\\//}/stage-container-binaries.sh"

@@ -1,0 +1,282 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OpenWave.Desktop"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.TunerView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="OpenWave Tuner"/>
+            <TextBlock Classes="muted" Text="Tune into a station, listen, and help distribute its broadcast to other peers." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="13">
+                  <TextBlock Classes="heading" Text="Audio visualization"/>
+                  <TextBlock Classes="hint" Text="Choose Spectrum, Neon waveform, Amber pulse, or Dancing sheep." TextWrapping="Wrap"/>
+                </StackPanel>
+                <ComboBox Grid.Column="1" Name="SpectrumStyleSelector" SelectedIndex="{Binding Tuner.VisualizationIndex, Mode=TwoWay}"
+                          Width="165" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                  <ComboBoxItem Content="Spectrum"/>
+                  <ComboBoxItem Content="Neon waveform"/>
+                  <ComboBoxItem Content="Amber pulse"/>
+                  <ComboBoxItem Content="Dancing sheep"/>
+                </ComboBox>
+              </Grid>
+              <controls:AudioSpectrumControl Name="AudioSpectrumDisplay" Height="164" HorizontalAlignment="Stretch"/>
+              <controls:AudioWaveformControl Name="AudioWaveformDisplay" Height="164" HorizontalAlignment="Stretch" IsVisible="False"/>
+              <controls:AudioPulseControl Name="AudioPulseDisplay" Height="164" HorizontalAlignment="Stretch" IsVisible="False"/>
+              <controls:AudioSheepControl Name="AudioSheepDisplay" Height="164" HorizontalAlignment="Stretch" IsVisible="False"/>
+              <Grid Name="SpectrumFrequencyLabels" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Tuner.ShowSpectrumFrequencyLabels, Mode=OneWay}">
+                <TextBlock Grid.Column="0" Text="BASS" Foreground="#8DA3CB" FontSize="11"/>
+                <TextBlock Grid.Column="1" Text="MIDRANGE" TextAlignment="Center" Foreground="#8DA3CB" FontSize="11"/>
+                <TextBlock Grid.Column="2" Text="TREBLE" Foreground="#8DA3CB" FontSize="11"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Join a station"/>
+              <TextBlock Classes="hint" Text="An invitation carries the station identity and an initial network endpoint. No login is needed."/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="field-label" Grid.Column="0" Text="Station invitation"
+                           VerticalAlignment="Center"/>
+                <!-- Keep the 34px click target without increasing the original label row height. -->
+                <Button Grid.Column="1" Name="TunerFavoriteButton" Width="36" Height="34" Padding="7"
+                        Margin="0,-9,4,-9" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" IsEnabled="{Binding Tuner.CanTunerFavorite, Mode=OneWay}"
+                        ToolTip.Tip="Enter a valid station invitation" Command="{Binding Tuner.ToggleFavoriteCommand}">
+                  <Viewbox Width="19" Height="19">
+                    <Path Name="TunerFavoriteStar"
+                          Data="M12,2 L15.1,8.6 L22.4,9.5 L17.2,14.6 L18.5,22 L12,18.4 L5.5,22 L6.8,14.6 L1.6,9.5 L8.9,8.6 Z"
+                          Stroke="#A0B0C9" Fill="Transparent" StrokeThickness="1.8" StrokeJoin="Round"/>
+                  </Viewbox>
+                </Button>
+              </Grid>
+              <TextBox Name="InviteInput" PlaceholderText="openwave://join/…" TextWrapping="Wrap" MinHeight="85" AcceptsReturn="False" Text="{Binding Tuner.Invitation, Mode=TwoWay}"/>
+              <StackPanel Spacing="7">
+                <Expander Name="TunerRecordingOptionsExpander" Header="Local recording options" IsExpanded="{Binding Tuner.IsRecordingOptionsExpanded, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                          CornerRadius="10" Padding="12">
+                  <Expander.Resources>
+                    <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#081223"/>
+                    <!-- Match the borderless microphone levels card, retaining only the header separator. -->
+                    <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                    <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                  </Expander.Resources>
+                  <StackPanel Spacing="12">
+                    <CheckBox Name="ListenerRecordCheck" Content="Record what I hear to an audio file" IsChecked="{Binding Tuner.RecordingEnabled, Mode=TwoWay}" IsEnabled="{Binding Tuner.CanListenerRecord, Mode=OneWay}" Command="{Binding Tuner.ToggleRecordingCommand}"/>
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
+                      <StackPanel Grid.Column="0" Spacing="7">
+                        <TextBlock Classes="field-label" Text="Recording format"/>
+                        <ComboBox Name="ListenerRecordingFormatSelector" SelectedIndex="{Binding Tuner.RecordingFormatIndex, Mode=TwoWay}"
+                                  MinWidth="0" HorizontalAlignment="Stretch" IsEnabled="{Binding Tuner.CanListenerRecordingFormat, Mode=OneWay}">
+                          <ComboBoxItem Content="MP3"/>
+                          <ComboBoxItem Content="M4A / AAC"/>
+                          <ComboBoxItem Content="WAV / PCM"/>
+                          <ComboBoxItem Content="FLAC"/>
+                        </ComboBox>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Spacing="7">
+                        <TextBlock Classes="field-label" Text="Quality / Compression"/>
+                        <ComboBox Name="ListenerRecordingQualitySelector"
+                                  MinWidth="0" HorizontalAlignment="Stretch" SelectedIndex="{Binding Tuner.RecordingQualityIndex, Mode=TwoWay}" ItemsSource="{Binding Tuner.RecordingQualities, Mode=OneWay}" IsEnabled="{Binding Tuner.CanListenerRecordingQuality, Mode=OneWay}"/>
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Name="TunerRecordingError" IsVisible="{Binding Tuner.HasRecordingError, Mode=OneWay}" TextWrapping="Wrap"
+                               FontSize="12" Foreground="#FFAFB6" Text="{Binding Tuner.RecordingError, Mode=OneWay}"/>
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+              <Button Name="JoinButton" Classes="primary" Content="♫   Join station" Command="{Binding Tuner.JoinCommand}" HorizontalAlignment="Stretch" IsEnabled="{Binding Tuner.CanJoin, Mode=OneWay}"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Listen offline"/>
+              <TextBlock Classes="hint" Text="Play local audio files, folders, or M3U/M3U8 playlists. This does not create or join a station."/>
+              <TextBlock Classes="field-label" Text="Select a source"/>
+              <ComboBox Name="LocalSourcePicker" SelectedIndex="{Binding Tuner.LocalSourceIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" IsEnabled="{Binding Tuner.CanLocalSource, Mode=OneWay}">
+                <ComboBoxItem Content="Single audio file"/>
+                <ComboBoxItem Content="Audio folder (top-level files)"/>
+                <ComboBoxItem Content="M3U / M3U8 playlist"/>
+              </ComboBox>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Grid.Column="0" Name="LocalFilePath" IsReadOnly="True"
+                         PlaceholderText="Audio file, folder, or M3U playlist path" Text="{Binding Tuner.LocalFilePath, Mode=OneWay}"/>
+                <Button Grid.Column="1" Name="BrowseLocalButton" Margin="10,0,0,0"
+                        Content="Browse…" Command="{Binding Tuner.BrowseLocalCommand}" IsEnabled="{Binding Tuner.CanBrowseLocal, Mode=OneWay}"/>
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Button Grid.Column="0" Name="PlayLocalButton" Content="▶   Play local recording"
+                        Command="{Binding Tuner.PlayLocalCommand}" VerticalAlignment="Center" IsEnabled="{Binding Tuner.CanPlayLocal, Mode=OneWay}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <CheckBox Name="ShuffleLocalCheck" Content="Shuffle" VerticalAlignment="Center"
+                            Command="{Binding Tuner.UpdateLocalOptionsCommand}" IsChecked="{Binding Tuner.ShuffleLocal, Mode=TwoWay}" IsEnabled="{Binding Tuner.CanShuffleLocal, Mode=OneWay}"/>
+                  <CheckBox Name="RepeatLocalCheck" Content="Continuous play" VerticalAlignment="Center"
+                            Command="{Binding Tuner.UpdateLocalOptionsCommand}" IsChecked="{Binding Tuner.RepeatLocal, Mode=TwoWay}" IsEnabled="{Binding Tuner.CanRepeatLocal, Mode=OneWay}"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Peer relaying"/>
+              <TextBlock Classes="hint" Text="Automatically distributes the station you are listening to by forwarding its verified audio directly to other peers." TextWrapping="Wrap"/>
+              <Border Classes="inset-panel" Padding="14">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="20,*" ColumnSpacing="8">
+                    <!-- Match the supplied 100x100 status icons and existing connectivity palette. -->
+                    <Grid Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
+                      <Viewbox Width="20" Height="20" IsVisible="{Binding Tuner.Relay.Status.IsIdle, Mode=OneWay}">
+                        <Canvas Width="100" Height="100">
+                          <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                   Stroke="#95A7BE" StrokeThickness="8.5"/>
+                          <Path Data="M33,50 L67,50" Stroke="#95A7BE"
+                                StrokeThickness="8.5" StrokeLineCap="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                      <Viewbox Width="20" Height="20" IsVisible="{Binding Tuner.Relay.Status.IsWaiting, Mode=OneWay}">
+                        <Canvas Width="100" Height="100">
+                          <Ellipse Canvas.Left="12.5" Canvas.Top="12.5" Width="75" Height="75"
+                                   Stroke="#E4BB67" StrokeThickness="8.5"/>
+                          <Path Data="M50 31.25V50L39.5 60.5" Stroke="#E4BB67"
+                                StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                      <Viewbox Width="20" Height="20" IsVisible="{Binding Tuner.Relay.Status.IsReady, Mode=OneWay}">
+                        <Canvas Width="100" Height="100">
+                          <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                   Stroke="#6ED398" StrokeThickness="8.5"/>
+                          <Path Data="M 33 50.5 L 44.5 62 L 68 38.5" Stroke="#6ED398"
+                                StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                    </Grid>
+                    <TextBlock Grid.Column="1" Text="{Binding Tuner.Relay.Status.Text, Mode=OneWay}"
+                               FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Classes.relay-idle="{Binding Tuner.Relay.Status.IsIdle, Mode=OneWay}"
+                               Classes.status-connecting="{Binding Tuner.Relay.Status.IsWaiting, Mode=OneWay}"
+                               Classes.status-ready="{Binding Tuner.Relay.Status.IsReady, Mode=OneWay}"/>
+                  </Grid>
+                  <StackPanel Spacing="12" IsVisible="{Binding Tuner.Relay.Status.IsRunning, Mode=OneWay}">
+                    <Border Background="#2B3B56" Height="1" Margin="0,4" HorizontalAlignment="Stretch"/>
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="5">
+                      <TextBlock Grid.Row="0" Grid.Column="0" Classes="hint" Text="Connected peers"/>
+                      <TextBlock Grid.Row="0" Grid.Column="1" Classes="hint" Text="Listening UDP port"/>
+                      <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="5">
+                        <TextBlock Classes="metric-value extra-large" Text="{Binding Tuner.Relay.Status.ConnectedPeers, Mode=OneWay}" VerticalAlignment="Bottom"/>
+                        <TextBlock Text="/" Foreground="#A0B0C9" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                        <TextBlock Text="{Binding Tuner.Relay.Status.PeerCapacity, Mode=OneWay}" Foreground="#A0B0C9" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                      </StackPanel>
+                      <TextBlock Classes="metric-value extra-large" Grid.Row="1" Grid.Column="1" Text="{Binding Tuner.Relay.Status.ListeningPort, Mode=OneWay}"/>
+                      <ProgressBar Grid.Row="2" Grid.Column="0" Minimum="0" Maximum="{Binding Tuner.Relay.Status.PeerCapacity, Mode=OneWay}"
+                                   Value="{Binding Tuner.Relay.Status.ConnectedPeers, Mode=OneWay}" Height="5" MinHeight="0"
+                                   Background="#2B3B56" Foreground="#79D5A5" CornerRadius="3" HorizontalAlignment="Stretch"
+                                   AutomationProperties.Name="Connected peer capacity"/>
+                    </Grid>
+                    <Border Background="#2B3B56" Height="1" Margin="0,4" HorizontalAlignment="Stretch"/>
+                    <StackPanel Spacing="8">
+                      <TextBlock Classes="hint" Text="Invitation endpoint"/>
+                      <TextBlock Text="{Binding Tuner.Relay.Status.EndpointAddress, Mode=OneWay}" Foreground="#D6E0F0" FontSize="16" TextWrapping="Wrap"/>
+                      <TextBlock Classes="hint" Text="{Binding Tuner.Relay.Status.EndpointDescription, Mode=OneWay}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Grid.Column="0" Content="Copy relay invitation" Command="{Binding Tuner.Relay.CopyInvitationCommand}"
+                        IsEnabled="{Binding Tuner.Relay.CanCopy, Mode=OneWay}" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="1" Content="Directory registration" Command="{Binding ShowDirectoryRegistrationCommand}" HorizontalAlignment="Stretch"/>
+              </Grid>
+              <Expander Header="Relay options" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                        CornerRadius="10" Padding="12">
+                <Expander.Resources>
+                  <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                  <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#081223"/>
+                  <!-- Match the borderless microphone levels card, retaining only the header separator. -->
+                  <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                  <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                </Expander.Resources>
+                <Expander.Styles>
+                  <!-- Match the existing text input palette without changing other controls. -->
+                  <Style Selector="NumericUpDown">
+                    <Setter Property="CornerRadius" Value="10"/>
+                    <Setter Property="Padding" Value="13,11"/>
+                    <Setter Property="Background" Value="#0B1529"/>
+                    <Setter Property="Foreground" Value="#EAF0FF"/>
+                  </Style>
+                  <!-- Match the inner radius of the 10px spinner border (1px thick). -->
+                  <Style Selector="RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="CornerRadius" Value="0,9,9,0"/>
+                  </Style>
+                  <!-- Keep the text editor square where it meets the spinner buttons. -->
+                  <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+                    <Setter Property="CornerRadius" Value="10,0,0,10"/>
+                  </Style>
+                </Expander.Styles>
+                <StackPanel Spacing="12" IsEnabled="{Binding Tuner.Relay.OptionsEditable, Mode=OneWay}">
+                  <StackPanel Spacing="7">
+                    <TextBlock Classes="field-label" Text="Host in invitation link"/>
+                    <TextBox Text="{Binding Tuner.Relay.AdvertisedHost, Mode=TwoWay}" PlaceholderText="LAN IP or forwarded public hostname with optional :port" LostFocus="OnAdvertisedHostLostFocus"/>
+                    <TextBlock Classes="hint" Text="Clear the host field and move focus away to restore automatic LAN detection. An advertised public STUN mapping always takes priority." TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Separator Background="#2B3B56" Margin="0,4" HorizontalAlignment="Stretch"/>
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="7">
+                    <TextBlock Classes="field-label" Grid.Row="0" Grid.Column="0" Text="Maximum downstream peers"
+                               TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+                    <TextBlock Classes="field-label" Grid.Row="0" Grid.Column="1" Text="Per-peer bandwidth (KiB/s)"
+                               TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="0" Minimum="{Binding Tuner.Relay.MinimumPeers, Mode=OneWay}" Maximum="{Binding Tuner.Relay.MaximumPeers, Mode=OneWay}"
+                                   Increment="1" FormatString="0"
+                                   Value="{Binding Tuner.Relay.MaxPeers, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="{Binding Tuner.Relay.MinimumPeerBandwidth, Mode=OneWay}" Maximum="{Binding Tuner.Relay.MaximumPeerBandwidth, Mode=OneWay}"
+                                   Increment="1" FormatString="0" Value="{Binding Tuner.Relay.PeerKiBPerSecond, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+                  </Grid>
+                  <TextBlock Classes="hint" Text="Bandwidth limits apply to forwarded UDP payload, not audio encoding bitrate." TextWrapping="Wrap"/>
+                  <Expander Header="Capacity estimator" IsExpanded="False"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                            CornerRadius="10" Padding="12">
+                    <Expander.Resources>
+                      <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#141E32"/>
+                      <!-- Match the surrounding Relay options background. -->
+                      <SolidColorBrush x:Key="CapacityEstimatorMetricsBackground" Color="#081223"/>
+                      <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                      <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                    </Expander.Resources>
+                    <controls:PeerCapacityEstimatorView DataContext="{Binding Tuner.Relay.CapacityEstimator, Mode=OneWay}"/>
+                  </Expander>
+                </StackPanel>
+              </Expander>
+              <TextBlock Classes="hint" Text="Relaying stops when you leave the station. Internet listeners require a reachable UDP endpoint. Change relay options before joining." TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

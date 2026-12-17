@@ -1,0 +1,30 @@
+{
+  "profiles": {
+    "Normal Mode": {
+      "commandName": "Project"
+    },
+    "STUN Diagnostics Only": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "OPENWAVE_STUN_HOST": "127.0.0.1",
+        "OPENWAVE_STUN_PORT": "3478"
+      }
+    },
+    "STUN Enabled (Remote Only)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "OPENWAVE_STUN_HOST": "stun.l.google.com",
+        "OPENWAVE_STUN_PORT": "19302",
+        "OPENWAVE_STUN_ADVERTISE": "1"
+      }
+    },
+    "Reverse Uplink Mode": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "OPENWAVE_REVERSE_UPLINK_HOST": "127.0.0.1",
+        "OPENWAVE_REVERSE_UPLINK_PORT": "43122"
+      }
+    }
+  },
+  "$schema": "http://json.schemastore.org/launchsettings.json"
+}

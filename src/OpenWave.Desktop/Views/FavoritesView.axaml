@@ -1,0 +1,126 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.FavoritesView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="Favorite Stations"/>
+            <TextBlock Classes="muted" Text="Save trusted station invitations and reconnect without an account."
+                       TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Saved stations"/>
+              <TextBlock Classes="hint" Text="Listed means advertised, not confirmed online. Streaming requires verified audio."/>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Name="FavoriteRefreshButton" Content="↻   Refresh" Command="{Binding Favorites.RefreshCommand}" IsEnabled="{Binding Favorites.CanFavoriteRefresh, Mode=OneWay}"/>
+                <CheckBox Name="FavoriteScanLanCheck" Content="Include LAN scan"
+                          IsChecked="{Binding Favorites.IncludeLanScan, Mode=TwoWay}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <TextBlock Name="FavoriteMessage" Classes="hint" TextWrapping="Wrap" Text="{Binding Favorites.FavoriteMessageText, Mode=OneWay}"/>
+              <TextBlock Name="FavoritesEmptyText" Classes="hint"
+                         Text="No favorites saved. Add an invitation below, or save a station from Tuner or Discover." IsVisible="{Binding Favorites.ShowFavoritesEmptyText, Mode=OneWay}"/>
+              <Border Background="#0B1529" BorderBrush="{DynamicResource TextControlBorderBrush}"
+                      BorderThickness="1" CornerRadius="11" Padding="8">
+                <ListBox Name="FavoritesList" MinHeight="260" Background="Transparent"
+                         BorderThickness="0" SelectionMode="Single" ItemsSource="{Binding Favorites.Stations, Mode=OneWay}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FavoriteStationRowViewModel">
+                      <Grid ColumnDefinitions="*,112,84" ColumnSpacing="8" Margin="0,4">
+                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                              VerticalAlignment="Center">
+                          <Viewbox Grid.Column="0" Width="19" Height="19" VerticalAlignment="Center">
+                            <Path Fill="#FFD978"
+                                  Data="M12,2 L15.1,8.6 L22.4,9.5 L17.2,14.6 L18.5,22 L12,18.4 L5.5,22 L6.8,14.6 L1.6,9.5 L8.9,8.6 Z"/>
+                          </Viewbox>
+                          <StackPanel Grid.Column="1" Spacing="2" MinWidth="0">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                              <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold"
+                                         Foreground="#EAF0FF" TextWrapping="Wrap"/>
+                              <Viewbox Grid.Column="1" Width="15" Height="15" VerticalAlignment="Center"
+                                       IsVisible="{Binding HasDirectory}" ToolTip.Tip="{Binding DirectoryTooltip}">
+                                <Canvas Width="24" Height="24" Background="Transparent">
+                                  <Ellipse Canvas.Left="2" Canvas.Top="2" Width="20" Height="20" Stroke="#A0B0C9" StrokeThickness="1.8"/>
+                                  <Ellipse Canvas.Left="8" Canvas.Top="2" Width="8" Height="20" Stroke="#A0B0C9" StrokeThickness="1.6"/>
+                                  <Path Data="M2,12 L22,12" Stroke="#A0B0C9" StrokeThickness="1.6"/>
+                                </Canvas>
+                              </Viewbox>
+                            </Grid>
+                            <TextBlock Text="{Binding Detail}" Classes="hint" TextWrapping="Wrap"/>
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                    VerticalAlignment="Center" ToolTip.Tip="{Binding StatusExplanation}">
+                          <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}"/>
+                          <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#D6E0F1"/>
+                        </StackPanel>
+                        <!-- Match button sizes and center both icons in the same 24x24 SVG coordinate space. -->
+                        <Grid Grid.Column="2" ColumnDefinitions="36,36" ColumnSpacing="5"
+                              HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Grid.Column="0" Width="36" Height="34" Padding="7" Tag="{Binding}"
+                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                  IsEnabled="{Binding CanJoin}" Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Favorites.JoinFavoriteCommand}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="Join favorite">
+                            <Viewbox Width="21" Height="21">
+                              <Canvas Width="24" Height="24">
+                                <Path Stretch="None" Fill="#93EBCB" Data="M6,3 L21,12 L6,21 Z"/>
+                              </Canvas>
+                            </Viewbox>
+                          </Button>
+                          <Button Grid.Column="1" Width="36" Height="34" Padding="7" Tag="{Binding}"
+                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                  IsEnabled="{Binding CanRemove}" Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Favorites.RemoveFavoriteCommand}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="Remove favorite">
+                            <Viewbox Width="21" Height="21">
+                              <Canvas Width="24" Height="24">
+                                <Path Stretch="None" Stroke="#FFAFB6" Fill="Transparent" StrokeThickness="2"
+                                      StrokeLineCap="Round" StrokeJoin="Round"
+                                      Data="M4,7 L20,7 M10,4 L14,4 M6,7 L7,21 L17,21 L18,7 M10,10 L10,18 M14,10 L14,18"/>
+                              </Canvas>
+                            </Viewbox>
+                          </Button>
+                        </Grid>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="11">
+              <TextBlock Classes="heading" Text="Add favorite"/>
+              <TextBlock Classes="hint" Text="Save the original invitation as a fallback when network addresses change."/>
+              <TextBlock Text="Station invitation" Foreground="#D6E0F0"/>
+              <TextBox Name="FavoriteInviteInput" PlaceholderText="openwave://join/…" TextWrapping="Wrap" Text="{Binding Favorites.Invitation, Mode=TwoWay}"/>
+              <TextBlock Text="Favorite name (optional)" Foreground="#D6E0F0"/>
+              <TextBox Name="FavoriteNameInput" PlaceholderText="Custom station name" Text="{Binding Favorites.StationName, Mode=TwoWay}"/>
+              <TextBlock Text="Directory for manual refresh (optional)" Foreground="#D6E0F0"/>
+              <TextBox Name="FavoriteDirectoryInput" PlaceholderText="https://directory.example" Text="{Binding Favorites.DirectoryUrl, Mode=TwoWay}"/>
+              <Button Name="FavoriteAddButton" Content="☆   Add favorite" Command="{Binding Favorites.AddCommand}"
+                      HorizontalAlignment="Stretch" IsEnabled="{Binding Favorites.CanFavoriteAdd, Mode=OneWay}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

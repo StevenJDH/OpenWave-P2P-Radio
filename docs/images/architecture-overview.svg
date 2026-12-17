@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="490" viewBox="0 0 900 490" role="img" aria-labelledby="title desc">
+    <title id="title">Peer-to-Peer Architecture</title>
+    <desc id="desc">One Caster originates signed media. The headless Relay and desktop Tuner Relay forward verified datagrams to separate downstream Tuners. Discovery is optional and receives HTTP registrations and queries, not media. Only example HTTP paths are shown.</desc>
+    <defs>
+        <marker id="media-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#176b56"/>
+        </marker>
+        <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#53585d"/>
+        </marker>
+    </defs>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="488" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">Peer-to-Peer Architecture</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">Illustrative runtime topology with one station and multiple downstream peers</text>
+        <path d="M 145 180 L 145 111 L 336 111" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <path d="M 450 180 L 450 143" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <path d="M 766 180 L 766 111 L 564 111" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <rect x="336" y="79" width="228" height="64" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="450.0" y="97.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">OpenWave Discovery</text>
+        <text x="450.0" y="117.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Optional HTTP directory</text>
+        <text x="450.0" y="137.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">No audio traffic</text>
+        <rect x="28" y="180" width="236" height="206" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="146.0" y="259.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Caster</text>
+        <text x="146.0" y="279.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Desktop: LIVE / RECAST</text>
+        <text x="146.0" y="299.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Headless: RECAST</text>
+        <text x="146.0" y="319.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">PCM → Opus → signed media</text>
+        <path d="M 264 258 L 302 258 L 302 228 L 338 228" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <path d="M 264 307 L 302 307 L 302 377 L 338 377" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <rect x="338" y="180" width="224" height="96" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="450.0" y="214.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Relay</text>
+        <text x="450.0" y="234.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Headless forwarding</text>
+        <text x="450.0" y="254.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Verify origin and reject replays</text>
+        <rect x="338" y="329" width="224" height="96" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="450.0" y="363.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Tuner Relay</text>
+        <text x="450.0" y="383.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Desktop listening + relaying</text>
+        <text x="450.0" y="403.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Verify, play, and forward</text>
+        <path d="M 562 228 L 658 228" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <path d="M 562 377 L 658 377" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <rect x="658" y="180" width="214" height="96" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="765.0" y="214.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Tuner</text>
+        <text x="765.0" y="234.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Verify origin and reject replays</text>
+        <text x="765.0" y="254.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Buffer, decode, and play</text>
+        <rect x="658" y="329" width="214" height="96" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="765.0" y="363.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Tuner</text>
+        <text x="765.0" y="383.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Verify origin and reject replays</text>
+        <text x="765.0" y="403.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Buffer, decode, and play</text>
+        <path d="M 29 452 L 77 452" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <text x="88" y="457" font-size="15" font-weight="400" text-anchor="start" fill="#176b56">Signed UDP media</text>
+        <path d="M 292 452 L 340 452" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <text x="351" y="457" font-size="15" font-weight="400" text-anchor="start" fill="#53585d">Optional HTTP registration / lookup (examples)</text>
+        <text x="29" y="477" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Relays forward the original signed datagrams, and each receiving node has its own upstream session.</text>
+    </g>
+</svg>

@@ -1,0 +1,101 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:Class="OpenWave.Desktop.Controls.PeerCapacityEstimatorView"
+             x:DataType="vm:PeerCapacityEstimatorViewModel"
+             x:CompileBindings="True" HorizontalContentAlignment="Stretch">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="hint" Text="Plan direct downstream capacity using an upload speed measured separately. No speed test is performed." TextWrapping="Wrap"/>
+    <StackPanel Spacing="7">
+      <TextBlock Classes="field-label" Text="Measured upload speed (Mbps)"/>
+      <NumericUpDown Minimum="0" Maximum="{Binding UploadMaximum, Mode=OneWay}" Increment="1" FormatString="0.##"
+                     Value="{Binding UploadMbps, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+    </StackPanel>
+    <StackPanel Spacing="7">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Background="Transparent">
+        <ToolTip.Tip>
+          <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="The percentage of measured upload speed set aside for media planning. Leave the remaining bandwidth available for other traffic and changing network conditions."/>
+        </ToolTip.Tip>
+        <TextBlock Classes="field-label" Grid.Column="0" Text="Maximum upload allocation" TextWrapping="Wrap"/>
+        <TextBlock Classes="metric-value" Grid.Column="1" Text="{Binding Estimate.AllocationText, Mode=OneWay}"/>
+      </Grid>
+      <Slider Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True"
+              Value="{Binding AllocationPercent, Mode=TwoWay}" HorizontalAlignment="Stretch"/>
+      <Grid ColumnDefinitions="45*,Auto,40*" Margin="0,-12,0,8">
+        <TextBlock Grid.Column="0" Classes="hint" Text="5%" HorizontalAlignment="Left"/>
+        <TextBlock Grid.Column="1" Classes="hint" Text="50%" HorizontalAlignment="Center"/>
+        <TextBlock Grid.Column="2" Classes="hint" Text="90%" HorizontalAlignment="Right"/>
+      </Grid>
+    </StackPanel>
+    <StackPanel Spacing="7">
+      <TextBlock Classes="field-label" Text="Proposed application safety limit" TextWrapping="Wrap"/>
+      <NumericUpDown Minimum="{Binding MinimumPeers, Mode=OneWay}" Maximum="{Binding MaximumPeers, Mode=OneWay}"
+                     Increment="1" FormatString="0" Value="{Binding PeerCeiling, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+    </StackPanel>
+    <StackPanel Spacing="5" IsVisible="{Binding AllowReverseUplink, Mode=OneWay}">
+      <CheckBox Content="Reserve one stream for reverse uplink" IsChecked="{Binding ReserveReverseUplink, Mode=TwoWay}"/>
+      <TextBlock Classes="hint" Text="The aggregate media budget always includes one additional stream allowance for reverse uplink." TextWrapping="Wrap"/>
+    </StackPanel>
+    <Border Classes="inset-panel" Background="{DynamicResource CapacityEstimatorMetricsBackground}">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="5" Background="Transparent">
+          <ToolTip.Tip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="The smaller of the bandwidth-based capacity and proposed application safety limit. Counts immediate downstream peers, not the station's entire audience."/>
+          </ToolTip.Tip>
+          <TextBlock Classes="hint" Text="Recommended peer limit" TextWrapping="Wrap"/>
+          <TextBlock Classes="metric-value large success" Text="{Binding Estimate.RecommendedText, Mode=OneWay}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#2B3B56" Height="1" HorizontalAlignment="Stretch"/>
+        <StackPanel Grid.Row="2" Grid.Column="0" Spacing="5" Background="Transparent">
+          <ToolTip.Tip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Measured upload speed multiplied by the selected allocation percentage. This is a planning target, not a separately enforced upload limit."/>
+          </ToolTip.Tip>
+          <TextBlock Classes="hint" Text="Allocated bandwidth" TextWrapping="Wrap"/>
+          <TextBlock Classes="metric-value" Text="{Binding Estimate.AllocatedText, Mode=OneWay}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5" Background="Transparent">
+          <ToolTip.Tip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="The number of direct peers that fit within the allocated bandwidth at 128 kbps per stream, before the safety limit is applied. Subtracts one stream if the Caster reverse-uplink reservation is selected."/>
+          </ToolTip.Tip>
+          <TextBlock Classes="hint" Text="Bandwidth-based capacity" TextWrapping="Wrap"/>
+          <TextBlock Classes="metric-value" Text="{Binding Estimate.BandwidthText, Mode=OneWay}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Row="3" Grid.Column="0" Spacing="5" Background="Transparent">
+          <ToolTip.Tip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="The next session's sustained outgoing media limit if the recommendation is applied. Uses 128 kbps per recommended peer, plus one extra stream for Caster regardless of reservation. Includes signed metadata and IPv4/UDP framing; excludes control and unrelated traffic."/>
+          </ToolTip.Tip>
+          <TextBlock Classes="hint" Text="Aggregate media budget" TextWrapping="Wrap"/>
+          <TextBlock Classes="metric-value" Text="{Binding Estimate.AggregateMediaBudgetText, Mode=OneWay}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5" Background="Transparent">
+          <ToolTip.Tip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Nominal audio upload with all recommended peers connected, plus a reverse-uplink stream if reserved. Uses 100.4 kbps per stream including signed protocol and IPv4/UDP headers. Unlike the aggregate budget, this estimates audio traffic, not its limit. Actual usage varies."/>
+          </ToolTip.Tip>
+          <TextBlock Classes="hint" Text="Estimated audio upload" TextWrapping="Wrap"/>
+          <TextBlock Classes="metric-value" Text="{Binding Estimate.EstimatedUploadText, Mode=OneWay}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <TextBlock Classes="hint" Text="{Binding Estimate.StatusText, Mode=OneWay}" TextWrapping="Wrap"/>
+    <Button Content="Use recommended peer limit" Command="{Binding ApplyCommand, Mode=OneWay}"
+            IsEnabled="{Binding Estimate.CanApply, Mode=OneWay}" HorizontalAlignment="Stretch"/>
+    <TextBlock Classes="hint" Text="Uses a conservative 128 kbps per stream for planning. The aggregate media budget is the next session's sustained outgoing media limit, including IPv4 and UDP headers. Control messages and unrelated application traffic are excluded." TextWrapping="Wrap"/>
+  </StackPanel>
+</UserControl>

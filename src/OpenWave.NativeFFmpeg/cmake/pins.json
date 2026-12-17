@@ -1,0 +1,23 @@
+{
+  "vcpkgRevision": "a883d1219da1209e38c5bec577673ae309788a89",
+  "ffmpeg": {
+    "version": "9.1",
+    "file": "ffmpeg-ffmpeg-n9.1.tar.gz",
+    "url": "https://github.com/ffmpeg/ffmpeg/archive/n9.1.tar.gz",
+    "sha512": "07f011a15b40b3620dddd438be595952858c10868c799a50fda2adc14dbf605a47fe2819db387d9bf6fbf960b7182b6f1648bd933b5bf62f6f6db7153a0fe822"
+  },
+  "lame": {
+    "version": "4.1",
+    "file": "lame-4.1.tar.gz",
+    "url": "https://netix.dl.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz",
+    "mirrors": [
+      "https://pilotfiber.dl.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz",
+      "https://sourceforge.net/projects/lame/files/lame/4.1/lame-4.1.tar.gz/download?use_mirror=netix",
+      "https://sourceforge.net/projects/lame/files/lame/4.1/lame-4.1.tar.gz/download?use_mirror=pilotfiber",
+      "https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz",
+      "https://downloads.sourceforge.net/lame/lame-4.1.tar.gz",
+      "https://fossies.org/linux/misc/lame-4.1.tar.gz"
+    ],
+    "sha256": "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11"
+  }
+}

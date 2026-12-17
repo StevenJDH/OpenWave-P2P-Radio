@@ -1,0 +1,94 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OpenWave.Desktop"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.SettingsView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="Settings"/>
+            <TextBlock Classes="muted" Text="Application and desktop integration settings." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Invitation link handler"/>
+              <TextBlock Classes="hint" Text="Register this application to open openwave:// invitation links and connect to a station."/>
+              <TextBlock Text="Registration status" FontSize="14" FontWeight="SemiBold"
+                         Foreground="#D6E0F0" Margin="0,2,0,0"/>
+              <Border Background="#101A29" BorderBrush="#26324C" BorderThickness="1"
+                      CornerRadius="11" Padding="13,11">
+                <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center">
+                  <!-- Reuse the connectivity panel's 100x100 circle/checkmark geometry. -->
+                  <Grid Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
+                    <Viewbox Name="UrlHandlerRegisteredIcon" Width="20" Height="20" IsVisible="{Binding Settings.ShowRegisteredIcon}">
+                      <Canvas Width="100" Height="100">
+                        <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                 Stroke="#6ED398" StrokeThickness="8.5"/>
+                        <Path Data="M33,50.5 L44.5,62 L68,38.5" Stroke="#6ED398"
+                              StrokeThickness="8.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      </Canvas>
+                    </Viewbox>
+                    <!-- Disabled icon. -->
+                    <Viewbox Name="UrlHandlerDisabledIcon" Width="20" Height="20" IsVisible="{Binding Settings.ShowDisabledIcon}">
+                      <Canvas Width="100" Height="100">
+                        <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                 Stroke="#D9D9D9" StrokeThickness="8.5"/>
+                        <Path Data="M33,50 L67,50" Stroke="#D9D9D9" StrokeThickness="8.5"/>
+                      </Canvas>
+                    </Viewbox>
+                    <!-- Error icon. -->
+                    <Viewbox Name="UrlHandlerErrorIcon" Width="20" Height="20" IsVisible="{Binding Settings.ShowErrorIcon}">
+                      <Canvas Width="100" Height="100">
+                        <Ellipse Canvas.Left="10" Canvas.Top="10" Width="80" Height="80"
+                                 Stroke="#FA7075" StrokeThickness="8.5"/>
+                        <Path Data="M50,33 L50,53" Stroke="#FA7075" StrokeThickness="8.5"
+                              StrokeLineCap="Round"/>
+                        <Ellipse Canvas.Left="45.5" Canvas.Top="62" Width="9" Height="9"
+                                 Fill="#FA7075"/>
+                      </Canvas>
+                    </Viewbox>
+                  </Grid>
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Name="UrlHandlerStatusTitle" Text="{Binding Settings.StatusTitle}"
+                               FontSize="13" FontWeight="SemiBold"
+                               Classes.url-handler-registered="{Binding Settings.ShowRegisteredIcon}"
+                               Classes.url-handler-disabled="{Binding Settings.ShowDisabledIcon}"
+                               Classes.url-handler-error="{Binding Settings.ShowErrorIcon}"/>
+                    <TextBlock Name="UrlHandlerStatus" Classes="hint"
+                               Text="{Binding Settings.Status}"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <TextBlock Name="UrlHandlerGuidance" Classes="hint" IsVisible="{Binding Settings.ShowGuidance}"
+                         Text="Select OpenWave P2P Radio as the default for OPENWAVE links if it has not already been selected."/>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Name="RegisterUrlHandlerButton" Classes="primary"
+                        Content="Register URL handler" IsEnabled="{Binding Settings.CanRegister}" Command="{Binding Settings.RegisterCommand}"/>
+                <Button Name="UnregisterUrlHandlerButton"
+                        Content="Unregister URL handler" IsEnabled="{Binding Settings.CanUnregister}" Command="{Binding Settings.UnregisterCommand}"/>
+              </StackPanel>
+              <TextBlock Classes="hint" Text="A browser may ask permission to open OpenWave P2P Radio. If an instance is already running, you can choose to listen there or in a new instance."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

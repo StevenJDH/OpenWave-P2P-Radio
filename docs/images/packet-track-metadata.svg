@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+    <title id="title">OM: Track Metadata Datagram</title>
+    <desc id="desc">Magic bytes 0–1, discriminator 2, kind 3, GUID 4–19, epoch 20–27, sequence 28–31, title length 32–33, artist length 34–35, album length 36–37, signature 38–101. Title starts at 102, followed by artist and album. Header fields and UTF-8 payload are signed. The signature is excluded.</desc>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="398" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">OM: Track Metadata Datagram</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">102-byte header and 103–502 bytes total, with zero-based byte offsets.</text>
+        <text x="26" y="84" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Read left to right, then the next row. Field widths are not to scale.</text>
+        <rect x="26.0" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="94.165" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Magic: OM</text>
+        <text x="94.165" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 0</text>
+        <text x="94.165" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <rect x="168.33" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="236.495" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Discriminator</text>
+        <text x="236.495" y="135" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">1</text>
+        <text x="236.495" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 2</text>
+        <text x="236.495" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="310.67" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="378.83500000000004" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Kind</text>
+        <text x="378.83500000000004" y="135" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">1 / 2</text>
+        <text x="378.83500000000004" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 3</text>
+        <text x="378.83500000000004" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="453.0" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="521.165" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Station GUID</text>
+        <text x="521.165" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 4</text>
+        <text x="521.165" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">16 B</text>
+        <rect x="595.33" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="663.495" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Session epoch</text>
+        <text x="663.495" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 20</text>
+        <text x="663.495" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">8 B</text>
+        <rect x="737.67" y="96" width="136.33" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="805.8349999999999" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Sequence</text>
+        <text x="805.8349999999999" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 28</text>
+        <text x="805.8349999999999" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">4 B</text>
+        <rect x="26.0" y="186" width="207.5" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="129.75" y="208" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Title length</text>
+        <text x="129.75" y="244" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 32</text>
+        <text x="129.75" y="258" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <rect x="239.5" y="186" width="207.5" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="343.25" y="208" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Artist length</text>
+        <text x="343.25" y="244" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 34</text>
+        <text x="343.25" y="258" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <rect x="453.0" y="186" width="207.5" height="77" rx="5" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="556.75" y="208" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Album length</text>
+        <text x="556.75" y="244" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 36</text>
+        <text x="556.75" y="258" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <rect x="666.5" y="186" width="207.5" height="77" rx="5" fill="#fff1d7" stroke="#835b1b" stroke-width="1.6"/>
+        <text x="770.25" y="208" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">P-256 signature</text>
+        <text x="770.25" y="244" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 38</text>
+        <text x="770.25" y="258" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">64 B</text>
+        <rect x="26.0" y="276" width="278.67" height="77" rx="5" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="165.335" y="298" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">UTF-8 title</text>
+        <text x="165.335" y="334" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 102</text>
+        <text x="165.335" y="348" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1–160 B</text>
+        <rect x="310.67" y="276" width="278.67" height="77" rx="5" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="450.005" y="298" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">UTF-8 artist</text>
+        <text x="450.005" y="334" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">102 + title length</text>
+        <text x="450.005" y="348" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">0–120 B</text>
+        <rect x="595.33" y="276" width="278.67" height="77" rx="5" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="734.6650000000001" y="298" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">UTF-8 album</text>
+        <text x="734.6650000000001" y="334" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">102 + title + artist lengths</text>
+        <text x="734.6650000000001" y="348" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">0–120 B</text>
+        <rect x="26" y="364" width="16" height="16" rx="3" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="50" y="377" font-size="14" font-weight="400" text-anchor="start" fill="#172b42">Signed header fields</text>
+        <rect x="285" y="364" width="16" height="16" rx="3" fill="#fff1d7" stroke="#835b1b" stroke-width="1.6"/>
+        <text x="309" y="377" font-size="14" font-weight="400" text-anchor="start" fill="#172b42">Signature (excluded from signed data)</text>
+        <rect x="620" y="364" width="16" height="16" rx="3" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="644" y="377" font-size="14" font-weight="400" text-anchor="start" fill="#172b42">Signed payload</text>
+    </g>
+</svg>

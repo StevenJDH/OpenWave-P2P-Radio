@@ -1,0 +1,59 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Border.status-ready"><Setter Property="Background" Value="#164837"/></Style>
+    <Style Selector="Border.status-live"><Setter Property="Background" Value="#642632"/></Style>
+    <Style Selector="Border.status-recast"><Setter Property="Background" Value="#463255"/></Style>
+    <Style Selector="Border.status-connecting"><Setter Property="Background" Value="#514021"/></Style>
+    <Style Selector="Border.status-connected"><Setter Property="Background" Value="#164837"/></Style>
+    <Style Selector="Border.status-local"><Setter Property="Background" Value="#273F64"/></Style>
+    <Style Selector="TextBlock.status-ready"><Setter Property="Foreground" Value="#97F2CC"/></Style>
+    <Style Selector="TextBlock.status-live"><Setter Property="Foreground" Value="#FFBBC2"/></Style>
+    <Style Selector="TextBlock.status-recast"><Setter Property="Foreground" Value="#E2B6FA"/></Style>
+    <Style Selector="TextBlock.status-connecting"><Setter Property="Foreground" Value="#FFE09B"/></Style>
+    <Style Selector="TextBlock.status-connected"><Setter Property="Foreground" Value="#97F2CC"/></Style>
+    <Style Selector="TextBlock.status-local"><Setter Property="Foreground" Value="#B8D7FF"/></Style>
+    <Style Selector="TextBlock.metric-value.success"><Setter Property="Foreground" Value="#97F2CC"/></Style>
+    <Style Selector="TextBlock.relay-idle"><Setter Property="Foreground" Value="#D6E0F0"/></Style>
+    <Style Selector="Ellipse.connection-pending"><Setter Property="Fill" Value="#E4BB67"/></Style>
+    <Style Selector="Ellipse.connection-info"><Setter Property="Fill" Value="#86B9EC"/></Style>
+    <Style Selector="Ellipse.connection-success"><Setter Property="Fill" Value="#79D5A5"/></Style>
+    <Style Selector="Ellipse.connection-error"><Setter Property="Fill" Value="#F0959B"/></Style>
+    <!-- Registration status is a semantic banner, not ordinary hint text. -->
+    <Style Selector="Border.registration-disabled"><Setter Property="Background" Value="#202D42"/><Setter Property="BorderBrush" Value="#374860"/></Style>
+    <Style Selector="TextBlock.registration-disabled"><Setter Property="Foreground" Value="#C1CDDE"/></Style>
+    <Style Selector="Ellipse.registration-disabled"><Setter Property="Fill" Value="#95A7BE"/></Style>
+    <Style Selector="Border.registration-ready"><Setter Property="Background" Value="#1B344E"/><Setter Property="BorderBrush" Value="#305577"/></Style>
+    <Style Selector="TextBlock.registration-ready"><Setter Property="Foreground" Value="#B8D7FF"/></Style>
+    <Style Selector="Ellipse.registration-ready"><Setter Property="Fill" Value="#86B9EC"/></Style>
+    <Style Selector="Border.registration-pending"><Setter Property="Background" Value="#3B3223"/><Setter Property="BorderBrush" Value="#685536"/></Style>
+    <Style Selector="TextBlock.registration-pending"><Setter Property="Foreground" Value="#FFE09B"/></Style>
+    <Style Selector="Ellipse.registration-pending"><Setter Property="Fill" Value="#E4BB67"/></Style>
+    <Style Selector="Border.registration-success"><Setter Property="Background" Value="#173A32"/><Setter Property="BorderBrush" Value="#2C5D48"/></Style>
+    <Style Selector="TextBlock.registration-success"><Setter Property="Foreground" Value="#97F2CC"/></Style>
+    <Style Selector="Ellipse.registration-success"><Setter Property="Fill" Value="#79D5A5"/></Style>
+    <Style Selector="Border.registration-error"><Setter Property="Background" Value="#432B34"/><Setter Property="BorderBrush" Value="#78424F"/></Style>
+    <Style Selector="TextBlock.registration-error"><Setter Property="Foreground" Value="#FFBBC2"/></Style>
+    <Style Selector="Ellipse.registration-error"><Setter Property="Fill" Value="#F0959B"/></Style>
+    <Style Selector="TextBlock#UrlHandlerStatusTitle"><Setter Property="Foreground" Value="#D6E0F0"/></Style>
+    <Style Selector="TextBlock.url-handler-registered"><Setter Property="Foreground" Value="#97F2CC"/></Style>
+    <Style Selector="TextBlock.url-handler-disabled"><Setter Property="Foreground" Value="#D9D9D9"/></Style>
+    <Style Selector="TextBlock.url-handler-error"><Setter Property="Foreground" Value="#FA7075"/></Style>
+</Styles>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="333" viewBox="0 0 900 333" role="img" aria-labelledby="title desc">
+    <title id="title">OC: Peer Control Datagram</title>
+    <desc id="desc">The 37-byte base contains magic bytes 0–1, discriminator 2, command 3, GUID 4–19, depth 20, and nonce 21–36. Optional address width starts at 37, address at 38, and port at 42 for IPv4 or 54 for IPv6. Total 37, 44 or 56 bytes. No cryptographic origin signature.</desc>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="331" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">OC: Peer Control Datagram</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">37-byte base. With an optional endpoint, the total is 44 or 56 bytes.</text>
+        <text x="26" y="84" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Zero-based byte offsets. Field widths are not to scale.</text>
+        <rect x="26.0" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="94.165" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Magic: OC</text>
+        <text x="94.165" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 0</text>
+        <text x="94.165" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <rect x="168.33" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="236.495" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Discriminator</text>
+        <text x="236.495" y="135" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">1</text>
+        <text x="236.495" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 2</text>
+        <text x="236.495" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="310.67" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="378.83500000000004" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Command</text>
+        <text x="378.83500000000004" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 3</text>
+        <text x="378.83500000000004" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="453.0" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="521.165" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Station GUID</text>
+        <text x="521.165" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 4</text>
+        <text x="521.165" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">16 B</text>
+        <rect x="595.33" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="663.495" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Depth</text>
+        <text x="663.495" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 20</text>
+        <text x="663.495" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="737.67" y="96" width="136.33" height="77" rx="5" fill="#c6c6c6" stroke="#53585d" stroke-width="1.6"/>
+        <text x="805.8349999999999" y="118" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Session nonce</text>
+        <text x="805.8349999999999" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 21</text>
+        <text x="805.8349999999999" y="168" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">16 B</text>
+        <text x="26" y="194" font-size="15" font-weight="600" text-anchor="start" fill="#172b42">Optional upstream endpoint (7 or 19 bytes)</text>
+        <rect x="26.0" y="205" width="278.67" height="77" rx="5" fill="#ededed" stroke="#53585d" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="165.335" y="227" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Address width</text>
+        <text x="165.335" y="244" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">4 / 16</text>
+        <text x="165.335" y="263" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 37</text>
+        <text x="165.335" y="277" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">1 B</text>
+        <rect x="310.67" y="205" width="278.67" height="77" rx="5" fill="#ededed" stroke="#53585d" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="450.005" y="227" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">IPv4 / IPv6 address</text>
+        <text x="450.005" y="263" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 38</text>
+        <text x="450.005" y="277" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">4 / 16 B</text>
+        <rect x="595.33" y="205" width="278.67" height="77" rx="5" fill="#ededed" stroke="#53585d" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="734.6650000000001" y="227" font-size="15" font-weight="600" text-anchor="middle" fill="#172b42">Port</text>
+        <text x="734.6650000000001" y="263" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">Byte 42 / 54</text>
+        <text x="734.6650000000001" y="277" font-size="13" font-weight="400" text-anchor="middle" fill="#394b5e">2 B</text>
+        <text x="26" y="308" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">Neither the base nor the optional endpoint is protected by an origin signature.</text>
+    </g>
+</svg>

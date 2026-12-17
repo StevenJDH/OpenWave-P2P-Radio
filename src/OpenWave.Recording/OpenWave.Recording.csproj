@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="../OpenWave.Media/OpenWave.Media.csproj" />
+        <ProjectReference Include="../OpenWave.Protocol/OpenWave.Protocol.csproj" />
+        <ProjectReference Include="../OpenWave.Persistence/OpenWave.Persistence.csproj" />
+    </ItemGroup>
+    
+</Project>

@@ -1,0 +1,2284 @@
+diff --git a/.dockerignore b/.dockerignore
+index 476465cf2f26f1ed34163a1b2453cd49a8e4e7a1..c9bcdec7de8adabe5aae0b95b881d01642a8b31b 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -1,6 +1,6 @@
+-OpenWave.Discovery/publish/*/README.md
+-OpenWave.Relay/publish/*/README.md
+-OpenWave.Caster/publish/*/README.md
++src/OpenWave.Discovery/publish/*/README.md
++src/OpenWave.Relay/publish/*/README.md
++src/OpenWave.Caster/publish/*/README.md
+ 
+ # Source archives are release assets, not container runtime files.
+-OpenWave.Caster/publish/*/FFmpeg/*.tar.gz
++src/OpenWave.Caster/publish/*/FFmpeg/*.tar.gz
+diff --git a/.gitattributes b/.gitattributes
+index e97f40ddaeee674481e92b7f4168ef84f261b0c8..e3b1aa18061e23eaf13288abbe91f4821aa56b76 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -67,7 +67,7 @@
+ 
+ # OpenWave-owned native C sources and tests (not generated or vendored).
+ # Scope these rules to tracked integration code, not downloaded dependencies.
+-OpenWave.NativeRNNoise/src/**/*.c linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
+-OpenWave.NativeRNNoise/src/**/*.h linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
+-OpenWave.NativeRNNoise/tests/**/*.c linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
+-OpenWave.NativeRNNoise/tests/**/*.h linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
++src/OpenWave.NativeRNNoise/src/**/*.c linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
++src/OpenWave.NativeRNNoise/src/**/*.h linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
++src/OpenWave.NativeRNNoise/tests/**/*.c linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
++src/OpenWave.NativeRNNoise/tests/**/*.h linguist-language=C linguist-detectable=true linguist-vendored=false linguist-generated=false
+diff --git a/.github/scripts/combine-ffmpeg-source.cs b/.github/scripts/combine-ffmpeg-source.cs
+index 9d7a2c06d9515fbfeccc5f37ba8392e48e85e46d..6d66fec9e8f4d84e33fee28f08275f484f12cb24 100644
+--- a/.github/scripts/combine-ffmpeg-source.cs
++++ b/.github/scripts/combine-ffmpeg-source.cs
+@@ -35,7 +35,7 @@ internal static class CombineFfmpegSource
+         "SHA512SUMS", "SHA256SUMS", "vcpkg-pinned.zip", "ffmpeg/portfile.cmake", "mp3lame/portfile.cmake",
+         ".github/scripts/prepare-ffmpeg.ps1", ".github/scripts/test-ffmpeg.sh",
+         ".github/scripts/native/FfmpegTools.ps1", ".github/scripts/combine-ffmpeg-source.cs",
+-        "OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake", "docs/technical/FFMPEG-BUILD.md"
++        "src/OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake", "docs/technical/FFMPEG-BUILD.md"
+     ];
+ 
+     private static readonly string[] RequiredRuntimeFiles =
+@@ -66,7 +66,7 @@ internal static class CombineFfmpegSource
+             return 2;
+         }
+ 
+-        var pins = ReadPins("OpenWave.NativeFFmpeg/cmake/pins.json");
++        var pins = ReadPins("src/OpenWave.NativeFFmpeg/cmake/pins.json");
+         var archive = Path.Combine(args[1], $"openwave-ffmpeg-source-{args[2]}.tar.gz");
+ 
+         Combine(args[0], archive, args[2], pins);
+@@ -134,7 +134,7 @@ internal static class CombineFfmpegSource
+ 
+     private static void VerifyPins(string source, JsonNode pins)
+     {
+-        var localPins = Path.Combine(source, "OpenWave.NativeFFmpeg/cmake/pins.json");
++        var localPins = Path.Combine(source, "src/OpenWave.NativeFFmpeg/cmake/pins.json");
+ 
+         if (!JsonNode.DeepEquals(ReadPins(localPins), pins))
+         {
+diff --git a/.github/scripts/get-ffmpeg-cache-key.ps1 b/.github/scripts/get-ffmpeg-cache-key.ps1
+index 2744efd8f8d305c55bae7c88cc0979942eda1dba..3f747399c843237a317a63fa67e06a1c77f6f3d3 100644
+--- a/.github/scripts/get-ffmpeg-cache-key.ps1
++++ b/.github/scripts/get-ffmpeg-cache-key.ps1
+@@ -120,7 +120,7 @@ function Get-MacCompilerIdentity {
+     Get-CacheToolOutput 'nasm' @('-v')
+ }
+ 
+-$project = Join-Path $repo 'OpenWave.NativeFFmpeg/cmake'
++$project = Join-Path $repo 'src/OpenWave.NativeFFmpeg/cmake'
+ $pinsFile = Join-Path $project 'pins.json'
+ $pins = Get-Content -LiteralPath $pinsFile -Raw | ConvertFrom-Json
+ $sourceFiles = @(
+diff --git a/.github/scripts/prepare-ffmpeg-release.ps1 b/.github/scripts/prepare-ffmpeg-release.ps1
+index 6233af981058a47a1793d87ec0c34888cc1170a7..b812712e7e0f93f518712ba49af36f7bccad2a6f 100644
+--- a/.github/scripts/prepare-ffmpeg-release.ps1
++++ b/.github/scripts/prepare-ffmpeg-release.ps1
+@@ -218,7 +218,7 @@ function Assert-FfmpegRuntime([string] $Directory, [string] $TargetRid, [string]
+ 
+ function New-FfmpegReleaseSourceArchive {
+     $source = Join-Path $stage 'source'
+-    $pins = Get-Content -LiteralPath (Join-Path $repo 'OpenWave.NativeFFmpeg/cmake/pins.json') -Raw | ConvertFrom-Json
++    $pins = Get-Content -LiteralPath (Join-Path $repo 'src/OpenWave.NativeFFmpeg/cmake/pins.json') -Raw | ConvertFrom-Json
+     Test-FfmpegHash (Join-Path $source $pins.ffmpeg.file) $pins.ffmpeg.sha512
+     Test-FfmpegHash (Join-Path $source $pins.lame.file) $pins.lame.sha256 SHA256
+ 
+@@ -230,7 +230,7 @@ function New-FfmpegReleaseSourceArchive {
+         'mp3lame/portfile.cmake',
+         "triplets/openwave-$Rid.cmake",
+         '.github/scripts/prepare-ffmpeg.ps1',
+-        'OpenWave.NativeFFmpeg/cmake/pins.json'
++        'src/OpenWave.NativeFFmpeg/cmake/pins.json'
+     )
+ 
+     foreach ($name in $requiredSourceFiles) {
+diff --git a/.github/scripts/prepare-ffmpeg.ps1 b/.github/scripts/prepare-ffmpeg.ps1
+index 89095ecf1911afeb71b7a665e5124054610ae58a..95a706d39926030dc38b6cfd63efc568324bffa1 100644
+--- a/.github/scripts/prepare-ffmpeg.ps1
++++ b/.github/scripts/prepare-ffmpeg.ps1
+@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
+ . (Join-Path $PSScriptRoot 'native/FfmpegTools.ps1')
+ 
+ $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+-$project = Join-Path $repo 'OpenWave.NativeFFmpeg'
++$project = Join-Path $repo 'src/OpenWave.NativeFFmpeg'
+ $entryScript = $PSCommandPath
+ $pins = Get-Content -LiteralPath (Join-Path $project 'cmake/pins.json') -Raw | ConvertFrom-Json
+ $upstream = 'https://github.com/microsoft/vcpkg.git'
+@@ -99,7 +99,7 @@ $vcpkg = Join-Path $cache "vcpkg-$($pins.vcpkgRevision)"
+ $build = Join-Path $cache "build/$Rid"
+ $destination = Join-Path $repo "artifacts/ffmpeg/$Rid"
+ $projectDestinations = @(@('Desktop', 'Caster') | ForEach-Object {
+-    [IO.Path]::GetFullPath((Join-Path $repo "OpenWave.$_/Native/FFmpeg/$Rid"))
++    [IO.Path]::GetFullPath((Join-Path $repo "src/OpenWave.$_/Native/FFmpeg/$Rid"))
+ })
+ $triplet = "openwave-$Rid"
+ $installed = Join-Path $build 'installed'
+@@ -376,7 +376,7 @@ function Invoke-FfmpegTests {
+ }
+ 
+ function Copy-FfmpegSourceBundle([string] $SourceDir) {
+-    New-Item -ItemType Directory -Force -Path $SourceDir, (Join-Path $SourceDir '.github/scripts/native'), (Join-Path $SourceDir 'OpenWave.NativeFFmpeg/cmake'), (Join-Path $SourceDir 'docs/technical') | Out-Null
++    New-Item -ItemType Directory -Force -Path $SourceDir, (Join-Path $SourceDir '.github/scripts/native'), (Join-Path $SourceDir 'src/OpenWave.NativeFFmpeg/cmake'), (Join-Path $SourceDir 'docs/technical') | Out-Null
+ 
+     foreach ($source in @($pins.ffmpeg, $pins.lame)) {
+         Copy-Item -LiteralPath (Join-Path $downloads $source.file) -Destination $SourceDir
+@@ -390,12 +390,12 @@ function Copy-FfmpegSourceBundle([string] $SourceDir) {
+     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'native/FfmpegTools.ps1') -Destination (Join-Path $SourceDir '.github/scripts/native')
+ 
+     foreach ($name in @('CMakeLists.txt', 'CMakePresets.json', 'README.md', 'FFmpeg.targets')) {
+-        Copy-Item -LiteralPath (Join-Path $project $name) -Destination (Join-Path $SourceDir 'OpenWave.NativeFFmpeg')
++        Copy-Item -LiteralPath (Join-Path $project $name) -Destination (Join-Path $SourceDir 'src/OpenWave.NativeFFmpeg')
+     }
+ 
+-    Copy-Item -LiteralPath (Join-Path $project 'cmake/AudioProfile.cmake'),(Join-Path $project 'cmake/pins.json') -Destination (Join-Path $SourceDir 'OpenWave.NativeFFmpeg/cmake')
++    Copy-Item -LiteralPath (Join-Path $project 'cmake/AudioProfile.cmake'),(Join-Path $project 'cmake/pins.json') -Destination (Join-Path $SourceDir 'src/OpenWave.NativeFFmpeg/cmake')
+     Copy-Item -LiteralPath (Join-Path $repo 'docs/technical/FFMPEG-BUILD.md') -Destination (Join-Path $SourceDir 'docs/technical')
+-    Copy-Item -LiteralPath (Join-Path $project 'cmake/ports') -Destination (Join-Path $SourceDir 'OpenWave.NativeFFmpeg/cmake') -Recurse
++    Copy-Item -LiteralPath (Join-Path $project 'cmake/ports') -Destination (Join-Path $SourceDir 'src/OpenWave.NativeFFmpeg/cmake') -Recurse
+     Copy-Item -LiteralPath (Join-Path $overlay 'ffmpeg'),(Join-Path $overlay 'mp3lame'),$triplets -Destination $SourceDir -Recurse
+     "$($pins.ffmpeg.sha512)  $($pins.ffmpeg.file)" | Set-Content -LiteralPath (Join-Path $SourceDir 'SHA512SUMS') -Encoding ascii
+     "$($pins.lame.sha256)  $($pins.lame.file)" | Set-Content -LiteralPath (Join-Path $SourceDir 'SHA256SUMS') -Encoding ascii
+diff --git a/.github/scripts/prepare-rnnoise.ps1 b/.github/scripts/prepare-rnnoise.ps1
+index 36763b0b99fd704c76f7575847c0225227c51a29..73cf60276c781b0bc0bb1dcf1db476c81f627910 100644
+--- a/.github/scripts/prepare-rnnoise.ps1
++++ b/.github/scripts/prepare-rnnoise.ps1
+@@ -132,7 +132,7 @@ function Invoke-RnnoiseCheck {
+         Write-Host "Candidate model hash:  $candidateModel"
+         Write-Host "Model checksum changed: $modelChanged"
+         Write-UpstreamComparison $temporary $candidate
+-        Write-Host "`nNo pins or native artifacts changed. Review the upgrade instructions in OpenWave.NativeRNNoise/README.md."
++        Write-Host "`nNo pins or native artifacts changed. Review the upgrade instructions in src/OpenWave.NativeRNNoise/README.md."
+     }
+     finally {
+         Remove-Item -LiteralPath $temporary -Recurse -Force
+@@ -148,12 +148,12 @@ if ($Action -eq 'Check') {
+ if (-not $Rid) { $Rid = Get-HostRid }
+ $Rid = $Rid.ToLowerInvariant()
+ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+-$cmakeProject = Join-Path $repoRoot 'OpenWave.NativeRNNoise'
++$cmakeProject = Join-Path $repoRoot 'src/OpenWave.NativeRNNoise'
+ $cache = Join-Path $cmakeProject '.cache'
+ $source = Join-Path $cache 'rnnoise-xiph-source'
+ $archive = Join-Path $cache "rnnoise_data-$expectedModelHash.tar.gz"
+ $build = Join-Path $cmakeProject "build/$Rid"
+-$destination = Join-Path $repoRoot "OpenWave.Desktop/Native/RNNoise/$Rid"
++$destination = Join-Path $repoRoot "src/OpenWave.Desktop/Native/RNNoise/$Rid"
+ 
+ function Find-VsWhere {
+     # The installer lives under Program Files (x86), independent of VS edition
+diff --git a/.github/workflows/dotnet-build-sonar-workflow.yml b/.github/workflows/dotnet-build-sonar-workflow.yml
+index 2c8fa606f55385860b8f65fe031454c2c23942e9..e18dc25f37223799bbd4677f89a22aa79a559fa4 100644
+--- a/.github/workflows/dotnet-build-sonar-workflow.yml
++++ b/.github/workflows/dotnet-build-sonar-workflow.yml
+@@ -28,7 +28,7 @@ env:
+   DOTNET_NOLOGO: true
+   DOTNET_CLI_TELEMETRY_OPTOUT: true
+   SOLUTION_FILE: OpenWave.P2P.Radio.slnx
+-  TEST_PROJECT_FILE: OpenWave.Tests/OpenWave.Tests.csproj
++  TEST_PROJECT_FILE: src/OpenWave.Tests/OpenWave.Tests.csproj
+ 
+ jobs:
+   build:
+diff --git a/.github/workflows/dotnet-release-aot-workflow.yml b/.github/workflows/dotnet-release-aot-workflow.yml
+index 4c17b0c6fb95c615b1b36f7eef42868e4f92ed54..55693c9ef8396c4b97e924cca433996220f370c3 100644
+--- a/.github/workflows/dotnet-release-aot-workflow.yml
++++ b/.github/workflows/dotnet-release-aot-workflow.yml
+@@ -34,13 +34,13 @@ env:
+   DOTNET_NOLOGO: true
+   DOTNET_CLI_TELEMETRY_OPTOUT: true
+   SOLUTION_FILE: OpenWave.P2P.Radio.slnx
+-  PROJECT_FILE: OpenWave.Desktop/OpenWave.Desktop.csproj
+-  CASTER_PROJECT_FILE: OpenWave.Caster/OpenWave.Caster.csproj
+-  RELAY_PROJECT_FILE: OpenWave.Relay/OpenWave.Relay.csproj
+-  DISCOVERY_PROJECT_FILE: OpenWave.Discovery/OpenWave.Discovery.csproj
++  PROJECT_FILE: src/OpenWave.Desktop/OpenWave.Desktop.csproj
++  CASTER_PROJECT_FILE: src/OpenWave.Caster/OpenWave.Caster.csproj
++  RELAY_PROJECT_FILE: src/OpenWave.Relay/OpenWave.Relay.csproj
++  DISCOVERY_PROJECT_FILE: src/OpenWave.Discovery/OpenWave.Discovery.csproj
+   MACOS_APP_NAME: OpenWave P2P Radio
+   MACOS_BUNDLE_ID: io.github.stevenjdh.openwave-p2p-radio
+-  MACOS_ICON_FILE: OpenWave.Desktop/Assets/OpenWave.icns
++  MACOS_ICON_FILE: src/OpenWave.Desktop/Assets/OpenWave.icns
+ 
+ jobs:
+   # ------------------------------------------------------------
+@@ -685,7 +685,7 @@ jobs:
+           archive-path: release-assets/${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.dmg
+           volume-name: ${{ env.MACOS_APP_NAME }}
+           volume-icon: ${{ env.MACOS_ICON_FILE }}
+-          background: OpenWave.Desktop/Assets/dmg-background.svg
++          background: src/OpenWave.Desktop/Assets/dmg-background.svg
+           window-position: '200 120'
+           window-size: '660 430'
+           icon-size: '112'
+@@ -777,13 +777,13 @@ jobs:
+           artifact-prefix: openwave-
+           executable-name: ${{ env.DISCOVERY_APP_NAME }}
+           version: ${{ env.RELEASE_VERSION }}
+-          output-directory: OpenWave.Discovery/publish
++          output-directory: src/OpenWave.Discovery/publish
+ 
+       - name: Publish Discovery container
+         uses: ./.github/actions/publish-container
+         with:
+           image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.discovery_app_name }}
+-          dockerfile: OpenWave.Discovery/Dockerfile
++          dockerfile: src/OpenWave.Discovery/Dockerfile
+           context: .
+           version: ${{ needs.prepare.outputs.version }}
+           release-mode: ${{ inputs.release_mode }}
+@@ -832,13 +832,13 @@ jobs:
+           artifact-prefix: openwave-
+           executable-name: ${{ env.RELAY_APP_NAME }}
+           version: ${{ env.RELEASE_VERSION }}
+-          output-directory: OpenWave.Relay/publish
++          output-directory: src/OpenWave.Relay/publish
+ 
+       - name: Publish Relay container
+         uses: ./.github/actions/publish-container
+         with:
+           image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.relay_app_name }}
+-          dockerfile: OpenWave.Relay/Dockerfile
++          dockerfile: src/OpenWave.Relay/Dockerfile
+           context: .
+           version: ${{ needs.prepare.outputs.version }}
+           release-mode: ${{ inputs.release_mode }}
+@@ -887,25 +887,25 @@ jobs:
+           artifact-prefix: openwave-
+           executable-name: ${{ env.CASTER_APP_NAME }}
+           version: ${{ env.RELEASE_VERSION }}
+-          output-directory: OpenWave.Caster/publish
++          output-directory: src/OpenWave.Caster/publish
+ 
+       - name: Verify bundled FFmpeg for Linux x64
+         uses: ./.github/actions/verify-ffmpeg-runtime
+         with:
+-          runtime-directory: OpenWave.Caster/publish/amd64/FFmpeg
++          runtime-directory: src/OpenWave.Caster/publish/amd64/FFmpeg
+           rid: linux-x64
+ 
+       - name: Verify bundled FFmpeg for Linux arm64
+         uses: ./.github/actions/verify-ffmpeg-runtime
+         with:
+-          runtime-directory: OpenWave.Caster/publish/arm64/FFmpeg
++          runtime-directory: src/OpenWave.Caster/publish/arm64/FFmpeg
+           rid: linux-arm64
+ 
+       - name: Publish Caster container
+         uses: ./.github/actions/publish-container
+         with:
+           image: ghcr.io/${{ github.repository_owner }}/${{ needs.prepare.outputs.caster_app_name }}
+-          dockerfile: OpenWave.Caster/Dockerfile
++          dockerfile: src/OpenWave.Caster/Dockerfile
+           context: .
+           version: ${{ needs.prepare.outputs.version }}
+           release-mode: ${{ inputs.release_mode }}
+diff --git a/.gitignore b/.gitignore
+index 341b37de63f4178b29faf1bca6dc54958e7b31f2..d573833e28de78d58b2517351511fb10cabd8b31 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -11,16 +11,16 @@
+ /[Cc]overage[Rr]eport/
+ 
+ # Generated native RNNoise build and RID-specific staged libraries.
+-/OpenWave.NativeRNNoise/build/
+-/OpenWave.NativeRNNoise/.cache/
+-/OpenWave.NativeRNNoise/CMakeUserPresets.json
+-/OpenWave.Desktop/Native/RNNoise/
++/src/OpenWave.NativeRNNoise/build/
++/src/OpenWave.NativeRNNoise/.cache/
++/src/OpenWave.NativeRNNoise/CMakeUserPresets.json
++/src/OpenWave.Desktop/Native/RNNoise/
+ 
+ # Optional FFmpeg CMake workspace; native build cache is outside the checkout.
+-/OpenWave.NativeFFmpeg/build/
+-/OpenWave.NativeFFmpeg/CMakeUserPresets.json
+-/OpenWave.Desktop/Native/FFmpeg/
+-/OpenWave.Caster/Native/FFmpeg/
++/src/OpenWave.NativeFFmpeg/build/
++/src/OpenWave.NativeFFmpeg/CMakeUserPresets.json
++/src/OpenWave.Desktop/Native/FFmpeg/
++/src/OpenWave.Caster/Native/FFmpeg/
+ 
+ # User-specific files
+ *.rsuser
+diff --git a/OpenWave.P2P.Radio.slnx b/OpenWave.P2P.Radio.slnx
+index 8ffe5a70dec814c8e5f54dbda1340b48b228e02d..9102a5223a60c89ad7ed27ecfa444225b27b9075 100644
+--- a/OpenWave.P2P.Radio.slnx
++++ b/OpenWave.P2P.Radio.slnx
+@@ -1,14 +1,14 @@
+ <Solution>
+-    <Project Path="OpenWave.Media/OpenWave.Media.csproj" />
+-    <Project Path="OpenWave.Persistence/OpenWave.Persistence.csproj" />
+-    <Project Path="OpenWave.Protocol/OpenWave.Protocol.csproj" />
+-    <Project Path="OpenWave.Network/OpenWave.Network.csproj" />
+-    <Project Path="OpenWave.Audio/OpenWave.Audio.csproj" />
+-    <Project Path="OpenWave.Recording/OpenWave.Recording.csproj" />
+-    <Project Path="OpenWave.Desktop/OpenWave.Desktop.csproj" />
+-    <Project Path="OpenWave.Logging/OpenWave.Logging.csproj" />
+-    <Project Path="OpenWave.Caster/OpenWave.Caster.csproj" />
+-    <Project Path="OpenWave.Relay/OpenWave.Relay.csproj" />
+-    <Project Path="OpenWave.Discovery/OpenWave.Discovery.csproj" />
+-    <Project Path="OpenWave.Tests/OpenWave.Tests.csproj" />
++    <Project Path="src/OpenWave.Media/OpenWave.Media.csproj" />
++    <Project Path="src/OpenWave.Persistence/OpenWave.Persistence.csproj" />
++    <Project Path="src/OpenWave.Protocol/OpenWave.Protocol.csproj" />
++    <Project Path="src/OpenWave.Network/OpenWave.Network.csproj" />
++    <Project Path="src/OpenWave.Audio/OpenWave.Audio.csproj" />
++    <Project Path="src/OpenWave.Recording/OpenWave.Recording.csproj" />
++    <Project Path="src/OpenWave.Desktop/OpenWave.Desktop.csproj" />
++    <Project Path="src/OpenWave.Logging/OpenWave.Logging.csproj" />
++    <Project Path="src/OpenWave.Caster/OpenWave.Caster.csproj" />
++    <Project Path="src/OpenWave.Relay/OpenWave.Relay.csproj" />
++    <Project Path="src/OpenWave.Discovery/OpenWave.Discovery.csproj" />
++    <Project Path="src/OpenWave.Tests/OpenWave.Tests.csproj" />
+ </Solution>
+diff --git a/README.md b/README.md
+index f23385bcad3b5dc988ef5e509d76549c52c34453..91d6e121f108e72b01671a907e086671eaa47a67 100644
+--- a/README.md
++++ b/README.md
+@@ -104,7 +104,7 @@ OpenWave is a free, account-free, live-radio platform built on **.NET 10**. The
+ 
+ * Account-free live radio with peer-assisted UDP unicast distribution.
+ * Desktop Caster and Tuner combined into one cross-platform application.
+-* Real-time microphone noise gate and [noise suppression](OpenWave.NativeRNNoise) using local, AI neural network-based processing.
++* Real-time microphone noise gate and [noise suppression](src/OpenWave.NativeRNNoise) using local, AI neural network-based processing.
+ * Select between different audio visualizers, including a retro-style dancing sheep.
+ * Automatic listener-to-listener packet relaying without transcoding.
+ * Headless Caster for unattended RECAST audio-file broadcasting.
+@@ -119,7 +119,7 @@ OpenWave is a free, account-free, live-radio platform built on **.NET 10**. The
+ * Optionally set application as default for `openwave://` invitation links.
+ * Generate shareable buttons and banners for Markdown pages and websites to tune into stations.
+ * Audio recording, offline listening, and folder/M3U recasts with shuffle and repeat.
+-* Bundled, custom audio-only [FFmpeg](OpenWave.NativeFFmpeg) with optimized native builds.
++* Bundled, custom audio-only [FFmpeg](src/OpenWave.NativeFFmpeg) with optimized native builds.
+ * Natively compiled AOT builds for Windows, macOS and Linux.
+ 
+ ### Security highlights
+@@ -155,8 +155,8 @@ Below is a list of supported platforms.
+    ```sh
+    dotnet restore OpenWave.P2P.Radio.slnx
+    dotnet build OpenWave.P2P.Radio.slnx -c Release
+-   dotnet test OpenWave.Tests/OpenWave.Tests.csproj -c Release
+-   dotnet run --project OpenWave.Desktop
++   dotnet test src/OpenWave.Tests/OpenWave.Tests.csproj -c Release
++   dotnet run --project src/OpenWave.Desktop
+    ```
+ 
+ 3. On **A**, open **Station** and enter a station name, then switch to **Caster** and click **Go live**. Allow microphone access. Wear headphones to avoid feedback. Return to **Station** to copy the `openwave://join/...` invitation.
+@@ -164,7 +164,7 @@ Below is a list of supported platforms.
+ 5. To prove **P2P relaying**, start a headless relay on **C** with A's invitation:
+ 
+    ```sh
+-   dotnet run --project OpenWave.Relay -- --invite 'openwave://join/PASTE-THE-FULL-LINK' --port 43122
++   dotnet run --project src/OpenWave.Relay -- --invite 'openwave://join/PASTE-THE-FULL-LINK' --port 43122
+    ```
+ 
+    Copy the **relay invitation printed by C** (same station ID/public key but C's host and port). On **D**, paste that link into Tuner. D then hears A through C, without receiving directly from A. If you only have three computers, make B listen to C's relay invite and observe the same effect.
+@@ -218,7 +218,7 @@ For REST integration, see [Discovery API](docs/technical/DISCOVERY-API.md) and i
+ A headless RECAST broadcaster for audio files, folders, and M3U/M3U8 playlists. It does not need a microphone or playback device. For local executable deployments, see [FFmpeg runtime](docs/AUDIO-FILE-FORMATS.md#ffmpeg-runtime). Container deployments already include FFmpeg.
+ 
+ ```bash
+-dotnet run --project OpenWave.Caster -- --source /music --name "My OpenWave Station" --repeat
++dotnet run --project src/OpenWave.Caster -- --source /music --name "My OpenWave Station" --repeat
+ ```
+ 
+ The Caster prints a station invitation, accepts downstream peers, and can register with Discovery or connect to a reverse-uplink Relay. See [Headless Caster](docs/HEADLESS-CASTER.md) for command-line options, persistent identity, Docker deployment and network configuration.
+diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
+index e5549ece819e158d98c38b41ffb1e0619807573f..d9a642cc9b52116403505d69b405e4814c4a9c51 100644
+--- a/THIRD-PARTY-NOTICES.md
++++ b/THIRD-PARTY-NOTICES.md
+@@ -29,7 +29,7 @@ The Caster container uses the same Linux FFmpeg bundle, with runtime notices
+ and build record but without a source archive inside the image. Obtain the
+ matching `openwave-ffmpeg-source-<version>.tar.gz` from
+ [GitHub Releases](https://github.com/StevenJDH/OpenWave-P2P-Radio/releases).
+-See [OpenWave.NativeFFmpeg](OpenWave.NativeFFmpeg/README.md),
++See [OpenWave.NativeFFmpeg](src/OpenWave.NativeFFmpeg/README.md),
+ [Building the FFmpeg runtime](docs/technical/FFMPEG-BUILD.md) and
+ [FFmpeg's licensing guidance](https://ffmpeg.org/legal.html).
+ 
+@@ -56,7 +56,7 @@ Steven Jenkins De Haro and are governed by OpenWave's GNU General Public
+ License v3.0. The original RNNoise implementation retains its upstream
+ BSD 3-Clause license and copyright notices.
+ 
+-See [OpenWave.NativeRNNoise](OpenWave.NativeRNNoise/README.md) for the
++See [OpenWave.NativeRNNoise](src/OpenWave.NativeRNNoise/README.md) for the
+ implementation ownership table and native build and test instructions.
+ 
+ The script stages the platform's `rnnoise.dll`, `librnnoise.so`, or
+diff --git a/docs/MICROPHONE-AUDIO-PROCESSING.md b/docs/MICROPHONE-AUDIO-PROCESSING.md
+index 76a2acf1d271d539b1b715bc6d857f398b99c996..cf44ac882dbbaeb09897db4540a6730f69a680e1 100644
+--- a/docs/MICROPHONE-AUDIO-PROCESSING.md
++++ b/docs/MICROPHONE-AUDIO-PROCESSING.md
+@@ -11,6 +11,6 @@ Caster's Microphone processing controls affect LIVE capture only. RECAST, local
+ 
+ The left and right meters show the input before processing. The optional Gate meter shows gain-adjusted mono RMS and has a draggable threshold marker. Gate hold and release prevent abrupt changes, so the gate can remain open briefly below its threshold. Automatic microphone gain operates between suppression and gating.
+ 
+-Processed capture feeds both the broadcast and optional LIVE recording. RNNoise is speech-oriented, not acoustic echo cancellation, and strong settings may alter music or quiet speech. A missing or incompatible native RNNoise library is reported in the status area, while capture continues without suppression. Release packages include the matching native library. Developer builds can stage it with `make build-rnnoise` as described in the [native RNNoise guide](../OpenWave.NativeRNNoise/README.md).
++Processed capture feeds both the broadcast and optional LIVE recording. RNNoise is speech-oriented, not acoustic echo cancellation, and strong settings may alter music or quiet speech. A missing or incompatible native RNNoise library is reported in the status area, while capture continues without suppression. Release packages include the matching native library. Developer builds can stage it with `make build-rnnoise` as described in the [native RNNoise guide](../src/OpenWave.NativeRNNoise/README.md).
+ 
+ Settings persist on normal shutdown. See [audio files and recording](AUDIO-FILE-FORMATS.md) for recording choices and [technical audio processing](technical/AUDIO.md) for signal flow and implementation details.
+diff --git a/docs/technical/ARCHITECTURE.md b/docs/technical/ARCHITECTURE.md
+index 16be4730438231f7ea0b6ca5d0df4d5000992757..3b4232de55706e003bd39454cfebe8b925a6617d 100644
+--- a/docs/technical/ARCHITECTURE.md
++++ b/docs/technical/ARCHITECTURE.md
+@@ -4,6 +4,8 @@ OpenWave P2P Radio separates device-independent media, signed wire messages, and
+ 
+ ## Project boundaries
+ 
++All managed and native projects, including `OpenWave.Tests`, reside under `src/`. The solution and shared MSBuild configuration remain at the repository root.
++
+ | Project | Responsibility |
+ |---|---|
+ | `OpenWave.Protocol` | Wire formats, invitations, signing, station identity, and verification. No project references. |
+diff --git a/docs/technical/AUDIO.md b/docs/technical/AUDIO.md
+index 0d3c0e0f35b76c1be50b3febc04b5c158837d534..3a65ec61a7bddd185b18e49a38ee4b76ddfed1b5 100644
+--- a/docs/technical/AUDIO.md
++++ b/docs/technical/AUDIO.md
+@@ -21,7 +21,7 @@ The microphone Input diagnostic is measured after optional RNNoise and before au
+ 
+ `MicrophoneRnnoiseSuppressor` owns one native recurrent-model state per LIVE session. It splits each 960-sample frame into two 480-sample calls. The RNNoise ABI uses float samples at PCM16 scale rather than normalized −1 to 1 values. Clamp the output to `short` and blend with the original PCM according to the selected wet/dry strength. Disabled or zero-strength suppression requires no native load. Loading, architecture, and entry-point failures bypass suppression without interrupting capture.
+ 
+-The [native RNNoise project](../../OpenWave.NativeRNNoise/README.md) builds the pinned official model into a single library per RID, with OS-aware x64 dispatch and ARM64 NEON. `make build-rnnoise` prepares the host target. Staging includes the native library and `RNNOISE-LICENSE.txt` under `OpenWave.Desktop/Native/RNNoise/<RID>/`. Preserve BSD 3-Clause notices and review model provenance before changing the pin.
++The [native RNNoise project](../../src/OpenWave.NativeRNNoise/README.md) builds the pinned official model into a single library per RID, with OS-aware x64 dispatch and ARM64 NEON. `make build-rnnoise` prepares the host target. Staging includes the native library and `RNNOISE-LICENSE.txt` under `src/OpenWave.Desktop/Native/RNNoise/<RID>/`. Preserve BSD 3-Clause notices and review model provenance before changing the pin.
+ 
+ ## Playout and timing
+ 
+diff --git a/docs/technical/FFMPEG-BUILD.md b/docs/technical/FFMPEG-BUILD.md
+index 649682968a6342dd7d3d557c685a0a48d1c03f8e..6cf2de259468e450be33b902d10ab33b0c29e556 100644
+--- a/docs/technical/FFMPEG-BUILD.md
++++ b/docs/technical/FFMPEG-BUILD.md
+@@ -10,7 +10,7 @@ The native preparation project builds an application-local LGPL audio-only FFmpe
+ | LAME | 4.1 | [Official release archive](https://sourceforge.net/projects/lame/files/lame/4.1/) |
+ | Microsoft vcpkg | `a883d1219da1209e38c5bec577673ae309788a89` | [Pinned recipes and tools](https://github.com/microsoft/vcpkg/tree/a883d1219da1209e38c5bec577673ae309788a89) |
+ 
+-The pinned vcpkg revision provides FFmpeg 9.1, with an encoder-only LAME 4.1 overlay. `OpenWave.NativeFFmpeg/cmake/pins.json` records the FFmpeg SHA-512 from the pinned vcpkg recipe and the LAME SHA-256 published for the official release archive (also recorded by the MSYS2 LAME 4.1 package and Fossies). Preparation checks the Git revision, rejects modified tracked vcpkg files, and verifies both source archives. The LAME overlay verifies its archive again before extraction. vcpkg acquires auxiliary tools using pinned tool and package recipes. It does not install a system-wide package manager or compiler. Compiler/SDK versions are not pinned, so byte-for-byte identical builds are not promised. Review FFmpeg/LAME security releases and vcpkg changes before upgrading.
++The pinned vcpkg revision provides FFmpeg 9.1, with an encoder-only LAME 4.1 overlay. `src/OpenWave.NativeFFmpeg/cmake/pins.json` records the FFmpeg SHA-512 from the pinned vcpkg recipe and the LAME SHA-256 published for the official release archive (also recorded by the MSYS2 LAME 4.1 package and Fossies). Preparation checks the Git revision, rejects modified tracked vcpkg files, and verifies both source archives. The LAME overlay verifies its archive again before extraction. vcpkg acquires auxiliary tools using pinned tool and package recipes. It does not install a system-wide package manager or compiler. Compiler/SDK versions are not pinned, so byte-for-byte identical builds are not promised. Review FFmpeg/LAME security releases and vcpkg changes before upgrading.
+ 
+ The OpenWave P2P Radio profile is added to a generated copy of the vcpkg FFmpeg port. The profile enables only MP3, AAC, ALAC, FLAC, and PCM audio codecs, MP3/M4A/WAV/RF64/FLAC/raw audio containers, FFmetadata, local file/pipe protocols, resampling, and internal CLI dependencies. ALAC encoding is retained for generating test fixtures. Video codecs, network streaming, device capture, FFplay, FFprobe, GPL, and nonfree components are excluded. FFmpeg's own runtime CPU dispatch remains enabled. The unstable video scaling backend is disabled, including for MSVC ARM64, using the upstream configure option and pinned port. The RNNoise-specific NEON header is not reused. On Windows, the LAME overlay uses CMake with MSVC, upstream `configMS.h`, and the encoder translation units from the 4.1 Visual Studio property sheet. Its x64 SIMD kernels use upstream CPU/OS-state dispatch, without a global AVX baseline or IPO. ARM64 adds the upstream NEON encoder kernel and a separate `arm_neon.h` adapter to MSVC's `arm64_neon.h`. A compiler-architecture probe and the actual kernel compilation must succeed. No scalar fallback silently replaces a failed ARM64 build. On Linux/macOS the upstream configure/Make build selects the supported SIMD tiers. `--disable-native` prevents host-specific tuning. The LAME decoder, command-line frontend, and optional mpg123/libsndfile dependencies are not needed by FFmpeg and are excluded.
+ 
+@@ -53,7 +53,7 @@ make build-native
+ .\.github\scripts\prepare-ffmpeg.ps1 -Action Rebuild -Rid win-x64
+ ```
+ 
+-On Linux/macOS, invoke `pwsh -NoProfile -File .github/scripts/prepare-ffmpeg.ps1`. The `-Rid` argument is optional and defaults to the host OS/CPU architecture. Cross-OS builds and Linux cross-architecture builds are rejected. A target must be executable for Build/Test/Stage. In `OpenWave.NativeFFmpeg`, CMake provides six presets using the same script, e.g. `cmake --preset win-x64`, `cmake --build --preset win-x64`, and `ctest --preset win-x64`. The wrapper does not replace the official FFmpeg configure/Make build. LAME uses the MSVC CMake overlay or upstream configure/Make on Unix.
++On Linux/macOS, invoke `pwsh -NoProfile -File .github/scripts/prepare-ffmpeg.ps1`. The `-Rid` argument is optional and defaults to the host OS/CPU architecture. Cross-OS builds and Linux cross-architecture builds are rejected. A target must be executable for Build/Test/Stage. In `src/OpenWave.NativeFFmpeg`, CMake provides six presets using the same script, e.g. `cmake --preset win-x64`, `cmake --build --preset win-x64`, and `ctest --preset win-x64`. The wrapper does not replace the official FFmpeg configure/Make build. LAME uses the MSVC CMake overlay or upstream configure/Make on Unix.
+ 
+ ### Cache and staged files
+ 
+@@ -82,7 +82,7 @@ GitHub's cache access scopes, retention, and storage limits apply. A cache miss
+ 
+ Some SourceForge mirrors can return an HTML page or an incomplete transfer instead of the archive. Preparation prefers the existing native `curl` executable (`curl.exe` on Windows), follows HTTPS redirects, and tries named SourceForge mirrors as well as the normal project download URLs. If curl is not available, PowerShell's `Invoke-WebRequest` is used. No additional compiler or download tool installation is required. Every attempt must match the same pinned SHA-256. Failed partial downloads are discarded. Diagnostics include the actual digest and file size when a downloaded archive has the wrong hash. An invalid existing cached archive is rejected, not silently replaced.
+ 
+-If all URLs fail, download `lame-4.1.tar.gz` from the official [SourceForge release directory](https://sourceforge.net/projects/lame/files/lame/4.1/) using a browser (select another mirror via Problems Downloading if necessary). The LAME 4.1 release archive is 3,113,779 bytes. The checksum, not file size, is the acceptance criterion. Verify its SHA-256 against `OpenWave.NativeFFmpeg/cmake/pins.json` (for example, `Get-FileHash -Algorithm SHA256 <archive>` in PowerShell), then copy the verified archive into the cache's `downloads/` directory and rerun `make prepare-ffmpeg`. Do not change the pinned digest to match a failed download.
++If all URLs fail, download `lame-4.1.tar.gz` from the official [SourceForge release directory](https://sourceforge.net/projects/lame/files/lame/4.1/) using a browser (select another mirror via Problems Downloading if necessary). The LAME 4.1 release archive is 3,113,779 bytes. The checksum, not file size, is the acceptance criterion. Verify its SHA-256 against `src/OpenWave.NativeFFmpeg/cmake/pins.json` (for example, `Get-FileHash -Algorithm SHA256 <archive>` in PowerShell), then copy the verified archive into the cache's `downloads/` directory and rerun `make prepare-ffmpeg`. Do not change the pinned digest to match a failed download.
+ 
+ ```text
+ artifacts/ffmpeg/<RID>/
+@@ -103,14 +103,14 @@ artifacts/ffmpeg/<RID>/
+     mp3lame/                  Generated LAME 4.1 encoder-only port
+     triplets/                 Actual RID build configuration
+     .github/scripts/          Preparation and smoke-test scripts
+-    OpenWave.NativeFFmpeg/    CMake files and pins
++    src/OpenWave.NativeFFmpeg/ CMake files and pins
+     docs/technical/FFMPEG-BUILD.md
+   diagnostics/                Available build logs
+ ```
+ 
+ The generated vcpkg port installs the audio-only executable as `openwave-ffmpeg` (`openwave-ffmpeg.exe` on Windows). The upstream build targets and FFmpeg version output are unchanged.
+ 
+-All generated runtime files are ignored by Git. Successful Build and Stage also copy the verified runtime to `OpenWave.Desktop/Native/FFmpeg/<RID>/` and `OpenWave.Caster/Native/FFmpeg/<RID>/`. The shared `FFmpeg.targets` selects the explicit target RID or the SDK host RID and copies the files into `FFmpeg` next to the application executable in build and publish outputs. No compiler tools or source archives are copied. Normal developer builds without a staged runtime can use PATH. An incomplete stage fails rather than falling back silently. Stop running applications before replacing executable files. Use `-p:RequireBundledFfmpeg=true` to require the complete bundle during a manual build or publish (release CI always sets it).
++All generated runtime files are ignored by Git. Successful Build and Stage also copy the verified runtime to `src/OpenWave.Desktop/Native/FFmpeg/<RID>/` and `src/OpenWave.Caster/Native/FFmpeg/<RID>/`. The shared `FFmpeg.targets` selects the explicit target RID or the SDK host RID and copies the files into `FFmpeg` next to the application executable in build and publish outputs. No compiler tools or source archives are copied. Normal developer builds without a staged runtime can use PATH. An incomplete stage fails rather than falling back silently. Stop running applications before replacing executable files. Use `-p:RequireBundledFfmpeg=true` to require the complete bundle during a manual build or publish (release CI always sets it).
+ 
+ ### Runtime verification
+ 
+@@ -123,7 +123,7 @@ Both modes require a matching RID, exactly one valid executable digest in `BUILD
+ From the repository root, an extracted thin runtime can be checked independently on a suitable host. Either Linux target architecture can be verified on the same Linux runner:
+ 
+ ```powershell
+-pwsh -File .github/scripts/prepare-ffmpeg-release.ps1 -Rid linux-arm64 -RuntimeDirectory OpenWave.Caster/publish/arm64/FFmpeg
++pwsh -File .github/scripts/prepare-ffmpeg-release.ps1 -Rid linux-arm64 -RuntimeDirectory src/OpenWave.Caster/publish/arm64/FFmpeg
+ ```
+ 
+ The optional `-ReferenceDirectory` argument also compares each required file with an available verified native runtime. See [Validation](VALIDATION.md#native-runtimes-and-containers) for the regression tests.
+diff --git a/docs/technical/RELEASES.md b/docs/technical/RELEASES.md
+index f8b49f524eed04b30c4843b70f81c89ff8ce69e3..8c33c5d942b1b5fdca815f0a67b556a9d91a80d4 100644
+--- a/docs/technical/RELEASES.md
++++ b/docs/technical/RELEASES.md
+@@ -32,11 +32,11 @@ The optional fourth version component sets `AssemblyVersion`/`FileVersion` witho
+ 
+ Windows and Linux have separate Desktop, Caster, Relay, and Discovery archives for each RID. macOS has one universal package per application. FFmpeg is built and smoke-tested on the same runners as RNNoise. The `macos-latest` Apple Silicon job builds and tests ARM64 and Intel (via Rosetta), then uses the dedicated FFmpeg merge script to produce a shared universal runtime before signing. A separate aggregation job combines six verified RID source inputs into one `openwave-ffmpeg-source-<version>.tar.gz` asset, including in artifacts-only mode. Identical source files are stored once, while architecture-specific files and build records are retained separately. The release job requires the consolidated asset and includes all release assets in `SHA256SUMS.txt`. Native AOT requires the SDK, native compilers, and platform-compatible native dependencies. Linux prerequisites include native AOT and FFmpeg build utilities. The consolidated six-RID source asset is published with stable and preview [GitHub Releases](https://github.com/StevenJDH/OpenWave-P2P-Radio/releases). Retain the matching source asset for every distributed version. Some runner architectures may require compatible GitHub plan entitlements.
+ 
+-The .NET 10 `global.json` selects Microsoft.Testing.Platform. Its settings and the root-level `OpenWave.Tests/` path are respected by both workflows.
++The .NET 10 `global.json` selects Microsoft.Testing.Platform. Its settings and the `src/OpenWave.Tests/` path are respected by both workflows.
+ 
+ ## macOS bundle and application icons
+ 
+-Windows embeds `OpenWave.Desktop/Assets/OpenWave.ico` through `ApplicationIcon`. Desktop embeds the PNG logo as an Avalonia resource for the masthead and window icon. The macOS package uses `OpenWave.Desktop/Assets/OpenWave.icns`. The release workflow combines the two thin builds into a universal application bundle, including all Mach-O native components. The bundle identifier is `io.github.stevenjdh.openwave-p2p-radio` and the Info.plist contains the URL scheme and microphone permission description.
++Windows embeds `src/OpenWave.Desktop/Assets/OpenWave.ico` through `ApplicationIcon`. Desktop embeds the PNG logo as an Avalonia resource for the masthead and window icon. The macOS package uses `src/OpenWave.Desktop/Assets/OpenWave.icns`. The release workflow combines the two thin builds into a universal application bundle, including all Mach-O native components. The bundle identifier is `io.github.stevenjdh.openwave-p2p-radio` and the Info.plist contains the URL scheme and microphone permission description.
+ 
+ ```text
+ OpenWave P2P Radio.app/
+diff --git a/docs/technical/VALIDATION.md b/docs/technical/VALIDATION.md
+index bf0759c306208a40d565374db4ae65f7e795e885..1f635028a5d0a99181ad9f687949ffb7be6219b8 100644
+--- a/docs/technical/VALIDATION.md
++++ b/docs/technical/VALIDATION.md
+@@ -4,14 +4,14 @@ This guide centralizes automated checks, manual regression scenarios, and releas
+ 
+ ## Build and automated tests
+ 
+-Install the .NET 10 SDK, platform audio/graphics prerequisites, and the native toolchains described in the [FFmpeg build guide](FFMPEG-BUILD.md) and [RNNoise project](../../OpenWave.NativeRNNoise/README.md). From the repository root:
++Install the .NET 10 SDK, platform audio/graphics prerequisites, and the native toolchains described in the [FFmpeg build guide](FFMPEG-BUILD.md) and [RNNoise project](../../src/OpenWave.NativeRNNoise/README.md). From the repository root:
+ 
+ ```sh
+ dotnet --info
+ dotnet restore OpenWave.P2P.Radio.slnx
+ dotnet build OpenWave.P2P.Radio.slnx -c Release -warnaserror
+ dotnet test --solution OpenWave.P2P.Radio.slnx -c Release
+-dotnet run --project OpenWave.Desktop -c Release
++dotnet run --project src/OpenWave.Desktop -c Release
+ ```
+ 
+ The repository uses Microsoft.Testing.Platform through `global.json`. Run the full suite before publishing. The following areas identify important regression coverage in `OpenWave.Tests` rather than prescribing separate duplicate runs:
+@@ -42,7 +42,7 @@ Tests exercise policy and loopback behavior but do not replace hardware, public
+ | Station sharing | Check all Markdown/HTML styles, previews, copy output, and the gateway's decoded invitation. Change the advertised endpoint and confirm new snippets change without altering previously posted links. |
+ | Status panel and scrolling | At minimum and maximized sizes, check scrollable diagnostics, more-content indicator, and fixed Stop control. Test keyboard, ordinary wheel, touchpad reversals, boundary gestures, scrollbar track/drag, nested lists, license text, and share textboxes. Windows filters must not duplicate events, and Linux/macOS must retain native scrolling. |
+ 
+-Run the pure scrolling-policy tests under `OpenWave.Tests/Workarounds` and repeat hardware checks outside the debugger after Avalonia upgrades. Verify the gateway parser and local hosting independently:
++Run the pure scrolling-policy tests under `src/OpenWave.Tests/Workarounds` and repeat hardware checks outside the debugger after Avalonia upgrades. Verify the gateway parser and local hosting independently:
+ 
+ ```sh
+ node --test site/_tests/*.test.mjs
+@@ -95,7 +95,7 @@ dotnet run scripts/validate-openapi.cs
+ The [validation bundle](../../scripts/openapi-3.2-validation/README.md) documents schema provenance, positive/negative controls, and limitations. Schema validation does not exercise signatures, example instances, or HTTP endpoints. The following local requests require `curl` and `jq`:
+ 
+ ```bash
+-dotnet run --project OpenWave.Discovery -- --urls http://127.0.0.1:5080
++dotnet run --project src/OpenWave.Discovery -- --urls http://127.0.0.1:5080
+ ```
+ 
+ In another terminal, with `curl` and `jq` installed:
+@@ -177,9 +177,9 @@ For a local Linux AMD64 Caster container, build the matching native runtime and
+ 
+ ```bash
+ make build-ffmpeg rid=linux-x64
+-dotnet publish OpenWave.Caster -c Release -r linux-x64 --self-contained true \
+-  -p:PublishAot=true -p:RequireBundledFfmpeg=true -o OpenWave.Caster/publish/amd64
+-docker buildx build --platform linux/amd64 --load -f OpenWave.Caster/Dockerfile \
++dotnet publish src/OpenWave.Caster -c Release -r linux-x64 --self-contained true \
++  -p:PublishAot=true -p:RequireBundledFfmpeg=true -o src/OpenWave.Caster/publish/amd64
++docker buildx build --platform linux/amd64 --load -f src/OpenWave.Caster/Dockerfile \
+   -t openwave-caster:local .
+ docker run --rm --entrypoint /app/FFmpeg/openwave-ffmpeg openwave-caster:local -version
+ docker run --rm openwave-caster:local --version
+diff --git a/scripts/test-register-dummy-stations.cs b/scripts/test-register-dummy-stations.cs
+index 650be4bdb2ec394776a56d713b26357a0933dd27..dbfc72421dca2136bbf92d9c893b090fb3bf9961 100644
+--- a/scripts/test-register-dummy-stations.cs
++++ b/scripts/test-register-dummy-stations.cs
+@@ -3,7 +3,7 @@
+ #:property TargetFramework=net10.0
+ #:property PublishAot=false
+ #:property IsAotCompatible=false
+-#:project ../OpenWave.Network/OpenWave.Network.csproj
++#:project ../src/OpenWave.Network/OpenWave.Network.csproj
+ 
+ /*
+  * This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+diff --git a/site/_tests/badge-assets.test.mjs b/site/_tests/badge-assets.test.mjs
+index d73b14c7599a9f5a483023e3aef8e0505e0ae1cc..e06e3f63a03ba3f3f6a78ea6df8fd6861fb25a51 100644
+--- a/site/_tests/badge-assets.test.mjs
++++ b/site/_tests/badge-assets.test.mjs
+@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
+ import test from 'node:test';
+ 
+ const site = fileURLToPath(new URL('../assets/', import.meta.url));
+-const desktop = fileURLToPath(new URL('../../OpenWave.Desktop/Assets/', import.meta.url));
++const desktop = fileURLToPath(new URL('../../src/OpenWave.Desktop/Assets/', import.meta.url));
+ 
+ for (const filename of ['openwave-listen.svg', 'openwave-listen-compact.svg', 'openwave-radio-tower.svg']) {
+   test(`${filename} is a shared vector-only asset`, () => {
+@@ -13,19 +13,19 @@ for (const filename of ['openwave-listen.svg', 'openwave-listen-compact.svg', 'o
+     const packaged = readFileSync(join(desktop, filename), 'utf8');
+     assert.equal(packaged, svg, 'Desktop preview must render exactly the hosted artwork');
+     assert.match(svg, /<svg [^>]+viewBox=/);
+-    assert.match(svg, /#35D78B/);
++    assert.match(svg, /#A7F3D0/);
+     assert.match(svg, /M28\.99,60\.53 A30\.80,30\.80/); // Discover station tower
+     assert.doesNotMatch(svg, /<image\b|data:image\/|<foreignObject\b|<script\b/i);
+   });
+ }
+ 
+-test('button widths and SVG viewports agree with rendered HTML sizes', () => {
+-  for (const [file, width, height] of [
+-    ['openwave-listen.svg', 509, 120],
+-    ['openwave-listen-compact.svg', 329, 54],
++test('button dimensions and SVG viewports match the expected artwork', () => {
++  for (const [file, width, height, viewBox] of [
++    ['openwave-listen.svg', 318, 75, '0 0 509 120'],
++    ['openwave-listen-compact.svg', 329, 54, '0 0 329 54'],
+   ]) {
+     const svg = readFileSync(join(site, file), 'utf8');
+-    assert.match(svg, new RegExp(`width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"`));
++    assert.match(svg, new RegExp(`width="${width}" height="${height}" viewBox="${viewBox}"`));
+     assert.match(svg, /<!-- Outlined Inter lettering/);
+   }
+ });
+diff --git a/OpenWave.Audio/AdaptiveJitterBuffer.cs b/src/OpenWave.Audio/AdaptiveJitterBuffer.cs
+similarity index 100%
+rename from OpenWave.Audio/AdaptiveJitterBuffer.cs
+rename to src/OpenWave.Audio/AdaptiveJitterBuffer.cs
+diff --git a/OpenWave.Audio/AudioCaptureDiagnostics.cs b/src/OpenWave.Audio/AudioCaptureDiagnostics.cs
+similarity index 100%
+rename from OpenWave.Audio/AudioCaptureDiagnostics.cs
+rename to src/OpenWave.Audio/AudioCaptureDiagnostics.cs
+diff --git a/OpenWave.Audio/AudioCaptureFormatSelection.cs b/src/OpenWave.Audio/AudioCaptureFormatSelection.cs
+similarity index 100%
+rename from OpenWave.Audio/AudioCaptureFormatSelection.cs
+rename to src/OpenWave.Audio/AudioCaptureFormatSelection.cs
+diff --git a/OpenWave.Audio/AudioEngine.cs b/src/OpenWave.Audio/AudioEngine.cs
+similarity index 100%
+rename from OpenWave.Audio/AudioEngine.cs
+rename to src/OpenWave.Audio/AudioEngine.cs
+diff --git a/OpenWave.Audio/AudioInputDeviceSelection.cs b/src/OpenWave.Audio/AudioInputDeviceSelection.cs
+similarity index 100%
+rename from OpenWave.Audio/AudioInputDeviceSelection.cs
+rename to src/OpenWave.Audio/AudioInputDeviceSelection.cs
+diff --git a/OpenWave.Audio/CaptureChannelLayout.cs b/src/OpenWave.Audio/CaptureChannelLayout.cs
+similarity index 100%
+rename from OpenWave.Audio/CaptureChannelLayout.cs
+rename to src/OpenWave.Audio/CaptureChannelLayout.cs
+diff --git a/OpenWave.Audio/CaptureRateMeter.cs b/src/OpenWave.Audio/CaptureRateMeter.cs
+similarity index 100%
+rename from OpenWave.Audio/CaptureRateMeter.cs
+rename to src/OpenWave.Audio/CaptureRateMeter.cs
+diff --git a/OpenWave.Audio/ClockedCaptureBuffer.cs b/src/OpenWave.Audio/ClockedCaptureBuffer.cs
+similarity index 100%
+rename from OpenWave.Audio/ClockedCaptureBuffer.cs
+rename to src/OpenWave.Audio/ClockedCaptureBuffer.cs
+diff --git a/OpenWave.Audio/MicrophoneInputLevelMeter.cs b/src/OpenWave.Audio/MicrophoneInputLevelMeter.cs
+similarity index 100%
+rename from OpenWave.Audio/MicrophoneInputLevelMeter.cs
+rename to src/OpenWave.Audio/MicrophoneInputLevelMeter.cs
+diff --git a/OpenWave.Audio/MicrophoneLeveler.cs b/src/OpenWave.Audio/MicrophoneLeveler.cs
+similarity index 100%
+rename from OpenWave.Audio/MicrophoneLeveler.cs
+rename to src/OpenWave.Audio/MicrophoneLeveler.cs
+diff --git a/OpenWave.Audio/MicrophoneNoiseGate.cs b/src/OpenWave.Audio/MicrophoneNoiseGate.cs
+similarity index 100%
+rename from OpenWave.Audio/MicrophoneNoiseGate.cs
+rename to src/OpenWave.Audio/MicrophoneNoiseGate.cs
+diff --git a/OpenWave.Audio/MicrophoneRnnoiseSuppressor.cs b/src/OpenWave.Audio/MicrophoneRnnoiseSuppressor.cs
+similarity index 100%
+rename from OpenWave.Audio/MicrophoneRnnoiseSuppressor.cs
+rename to src/OpenWave.Audio/MicrophoneRnnoiseSuppressor.cs
+diff --git a/OpenWave.Audio/MonoCaptureAdapter.cs b/src/OpenWave.Audio/MonoCaptureAdapter.cs
+similarity index 100%
+rename from OpenWave.Audio/MonoCaptureAdapter.cs
+rename to src/OpenWave.Audio/MonoCaptureAdapter.cs
+diff --git a/OpenWave.Audio/OpenWave.Audio.csproj b/src/OpenWave.Audio/OpenWave.Audio.csproj
+similarity index 100%
+rename from OpenWave.Audio/OpenWave.Audio.csproj
+rename to src/OpenWave.Audio/OpenWave.Audio.csproj
+diff --git a/OpenWave.Audio/PcmInterleaver.cs b/src/OpenWave.Audio/PcmInterleaver.cs
+similarity index 100%
+rename from OpenWave.Audio/PcmInterleaver.cs
+rename to src/OpenWave.Audio/PcmInterleaver.cs
+diff --git a/OpenWave.Audio/PlayoutCounters.cs b/src/OpenWave.Audio/PlayoutCounters.cs
+similarity index 100%
+rename from OpenWave.Audio/PlayoutCounters.cs
+rename to src/OpenWave.Audio/PlayoutCounters.cs
+diff --git a/OpenWave.Audio/Visualization/AudioPulseBands.cs b/src/OpenWave.Audio/Visualization/AudioPulseBands.cs
+similarity index 100%
+rename from OpenWave.Audio/Visualization/AudioPulseBands.cs
+rename to src/OpenWave.Audio/Visualization/AudioPulseBands.cs
+diff --git a/OpenWave.Audio/Visualization/AudioSheepMotion.cs b/src/OpenWave.Audio/Visualization/AudioSheepMotion.cs
+similarity index 100%
+rename from OpenWave.Audio/Visualization/AudioSheepMotion.cs
+rename to src/OpenWave.Audio/Visualization/AudioSheepMotion.cs
+diff --git a/OpenWave.Audio/Visualization/AudioSpectrumAnalyzer.cs b/src/OpenWave.Audio/Visualization/AudioSpectrumAnalyzer.cs
+similarity index 100%
+rename from OpenWave.Audio/Visualization/AudioSpectrumAnalyzer.cs
+rename to src/OpenWave.Audio/Visualization/AudioSpectrumAnalyzer.cs
+diff --git a/OpenWave.Audio/WindowsDefaultOutputWatcher.cs b/src/OpenWave.Audio/WindowsDefaultOutputWatcher.cs
+similarity index 100%
+rename from OpenWave.Audio/WindowsDefaultOutputWatcher.cs
+rename to src/OpenWave.Audio/WindowsDefaultOutputWatcher.cs
+diff --git a/OpenWave.Caster/Configuration/CasterStartupOptions.cs b/src/OpenWave.Caster/Configuration/CasterStartupOptions.cs
+similarity index 100%
+rename from OpenWave.Caster/Configuration/CasterStartupOptions.cs
+rename to src/OpenWave.Caster/Configuration/CasterStartupOptions.cs
+diff --git a/OpenWave.Caster/Dockerfile b/src/OpenWave.Caster/Dockerfile
+similarity index 99%
+rename from OpenWave.Caster/Dockerfile
+rename to src/OpenWave.Caster/Dockerfile
+index b366c03594e9084a919d082426eea56052a8c99b..5f1f5723d3aa40ab5e212c95096ffda312c55f74 100644
+--- a/OpenWave.Caster/Dockerfile
++++ b/src/OpenWave.Caster/Dockerfile
+@@ -21,7 +21,7 @@
+ FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-resolute AS fixtures
+ ARG TARGETARCH
+ USER root
+-COPY OpenWave.Caster/publish/${TARGETARCH}/ /app/
++COPY src/OpenWave.Caster/publish/${TARGETARCH}/ /app/
+ 
+ # Verify the executable and its build record before generating fixtures.
+ # No distribution FFmpeg, copied system libraries or loader modifications are needed.
+diff --git a/OpenWave.Caster/Infrastructure/Logging/CasterLog.cs b/src/OpenWave.Caster/Infrastructure/Logging/CasterLog.cs
+similarity index 100%
+rename from OpenWave.Caster/Infrastructure/Logging/CasterLog.cs
+rename to src/OpenWave.Caster/Infrastructure/Logging/CasterLog.cs
+diff --git a/OpenWave.Caster/Infrastructure/Logging/CasterLoggingProfile.cs b/src/OpenWave.Caster/Infrastructure/Logging/CasterLoggingProfile.cs
+similarity index 100%
+rename from OpenWave.Caster/Infrastructure/Logging/CasterLoggingProfile.cs
+rename to src/OpenWave.Caster/Infrastructure/Logging/CasterLoggingProfile.cs
+diff --git a/OpenWave.Caster/OpenWave.Caster.csproj b/src/OpenWave.Caster/OpenWave.Caster.csproj
+similarity index 100%
+rename from OpenWave.Caster/OpenWave.Caster.csproj
+rename to src/OpenWave.Caster/OpenWave.Caster.csproj
+diff --git a/OpenWave.Caster/Program.cs b/src/OpenWave.Caster/Program.cs
+similarity index 100%
+rename from OpenWave.Caster/Program.cs
+rename to src/OpenWave.Caster/Program.cs
+diff --git a/OpenWave.Caster/Properties/launchSettings.json b/src/OpenWave.Caster/Properties/launchSettings.json
+similarity index 100%
+rename from OpenWave.Caster/Properties/launchSettings.json
+rename to src/OpenWave.Caster/Properties/launchSettings.json
+diff --git a/OpenWave.Caster/Services/CasterConnectivity.cs b/src/OpenWave.Caster/Services/CasterConnectivity.cs
+similarity index 100%
+rename from OpenWave.Caster/Services/CasterConnectivity.cs
+rename to src/OpenWave.Caster/Services/CasterConnectivity.cs
+diff --git a/OpenWave.Caster/Services/CasterSession.cs b/src/OpenWave.Caster/Services/CasterSession.cs
+similarity index 100%
+rename from OpenWave.Caster/Services/CasterSession.cs
+rename to src/OpenWave.Caster/Services/CasterSession.cs
+diff --git a/OpenWave.Desktop/App.axaml b/src/OpenWave.Desktop/App.axaml
+similarity index 100%
+rename from OpenWave.Desktop/App.axaml
+rename to src/OpenWave.Desktop/App.axaml
+diff --git a/OpenWave.Desktop/App.axaml.cs b/src/OpenWave.Desktop/App.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/App.axaml.cs
+rename to src/OpenWave.Desktop/App.axaml.cs
+diff --git a/OpenWave.Desktop/Assets/OpenWave-logo.png b/src/OpenWave.Desktop/Assets/OpenWave-logo.png
+similarity index 100%
+rename from OpenWave.Desktop/Assets/OpenWave-logo.png
+rename to src/OpenWave.Desktop/Assets/OpenWave-logo.png
+diff --git a/OpenWave.Desktop/Assets/OpenWave.icns b/src/OpenWave.Desktop/Assets/OpenWave.icns
+similarity index 100%
+rename from OpenWave.Desktop/Assets/OpenWave.icns
+rename to src/OpenWave.Desktop/Assets/OpenWave.icns
+diff --git a/OpenWave.Desktop/Assets/OpenWave.ico b/src/OpenWave.Desktop/Assets/OpenWave.ico
+similarity index 100%
+rename from OpenWave.Desktop/Assets/OpenWave.ico
+rename to src/OpenWave.Desktop/Assets/OpenWave.ico
+diff --git a/OpenWave.Desktop/Assets/dmg-background.svg b/src/OpenWave.Desktop/Assets/dmg-background.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/dmg-background.svg
+rename to src/OpenWave.Desktop/Assets/dmg-background.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen-banner-st.svg b/src/OpenWave.Desktop/Assets/openwave-listen-banner-st.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen-banner-st.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen-banner-st.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen-banner.svg b/src/OpenWave.Desktop/Assets/openwave-listen-banner.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen-banner.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen-banner.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen-compact-st.svg b/src/OpenWave.Desktop/Assets/openwave-listen-compact-st.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen-compact-st.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen-compact-st.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen-compact.svg b/src/OpenWave.Desktop/Assets/openwave-listen-compact.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen-compact.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen-compact.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen-st.svg b/src/OpenWave.Desktop/Assets/openwave-listen-st.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen-st.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen-st.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-listen.svg b/src/OpenWave.Desktop/Assets/openwave-listen.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-listen.svg
+rename to src/OpenWave.Desktop/Assets/openwave-listen.svg
+diff --git a/OpenWave.Desktop/Assets/openwave-radio-tower.svg b/src/OpenWave.Desktop/Assets/openwave-radio-tower.svg
+similarity index 100%
+rename from OpenWave.Desktop/Assets/openwave-radio-tower.svg
+rename to src/OpenWave.Desktop/Assets/openwave-radio-tower.svg
+diff --git a/OpenWave.Desktop/Controls/AudioMicrophoneLevelControl.cs b/src/OpenWave.Desktop/Controls/AudioMicrophoneLevelControl.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/AudioMicrophoneLevelControl.cs
+rename to src/OpenWave.Desktop/Controls/AudioMicrophoneLevelControl.cs
+diff --git a/OpenWave.Desktop/Controls/AudioPulseControl.cs b/src/OpenWave.Desktop/Controls/AudioPulseControl.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/AudioPulseControl.cs
+rename to src/OpenWave.Desktop/Controls/AudioPulseControl.cs
+diff --git a/OpenWave.Desktop/Controls/AudioSheepControl.cs b/src/OpenWave.Desktop/Controls/AudioSheepControl.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/AudioSheepControl.cs
+rename to src/OpenWave.Desktop/Controls/AudioSheepControl.cs
+diff --git a/OpenWave.Desktop/Controls/AudioSpectrumControl.cs b/src/OpenWave.Desktop/Controls/AudioSpectrumControl.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/AudioSpectrumControl.cs
+rename to src/OpenWave.Desktop/Controls/AudioSpectrumControl.cs
+diff --git a/OpenWave.Desktop/Controls/AudioWaveformControl.cs b/src/OpenWave.Desktop/Controls/AudioWaveformControl.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/AudioWaveformControl.cs
+rename to src/OpenWave.Desktop/Controls/AudioWaveformControl.cs
+diff --git a/OpenWave.Desktop/Controls/NumericInputWheelBehavior.cs b/src/OpenWave.Desktop/Controls/NumericInputWheelBehavior.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/NumericInputWheelBehavior.cs
+rename to src/OpenWave.Desktop/Controls/NumericInputWheelBehavior.cs
+diff --git a/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml b/src/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml
+rename to src/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml
+diff --git a/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml.cs b/src/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml.cs
+rename to src/OpenWave.Desktop/Controls/PeerCapacityEstimatorView.axaml.cs
+diff --git a/OpenWave.Desktop/Discovery/StationBrowseFilter.cs b/src/OpenWave.Desktop/Discovery/StationBrowseFilter.cs
+similarity index 100%
+rename from OpenWave.Desktop/Discovery/StationBrowseFilter.cs
+rename to src/OpenWave.Desktop/Discovery/StationBrowseFilter.cs
+diff --git a/OpenWave.Desktop/Infrastructure/AdvertisedEndpoint.cs b/src/OpenWave.Desktop/Infrastructure/AdvertisedEndpoint.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/AdvertisedEndpoint.cs
+rename to src/OpenWave.Desktop/Infrastructure/AdvertisedEndpoint.cs
+diff --git a/OpenWave.Desktop/Infrastructure/AdvertisedHostPreference.cs b/src/OpenWave.Desktop/Infrastructure/AdvertisedHostPreference.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/AdvertisedHostPreference.cs
+rename to src/OpenWave.Desktop/Infrastructure/AdvertisedHostPreference.cs
+diff --git a/OpenWave.Desktop/Infrastructure/CasterNavigationPolicy.cs b/src/OpenWave.Desktop/Infrastructure/CasterNavigationPolicy.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/CasterNavigationPolicy.cs
+rename to src/OpenWave.Desktop/Infrastructure/CasterNavigationPolicy.cs
+diff --git a/OpenWave.Desktop/Infrastructure/DesktopApplicationMetadata.cs b/src/OpenWave.Desktop/Infrastructure/DesktopApplicationMetadata.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/DesktopApplicationMetadata.cs
+rename to src/OpenWave.Desktop/Infrastructure/DesktopApplicationMetadata.cs
+diff --git a/OpenWave.Desktop/Infrastructure/LocalAudioSourcePicker.cs b/src/OpenWave.Desktop/Infrastructure/LocalAudioSourcePicker.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/LocalAudioSourcePicker.cs
+rename to src/OpenWave.Desktop/Infrastructure/LocalAudioSourcePicker.cs
+diff --git a/OpenWave.Desktop/Infrastructure/StationShareMarkup.cs b/src/OpenWave.Desktop/Infrastructure/StationShareMarkup.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/StationShareMarkup.cs
+rename to src/OpenWave.Desktop/Infrastructure/StationShareMarkup.cs
+diff --git a/OpenWave.Desktop/Infrastructure/StationSharePreviewImage.cs b/src/OpenWave.Desktop/Infrastructure/StationSharePreviewImage.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/StationSharePreviewImage.cs
+rename to src/OpenWave.Desktop/Infrastructure/StationSharePreviewImage.cs
+diff --git a/OpenWave.Desktop/Infrastructure/UrlActivationArguments.cs b/src/OpenWave.Desktop/Infrastructure/UrlActivationArguments.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/UrlActivationArguments.cs
+rename to src/OpenWave.Desktop/Infrastructure/UrlActivationArguments.cs
+diff --git a/OpenWave.Desktop/Infrastructure/UrlActivationBroker.cs b/src/OpenWave.Desktop/Infrastructure/UrlActivationBroker.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/UrlActivationBroker.cs
+rename to src/OpenWave.Desktop/Infrastructure/UrlActivationBroker.cs
+diff --git a/OpenWave.Desktop/Infrastructure/UrlHandlerProcess.cs b/src/OpenWave.Desktop/Infrastructure/UrlHandlerProcess.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/UrlHandlerProcess.cs
+rename to src/OpenWave.Desktop/Infrastructure/UrlHandlerProcess.cs
+diff --git a/OpenWave.Desktop/Infrastructure/UrlSchemeRegistration.cs b/src/OpenWave.Desktop/Infrastructure/UrlSchemeRegistration.cs
+similarity index 100%
+rename from OpenWave.Desktop/Infrastructure/UrlSchemeRegistration.cs
+rename to src/OpenWave.Desktop/Infrastructure/UrlSchemeRegistration.cs
+diff --git a/OpenWave.Desktop/Models/DesktopPreferences.cs b/src/OpenWave.Desktop/Models/DesktopPreferences.cs
+similarity index 100%
+rename from OpenWave.Desktop/Models/DesktopPreferences.cs
+rename to src/OpenWave.Desktop/Models/DesktopPreferences.cs
+diff --git a/OpenWave.Desktop/Models/FavoriteStation.cs b/src/OpenWave.Desktop/Models/FavoriteStation.cs
+similarity index 100%
+rename from OpenWave.Desktop/Models/FavoriteStation.cs
+rename to src/OpenWave.Desktop/Models/FavoriteStation.cs
+diff --git a/OpenWave.Desktop/OpenWave.Desktop.csproj b/src/OpenWave.Desktop/OpenWave.Desktop.csproj
+similarity index 98%
+rename from OpenWave.Desktop/OpenWave.Desktop.csproj
+rename to src/OpenWave.Desktop/OpenWave.Desktop.csproj
+index 5833c0cc7efc5cde1994b6631a074f0495c979ee..eb3c21adfafb43fcf122590dd204219be2a9b4ee 100644
+--- a/OpenWave.Desktop/OpenWave.Desktop.csproj
++++ b/src/OpenWave.Desktop/OpenWave.Desktop.csproj
+@@ -135,7 +135,7 @@
+           <_Parameter2>$(StationShareAssetBranch)</_Parameter2>
+       </AssemblyAttribute>
+ 
+-      <EmbeddedResource Include="..\LICENSE" LogicalName="OpenWave.LICENSE" />
++      <EmbeddedResource Include="..\..\LICENSE" LogicalName="OpenWave.LICENSE" />
+   </ItemGroup>
+ 
+ </Project>
+\ No newline at end of file
+diff --git a/OpenWave.Desktop/Playback/PlaybackHealth.cs b/src/OpenWave.Desktop/Playback/PlaybackHealth.cs
+similarity index 100%
+rename from OpenWave.Desktop/Playback/PlaybackHealth.cs
+rename to src/OpenWave.Desktop/Playback/PlaybackHealth.cs
+diff --git a/OpenWave.Desktop/Program.cs b/src/OpenWave.Desktop/Program.cs
+similarity index 100%
+rename from OpenWave.Desktop/Program.cs
+rename to src/OpenWave.Desktop/Program.cs
+diff --git a/OpenWave.Desktop/Properties/launchSettings.json b/src/OpenWave.Desktop/Properties/launchSettings.json
+similarity index 100%
+rename from OpenWave.Desktop/Properties/launchSettings.json
+rename to src/OpenWave.Desktop/Properties/launchSettings.json
+diff --git a/OpenWave.Desktop/Services/DesktopDirectoryRegistration.cs b/src/OpenWave.Desktop/Services/DesktopDirectoryRegistration.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopDirectoryRegistration.cs
+rename to src/OpenWave.Desktop/Services/DesktopDirectoryRegistration.cs
+diff --git a/OpenWave.Desktop/Services/DesktopPreferencesStore.cs b/src/OpenWave.Desktop/Services/DesktopPreferencesStore.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopPreferencesStore.cs
+rename to src/OpenWave.Desktop/Services/DesktopPreferencesStore.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.AudioInputDevices.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.AudioInputDevices.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.AudioInputDevices.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.AudioInputDevices.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Connectivity.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Connectivity.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Connectivity.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Connectivity.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Options.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Options.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Options.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Options.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Socket.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Socket.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Socket.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.Socket.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Caster.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Commands.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Commands.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Commands.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Commands.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.DirectoryBrowse.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.DirectoryBrowse.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.DirectoryBrowse.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.DirectoryBrowse.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Discover.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Discover.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Discover.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Discover.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.FavoriteDirectory.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.FavoriteDirectory.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.FavoriteDirectory.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.FavoriteDirectory.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Favorites.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Favorites.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Favorites.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Favorites.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.MicrophoneMeter.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.MicrophoneMeter.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.MicrophoneMeter.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.MicrophoneMeter.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingQuality.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingQuality.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingQuality.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingQuality.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingSession.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingSession.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingSession.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.RecordingSession.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Registration.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Registration.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Registration.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Registration.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Settings.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Settings.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Settings.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Settings.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Spectrum.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Spectrum.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Spectrum.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Spectrum.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.Sharing.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.Sharing.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.Sharing.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.Sharing.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Station.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.Relay.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.Relay.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.Relay.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.Relay.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.Tuner.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.UrlActivation.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.UrlActivation.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.UrlActivation.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.UrlActivation.cs
+diff --git a/OpenWave.Desktop/Services/DesktopSessionCoordinator.cs b/src/OpenWave.Desktop/Services/DesktopSessionCoordinator.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/DesktopSessionCoordinator.cs
+rename to src/OpenWave.Desktop/Services/DesktopSessionCoordinator.cs
+diff --git a/OpenWave.Desktop/Services/FavoriteDirectoryRefresh.cs b/src/OpenWave.Desktop/Services/FavoriteDirectoryRefresh.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/FavoriteDirectoryRefresh.cs
+rename to src/OpenWave.Desktop/Services/FavoriteDirectoryRefresh.cs
+diff --git a/OpenWave.Desktop/Services/FavoriteStationStore.cs b/src/OpenWave.Desktop/Services/FavoriteStationStore.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/FavoriteStationStore.cs
+rename to src/OpenWave.Desktop/Services/FavoriteStationStore.cs
+diff --git a/OpenWave.Desktop/Services/IDesktopSessionHost.cs b/src/OpenWave.Desktop/Services/IDesktopSessionHost.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/IDesktopSessionHost.cs
+rename to src/OpenWave.Desktop/Services/IDesktopSessionHost.cs
+diff --git a/OpenWave.Desktop/Services/RegistrationDirectorySettings.cs b/src/OpenWave.Desktop/Services/RegistrationDirectorySettings.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/RegistrationDirectorySettings.cs
+rename to src/OpenWave.Desktop/Services/RegistrationDirectorySettings.cs
+diff --git a/OpenWave.Desktop/Services/SessionRecordingService.cs b/src/OpenWave.Desktop/Services/SessionRecordingService.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/SessionRecordingService.cs
+rename to src/OpenWave.Desktop/Services/SessionRecordingService.cs
+diff --git a/OpenWave.Desktop/Services/SessionTransitionGate.cs b/src/OpenWave.Desktop/Services/SessionTransitionGate.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/SessionTransitionGate.cs
+rename to src/OpenWave.Desktop/Services/SessionTransitionGate.cs
+diff --git a/OpenWave.Desktop/Services/TunerRelayService.cs b/src/OpenWave.Desktop/Services/TunerRelayService.cs
+similarity index 100%
+rename from OpenWave.Desktop/Services/TunerRelayService.cs
+rename to src/OpenWave.Desktop/Services/TunerRelayService.cs
+diff --git a/OpenWave.Desktop/Styles/Controls.axaml b/src/OpenWave.Desktop/Styles/Controls.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Controls.axaml
+rename to src/OpenWave.Desktop/Styles/Controls.axaml
+diff --git a/OpenWave.Desktop/Styles/Global.axaml b/src/OpenWave.Desktop/Styles/Global.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Global.axaml
+rename to src/OpenWave.Desktop/Styles/Global.axaml
+diff --git a/OpenWave.Desktop/Styles/Navigation.axaml b/src/OpenWave.Desktop/Styles/Navigation.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Navigation.axaml
+rename to src/OpenWave.Desktop/Styles/Navigation.axaml
+diff --git a/OpenWave.Desktop/Styles/Status.axaml b/src/OpenWave.Desktop/Styles/Status.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Status.axaml
+rename to src/OpenWave.Desktop/Styles/Status.axaml
+diff --git a/OpenWave.Desktop/Styles/Support.axaml b/src/OpenWave.Desktop/Styles/Support.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Support.axaml
+rename to src/OpenWave.Desktop/Styles/Support.axaml
+diff --git a/OpenWave.Desktop/Styles/Typography.axaml b/src/OpenWave.Desktop/Styles/Typography.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Styles/Typography.axaml
+rename to src/OpenWave.Desktop/Styles/Typography.axaml
+diff --git a/OpenWave.Desktop/ViewModels/AboutViewModel.cs b/src/OpenWave.Desktop/ViewModels/AboutViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/AboutViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/AboutViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/AsyncRelayCommand.cs b/src/OpenWave.Desktop/ViewModels/AsyncRelayCommand.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/AsyncRelayCommand.cs
+rename to src/OpenWave.Desktop/ViewModels/AsyncRelayCommand.cs
+diff --git a/OpenWave.Desktop/ViewModels/CasterViewModel.cs b/src/OpenWave.Desktop/ViewModels/CasterViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/CasterViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/CasterViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/DiscoverViewModel.cs b/src/OpenWave.Desktop/ViewModels/DiscoverViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/DiscoverViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/DiscoverViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/DiscoveryTreeItemViewModel.cs b/src/OpenWave.Desktop/ViewModels/DiscoveryTreeItemViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/DiscoveryTreeItemViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/DiscoveryTreeItemViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/FavoriteStationRowViewModel.cs b/src/OpenWave.Desktop/ViewModels/FavoriteStationRowViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/FavoriteStationRowViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/FavoriteStationRowViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/FavoritesViewModel.cs b/src/OpenWave.Desktop/ViewModels/FavoritesViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/FavoritesViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/FavoritesViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/MainWindowViewModel.cs b/src/OpenWave.Desktop/ViewModels/MainWindowViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/MainWindowViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/MainWindowViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs b/src/OpenWave.Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/PeerCapacityEstimatorViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/RecordingWorkspaceViewModel.cs b/src/OpenWave.Desktop/ViewModels/RecordingWorkspaceViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/RecordingWorkspaceViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/RecordingWorkspaceViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/RelayCommand.cs b/src/OpenWave.Desktop/ViewModels/RelayCommand.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/RelayCommand.cs
+rename to src/OpenWave.Desktop/ViewModels/RelayCommand.cs
+diff --git a/OpenWave.Desktop/ViewModels/RelayViewModel.cs b/src/OpenWave.Desktop/ViewModels/RelayViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/RelayViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/RelayViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/SettingsViewModel.cs b/src/OpenWave.Desktop/ViewModels/SettingsViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/SettingsViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/SettingsViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/StationViewModel.cs b/src/OpenWave.Desktop/ViewModels/StationViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/StationViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/StationViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/TunerViewModel.cs b/src/OpenWave.Desktop/ViewModels/TunerViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/TunerViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/TunerViewModel.cs
+diff --git a/OpenWave.Desktop/ViewModels/ViewModelBase.cs b/src/OpenWave.Desktop/ViewModels/ViewModelBase.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/ViewModelBase.cs
+rename to src/OpenWave.Desktop/ViewModels/ViewModelBase.cs
+diff --git a/OpenWave.Desktop/ViewModels/WorkspaceViewModel.cs b/src/OpenWave.Desktop/ViewModels/WorkspaceViewModel.cs
+similarity index 100%
+rename from OpenWave.Desktop/ViewModels/WorkspaceViewModel.cs
+rename to src/OpenWave.Desktop/ViewModels/WorkspaceViewModel.cs
+diff --git a/OpenWave.Desktop/Views/AboutView.axaml b/src/OpenWave.Desktop/Views/AboutView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/AboutView.axaml
+rename to src/OpenWave.Desktop/Views/AboutView.axaml
+diff --git a/OpenWave.Desktop/Views/AboutView.axaml.cs b/src/OpenWave.Desktop/Views/AboutView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/AboutView.axaml.cs
+rename to src/OpenWave.Desktop/Views/AboutView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/CasterView.axaml b/src/OpenWave.Desktop/Views/CasterView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/CasterView.axaml
+rename to src/OpenWave.Desktop/Views/CasterView.axaml
+diff --git a/OpenWave.Desktop/Views/CasterView.axaml.cs b/src/OpenWave.Desktop/Views/CasterView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/CasterView.axaml.cs
+rename to src/OpenWave.Desktop/Views/CasterView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/DiscoverView.axaml b/src/OpenWave.Desktop/Views/DiscoverView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/DiscoverView.axaml
+rename to src/OpenWave.Desktop/Views/DiscoverView.axaml
+diff --git a/OpenWave.Desktop/Views/DiscoverView.axaml.cs b/src/OpenWave.Desktop/Views/DiscoverView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/DiscoverView.axaml.cs
+rename to src/OpenWave.Desktop/Views/DiscoverView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/FavoritesView.axaml b/src/OpenWave.Desktop/Views/FavoritesView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/FavoritesView.axaml
+rename to src/OpenWave.Desktop/Views/FavoritesView.axaml
+diff --git a/OpenWave.Desktop/Views/FavoritesView.axaml.cs b/src/OpenWave.Desktop/Views/FavoritesView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/FavoritesView.axaml.cs
+rename to src/OpenWave.Desktop/Views/FavoritesView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/SettingsView.axaml b/src/OpenWave.Desktop/Views/SettingsView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/SettingsView.axaml
+rename to src/OpenWave.Desktop/Views/SettingsView.axaml
+diff --git a/OpenWave.Desktop/Views/SettingsView.axaml.cs b/src/OpenWave.Desktop/Views/SettingsView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/SettingsView.axaml.cs
+rename to src/OpenWave.Desktop/Views/SettingsView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.Dialogs.cs b/src/OpenWave.Desktop/Views/Shell/MainWindow.Dialogs.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.Dialogs.cs
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.Dialogs.cs
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.Notifications.cs b/src/OpenWave.Desktop/Views/Shell/MainWindow.Notifications.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.Notifications.cs
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.Notifications.cs
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.Presentation.cs b/src/OpenWave.Desktop/Views/Shell/MainWindow.Presentation.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.Presentation.cs
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.Presentation.cs
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.Views.cs b/src/OpenWave.Desktop/Views/Shell/MainWindow.Views.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.Views.cs
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.Views.cs
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.axaml b/src/OpenWave.Desktop/Views/Shell/MainWindow.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.axaml
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.axaml
+diff --git a/OpenWave.Desktop/Views/Shell/MainWindow.axaml.cs b/src/OpenWave.Desktop/Views/Shell/MainWindow.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/Shell/MainWindow.axaml.cs
+rename to src/OpenWave.Desktop/Views/Shell/MainWindow.axaml.cs
+diff --git a/OpenWave.Desktop/Views/StationView.axaml b/src/OpenWave.Desktop/Views/StationView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/StationView.axaml
+rename to src/OpenWave.Desktop/Views/StationView.axaml
+diff --git a/OpenWave.Desktop/Views/StationView.axaml.cs b/src/OpenWave.Desktop/Views/StationView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/StationView.axaml.cs
+rename to src/OpenWave.Desktop/Views/StationView.axaml.cs
+diff --git a/OpenWave.Desktop/Views/TunerView.axaml b/src/OpenWave.Desktop/Views/TunerView.axaml
+similarity index 100%
+rename from OpenWave.Desktop/Views/TunerView.axaml
+rename to src/OpenWave.Desktop/Views/TunerView.axaml
+diff --git a/OpenWave.Desktop/Views/TunerView.axaml.cs b/src/OpenWave.Desktop/Views/TunerView.axaml.cs
+similarity index 100%
+rename from OpenWave.Desktop/Views/TunerView.axaml.cs
+rename to src/OpenWave.Desktop/Views/TunerView.axaml.cs
+diff --git a/OpenWave.Desktop/Workarounds/WindowsScrollDirectionFilter.cs b/src/OpenWave.Desktop/Workarounds/WindowsScrollDirectionFilter.cs
+similarity index 100%
+rename from OpenWave.Desktop/Workarounds/WindowsScrollDirectionFilter.cs
+rename to src/OpenWave.Desktop/Workarounds/WindowsScrollDirectionFilter.cs
+diff --git a/OpenWave.Desktop/Workarounds/WindowsScrollInputStabilizer.cs b/src/OpenWave.Desktop/Workarounds/WindowsScrollInputStabilizer.cs
+similarity index 100%
+rename from OpenWave.Desktop/Workarounds/WindowsScrollInputStabilizer.cs
+rename to src/OpenWave.Desktop/Workarounds/WindowsScrollInputStabilizer.cs
+diff --git a/OpenWave.Discovery/DirectoryBrowseQuery.cs b/src/OpenWave.Discovery/DirectoryBrowseQuery.cs
+similarity index 100%
+rename from OpenWave.Discovery/DirectoryBrowseQuery.cs
+rename to src/OpenWave.Discovery/DirectoryBrowseQuery.cs
+diff --git a/OpenWave.Discovery/DirectoryListingQuery.cs b/src/OpenWave.Discovery/DirectoryListingQuery.cs
+similarity index 100%
+rename from OpenWave.Discovery/DirectoryListingQuery.cs
+rename to src/OpenWave.Discovery/DirectoryListingQuery.cs
+diff --git a/OpenWave.Discovery/DirectoryQueryAdmission.cs b/src/OpenWave.Discovery/DirectoryQueryAdmission.cs
+similarity index 100%
+rename from OpenWave.Discovery/DirectoryQueryAdmission.cs
+rename to src/OpenWave.Discovery/DirectoryQueryAdmission.cs
+diff --git a/OpenWave.Discovery/DirectoryRegistrationRateLimiter.cs b/src/OpenWave.Discovery/DirectoryRegistrationRateLimiter.cs
+similarity index 100%
+rename from OpenWave.Discovery/DirectoryRegistrationRateLimiter.cs
+rename to src/OpenWave.Discovery/DirectoryRegistrationRateLimiter.cs
+diff --git a/OpenWave.Discovery/DirectoryRegistrationResponses.cs b/src/OpenWave.Discovery/DirectoryRegistrationResponses.cs
+similarity index 100%
+rename from OpenWave.Discovery/DirectoryRegistrationResponses.cs
+rename to src/OpenWave.Discovery/DirectoryRegistrationResponses.cs
+diff --git a/OpenWave.Discovery/Dockerfile b/src/OpenWave.Discovery/Dockerfile
+similarity index 96%
+rename from OpenWave.Discovery/Dockerfile
+rename to src/OpenWave.Discovery/Dockerfile
+index 7eb7c241aac5059dcf213ef9d8c9a47b1823f1bc..357c6968b69d5a8f5bc20d6009551666f6ec0ff7 100644
+--- a/OpenWave.Discovery/Dockerfile
++++ b/src/OpenWave.Discovery/Dockerfile
+@@ -27,7 +27,7 @@ WORKDIR /app
+ 
+ # The release workflow downloads and extracts the corresponding Linux AOT archive.
+ # The build context is the repository root (context: .).
+-COPY OpenWave.Discovery/publish/${TARGETARCH}/ ./
++COPY src/OpenWave.Discovery/publish/${TARGETARCH}/ ./
+ 
+ # Listen on the container network using the unprivileged HTTP port.
+ ENV ASPNETCORE_HTTP_PORTS=8080
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/DirectoryExpiryService.cs b/src/OpenWave.Discovery/Infrastructure/Logging/DirectoryExpiryService.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/DirectoryExpiryService.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/DirectoryExpiryService.cs
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/DirectoryOperationDetails.cs b/src/OpenWave.Discovery/Infrastructure/Logging/DirectoryOperationDetails.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/DirectoryOperationDetails.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/DirectoryOperationDetails.cs
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLog.cs b/src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLog.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/DiscoveryLog.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLog.cs
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLoggingProfile.cs b/src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLoggingProfile.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/DiscoveryLoggingProfile.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryLoggingProfile.cs
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/DiscoveryRequestLogging.cs b/src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryRequestLogging.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/DiscoveryRequestLogging.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/DiscoveryRequestLogging.cs
+diff --git a/OpenWave.Discovery/Infrastructure/Logging/RejectionLogThrottle.cs b/src/OpenWave.Discovery/Infrastructure/Logging/RejectionLogThrottle.cs
+similarity index 100%
+rename from OpenWave.Discovery/Infrastructure/Logging/RejectionLogThrottle.cs
+rename to src/OpenWave.Discovery/Infrastructure/Logging/RejectionLogThrottle.cs
+diff --git a/OpenWave.Discovery/OpenWave.Discovery.csproj b/src/OpenWave.Discovery/OpenWave.Discovery.csproj
+similarity index 100%
+rename from OpenWave.Discovery/OpenWave.Discovery.csproj
+rename to src/OpenWave.Discovery/OpenWave.Discovery.csproj
+diff --git a/OpenWave.Discovery/Program.cs b/src/OpenWave.Discovery/Program.cs
+similarity index 100%
+rename from OpenWave.Discovery/Program.cs
+rename to src/OpenWave.Discovery/Program.cs
+diff --git a/OpenWave.Discovery/Properties/launchSettings.json b/src/OpenWave.Discovery/Properties/launchSettings.json
+similarity index 100%
+rename from OpenWave.Discovery/Properties/launchSettings.json
+rename to src/OpenWave.Discovery/Properties/launchSettings.json
+diff --git a/OpenWave.Discovery/StationDirectory.Authentication.cs b/src/OpenWave.Discovery/StationDirectory.Authentication.cs
+similarity index 100%
+rename from OpenWave.Discovery/StationDirectory.Authentication.cs
+rename to src/OpenWave.Discovery/StationDirectory.Authentication.cs
+diff --git a/OpenWave.Discovery/StationDirectory.Browse.cs b/src/OpenWave.Discovery/StationDirectory.Browse.cs
+similarity index 100%
+rename from OpenWave.Discovery/StationDirectory.Browse.cs
+rename to src/OpenWave.Discovery/StationDirectory.Browse.cs
+diff --git a/OpenWave.Discovery/StationDirectory.cs b/src/OpenWave.Discovery/StationDirectory.cs
+similarity index 100%
+rename from OpenWave.Discovery/StationDirectory.cs
+rename to src/OpenWave.Discovery/StationDirectory.cs
+diff --git a/OpenWave.Discovery/TrustedDiscoveryProxies.cs b/src/OpenWave.Discovery/TrustedDiscoveryProxies.cs
+similarity index 100%
+rename from OpenWave.Discovery/TrustedDiscoveryProxies.cs
+rename to src/OpenWave.Discovery/TrustedDiscoveryProxies.cs
+diff --git a/OpenWave.Logging/ConsoleColorSupport.cs b/src/OpenWave.Logging/ConsoleColorSupport.cs
+similarity index 100%
+rename from OpenWave.Logging/ConsoleColorSupport.cs
+rename to src/OpenWave.Logging/ConsoleColorSupport.cs
+diff --git a/OpenWave.Logging/ConsoleLoggingExtensions.cs b/src/OpenWave.Logging/ConsoleLoggingExtensions.cs
+similarity index 100%
+rename from OpenWave.Logging/ConsoleLoggingExtensions.cs
+rename to src/OpenWave.Logging/ConsoleLoggingExtensions.cs
+diff --git a/OpenWave.Logging/ConsoleLoggingProfile.cs b/src/OpenWave.Logging/ConsoleLoggingProfile.cs
+similarity index 100%
+rename from OpenWave.Logging/ConsoleLoggingProfile.cs
+rename to src/OpenWave.Logging/ConsoleLoggingProfile.cs
+diff --git a/OpenWave.Logging/LogColor.cs b/src/OpenWave.Logging/LogColor.cs
+similarity index 100%
+rename from OpenWave.Logging/LogColor.cs
+rename to src/OpenWave.Logging/LogColor.cs
+diff --git a/OpenWave.Logging/LogText.cs b/src/OpenWave.Logging/LogText.cs
+similarity index 100%
+rename from OpenWave.Logging/LogText.cs
+rename to src/OpenWave.Logging/LogText.cs
+diff --git a/OpenWave.Logging/OpenWave.Logging.csproj b/src/OpenWave.Logging/OpenWave.Logging.csproj
+similarity index 100%
+rename from OpenWave.Logging/OpenWave.Logging.csproj
+rename to src/OpenWave.Logging/OpenWave.Logging.csproj
+diff --git a/OpenWave.Logging/OpenWaveConsoleFormatter.cs b/src/OpenWave.Logging/OpenWaveConsoleFormatter.cs
+similarity index 100%
+rename from OpenWave.Logging/OpenWaveConsoleFormatter.cs
+rename to src/OpenWave.Logging/OpenWaveConsoleFormatter.cs
+diff --git a/OpenWave.Media/AssemblyInfo.cs b/src/OpenWave.Media/AssemblyInfo.cs
+similarity index 100%
+rename from OpenWave.Media/AssemblyInfo.cs
+rename to src/OpenWave.Media/AssemblyInfo.cs
+diff --git a/OpenWave.Media/AudioFileReader.cs b/src/OpenWave.Media/AudioFileReader.cs
+similarity index 100%
+rename from OpenWave.Media/AudioFileReader.cs
+rename to src/OpenWave.Media/AudioFileReader.cs
+diff --git a/OpenWave.Media/AudioInputFormats.cs b/src/OpenWave.Media/AudioInputFormats.cs
+similarity index 100%
+rename from OpenWave.Media/AudioInputFormats.cs
+rename to src/OpenWave.Media/AudioInputFormats.cs
+diff --git a/OpenWave.Media/AudioTrackMetadataReader.cs b/src/OpenWave.Media/AudioTrackMetadataReader.cs
+similarity index 100%
+rename from OpenWave.Media/AudioTrackMetadataReader.cs
+rename to src/OpenWave.Media/AudioTrackMetadataReader.cs
+diff --git a/OpenWave.Media/FfmpegPlatform.cs b/src/OpenWave.Media/FfmpegPlatform.cs
+similarity index 100%
+rename from OpenWave.Media/FfmpegPlatform.cs
+rename to src/OpenWave.Media/FfmpegPlatform.cs
+diff --git a/OpenWave.Media/FfmpegRuntime.cs b/src/OpenWave.Media/FfmpegRuntime.cs
+similarity index 100%
+rename from OpenWave.Media/FfmpegRuntime.cs
+rename to src/OpenWave.Media/FfmpegRuntime.cs
+diff --git a/OpenWave.Media/FolderNotificationPolicy.cs b/src/OpenWave.Media/FolderNotificationPolicy.cs
+similarity index 100%
+rename from OpenWave.Media/FolderNotificationPolicy.cs
+rename to src/OpenWave.Media/FolderNotificationPolicy.cs
+diff --git a/OpenWave.Media/FolderPassQueue.cs b/src/OpenWave.Media/FolderPassQueue.cs
+similarity index 100%
+rename from OpenWave.Media/FolderPassQueue.cs
+rename to src/OpenWave.Media/FolderPassQueue.cs
+diff --git a/OpenWave.Media/FolderPlaybackSource.cs b/src/OpenWave.Media/FolderPlaybackSource.cs
+similarity index 100%
+rename from OpenWave.Media/FolderPlaybackSource.cs
+rename to src/OpenWave.Media/FolderPlaybackSource.cs
+diff --git a/OpenWave.Media/OpenWave.Media.csproj b/src/OpenWave.Media/OpenWave.Media.csproj
+similarity index 100%
+rename from OpenWave.Media/OpenWave.Media.csproj
+rename to src/OpenWave.Media/OpenWave.Media.csproj
+diff --git a/OpenWave.Media/OpusFrameEncoder.cs b/src/OpenWave.Media/OpusFrameEncoder.cs
+similarity index 100%
+rename from OpenWave.Media/OpusFrameEncoder.cs
+rename to src/OpenWave.Media/OpusFrameEncoder.cs
+diff --git a/OpenWave.Media/PlaylistPlaybackSession.cs b/src/OpenWave.Media/PlaylistPlaybackSession.cs
+similarity index 100%
+rename from OpenWave.Media/PlaylistPlaybackSession.cs
+rename to src/OpenWave.Media/PlaylistPlaybackSession.cs
+diff --git a/OpenWave.Media/RecastPlayback.cs b/src/OpenWave.Media/RecastPlayback.cs
+similarity index 100%
+rename from OpenWave.Media/RecastPlayback.cs
+rename to src/OpenWave.Media/RecastPlayback.cs
+diff --git a/OpenWave.Media/RecastPlaylist.cs b/src/OpenWave.Media/RecastPlaylist.cs
+similarity index 100%
+rename from OpenWave.Media/RecastPlaylist.cs
+rename to src/OpenWave.Media/RecastPlaylist.cs
+diff --git a/OpenWave.NativeFFmpeg/CMakeLists.txt b/src/OpenWave.NativeFFmpeg/CMakeLists.txt
+similarity index 95%
+rename from OpenWave.NativeFFmpeg/CMakeLists.txt
+rename to src/OpenWave.NativeFFmpeg/CMakeLists.txt
+index 0e75c5d0c06d0b322d8422256da5f606ea6fd1de..32e6f5c71cf381d009db3d529284e2223222555d 100644
+--- a/OpenWave.NativeFFmpeg/CMakeLists.txt
++++ b/src/OpenWave.NativeFFmpeg/CMakeLists.txt
+@@ -27,7 +27,7 @@ if(WIN32)
+ else()
+     find_program(OPENWAVE_POWERSHELL NAMES pwsh REQUIRED)
+ endif()
+-set(script "${CMAKE_CURRENT_SOURCE_DIR}/../.github/scripts/prepare-ffmpeg.ps1")
++set(script "${CMAKE_CURRENT_SOURCE_DIR}/../../.github/scripts/prepare-ffmpeg.ps1")
+ add_custom_target(ffmpeg ALL
+     COMMAND "${OPENWAVE_POWERSHELL}" -NoProfile -NonInteractive -File "${script}"
+         -Rid "${OPENWAVE_FFMPEG_RID}" -Action Build
+diff --git a/OpenWave.NativeFFmpeg/CMakePresets.json b/src/OpenWave.NativeFFmpeg/CMakePresets.json
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/CMakePresets.json
+rename to src/OpenWave.NativeFFmpeg/CMakePresets.json
+diff --git a/OpenWave.NativeFFmpeg/FFmpeg.targets b/src/OpenWave.NativeFFmpeg/FFmpeg.targets
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/FFmpeg.targets
+rename to src/OpenWave.NativeFFmpeg/FFmpeg.targets
+diff --git a/OpenWave.NativeFFmpeg/README.md b/src/OpenWave.NativeFFmpeg/README.md
+similarity index 92%
+rename from OpenWave.NativeFFmpeg/README.md
+rename to src/OpenWave.NativeFFmpeg/README.md
+index 5fb766d6fcb9c2668bea91c90267182b3cc09fd0..2549e4bdf3ef58fe066fb399989377488d6546b3 100644
+--- a/OpenWave.NativeFFmpeg/README.md
++++ b/src/OpenWave.NativeFFmpeg/README.md
+@@ -27,12 +27,12 @@ The preparation script uses the pinned official Microsoft vcpkg build recipes, i
+ | Runtime dependency and audio smoke tests | StevenJDH/OpenWave-P2P-Radio |
+ | Staging, provenance and release preparation | StevenJDH/OpenWave-P2P-Radio |
+ 
+-FFmpeg 9.1 and LAME 4.1 pins and archive digests are recorded in [cmake/pins.json](cmake/pins.json). See [third-party notices](../THIRD-PARTY-NOTICES.md) and the [build and distribution guide](../docs/technical/FFMPEG-BUILD.md) for toolchain details, source obligations and license information.
++FFmpeg 9.1 and LAME 4.1 pins and archive digests are recorded in [cmake/pins.json](cmake/pins.json). See [third-party notices](../../THIRD-PARTY-NOTICES.md) and the [build and distribution guide](../../docs/technical/FFMPEG-BUILD.md) for toolchain details, source obligations and license information.
+ 
+ ## Project layout
+ 
+ ```text
+-OpenWave.NativeFFmpeg/
++src/OpenWave.NativeFFmpeg/
+   CMakeLists.txt           Native build orchestration and CTest target
+   CMakePresets.json        Six RID configure/build/test presets
+   FFmpeg.targets           Shared Desktop/Caster runtime copy and validation
+@@ -60,7 +60,7 @@ Or invoke the script directly:
+ .\.github\scripts\prepare-ffmpeg.ps1 -Rid win-x64
+ ```
+ 
+-The RID defaults to the host architecture. Use a matching Linux or Windows ARM64 host for target execution, while Apple Silicon can also build and test Intel with Rosetta, matching RNNoise in the release workflow. The validated runtime and corresponding-source payload are staged under `artifacts/ffmpeg/<RID>/`. The runtime is also staged in both consuming projects under `Native/FFmpeg/<RID>/` and copied automatically by MSBuild into `FFmpeg/` next to the application executable as `openwave-ffmpeg` (`openwave-ffmpeg.exe` on Windows). See the [build guide](../docs/technical/FFMPEG-BUILD.md) for all seven actions, prerequisites, cache overrides, the universal macOS merge and the consolidated release source archive.
++The RID defaults to the host architecture. Use a matching Linux or Windows ARM64 host for target execution, while Apple Silicon can also build and test Intel with Rosetta, matching RNNoise in the release workflow. The validated runtime and corresponding-source payload are staged under `artifacts/ffmpeg/<RID>/`. The runtime is also staged in both consuming projects under `Native/FFmpeg/<RID>/` and copied automatically by MSBuild into `FFmpeg/` next to the application executable as `openwave-ffmpeg` (`openwave-ffmpeg.exe` on Windows). See the [build guide](../../docs/technical/FFMPEG-BUILD.md) for all seven actions, prerequisites, cache overrides, the universal macOS merge and the consolidated release source archive.
+ 
+ ## Contributing
+ Thanks for your interest in contributing! There are many ways to contribute to this project. Get started [here](https://github.com/StevenJDH/.github/blob/main/docs/CONTRIBUTING.md).
+diff --git a/OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake b/src/OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake
+rename to src/OpenWave.NativeFFmpeg/cmake/AudioProfile.cmake
+diff --git a/OpenWave.NativeFFmpeg/cmake/pins.json b/src/OpenWave.NativeFFmpeg/cmake/pins.json
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/pins.json
+rename to src/OpenWave.NativeFFmpeg/cmake/pins.json
+diff --git a/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/CMakeLists.txt b/src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/CMakeLists.txt
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/ports/mp3lame/CMakeLists.txt
+rename to src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/CMakeLists.txt
+diff --git a/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/msvc-arm64/arm_neon.h b/src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/msvc-arm64/arm_neon.h
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/ports/mp3lame/msvc-arm64/arm_neon.h
+rename to src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/msvc-arm64/arm_neon.h
+diff --git a/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/portfile.cmake b/src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/portfile.cmake
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/ports/mp3lame/portfile.cmake
+rename to src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/portfile.cmake
+diff --git a/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/vcpkg.json b/src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/vcpkg.json
+similarity index 100%
+rename from OpenWave.NativeFFmpeg/cmake/ports/mp3lame/vcpkg.json
+rename to src/OpenWave.NativeFFmpeg/cmake/ports/mp3lame/vcpkg.json
+diff --git a/OpenWave.NativeRNNoise/.vscode/extensions.json b/src/OpenWave.NativeRNNoise/.vscode/extensions.json
+similarity index 100%
+rename from OpenWave.NativeRNNoise/.vscode/extensions.json
+rename to src/OpenWave.NativeRNNoise/.vscode/extensions.json
+diff --git a/OpenWave.NativeRNNoise/.vscode/settings.json b/src/OpenWave.NativeRNNoise/.vscode/settings.json
+similarity index 100%
+rename from OpenWave.NativeRNNoise/.vscode/settings.json
+rename to src/OpenWave.NativeRNNoise/.vscode/settings.json
+diff --git a/OpenWave.NativeRNNoise/CMakeLists.txt b/src/OpenWave.NativeRNNoise/CMakeLists.txt
+similarity index 100%
+rename from OpenWave.NativeRNNoise/CMakeLists.txt
+rename to src/OpenWave.NativeRNNoise/CMakeLists.txt
+diff --git a/OpenWave.NativeRNNoise/CMakePresets.json b/src/OpenWave.NativeRNNoise/CMakePresets.json
+similarity index 100%
+rename from OpenWave.NativeRNNoise/CMakePresets.json
+rename to src/OpenWave.NativeRNNoise/CMakePresets.json
+diff --git a/OpenWave.NativeRNNoise/README.md b/src/OpenWave.NativeRNNoise/README.md
+similarity index 88%
+rename from OpenWave.NativeRNNoise/README.md
+rename to src/OpenWave.NativeRNNoise/README.md
+index 1bb4f04bfef1cc0e6a02787b362b8aa2af9aebcb..9a3b74e7e578263c763643eadd5dba7fc82be32d 100644
+--- a/OpenWave.NativeRNNoise/README.md
++++ b/src/OpenWave.NativeRNNoise/README.md
+@@ -7,7 +7,7 @@ OpenWave.NativeRNNoise provides the cross-platform native integration of officia
+ 
+ This is an internal supporting project for `OpenWave.Desktop`, not a fourth OpenWave product component. OpenWave Relay and OpenWave Discovery do not use it. The native project uses CMake independently of the managed solution. No Visual Studio project wrapper or solution build integration is included. Standard CMake presets support IDEs, Make, scripting and CI without modifying the managed solution. Normal `dotnet build` and `dotnet test` operations do not require the native toolchain.
+ 
+-For microphone processing order, controls and managed fail-open behavior, see [Microphone audio processing](../docs/MICROPHONE-AUDIO-PROCESSING.md).
++For microphone processing order, controls and managed fail-open behavior, see [Microphone audio processing](../../docs/MICROPHONE-AUDIO-PROCESSING.md).
+ 
+ [![Buy me a coffee](https://img.shields.io/static/v1?label=Buy%20me%20a&message=coffee&color=important&style=flat&logo=buy-me-a-coffee&logoColor=white)](https://www.buymeacoffee.com/stevenjdh)
+ 
+@@ -33,14 +33,14 @@ The upstream Git checkout is not modified or forked. The OpenWave CMake overlay
+ | Native API smoke tests | StevenJDH/OpenWave-P2P-Radio |
+ | Build, staging and release automation | StevenJDH/OpenWave-P2P-Radio |
+ 
+-The pinned upstream revision and expected model SHA-256 are defined in [prepare-rnnoise.ps1](../.github/scripts/prepare-rnnoise.ps1). The script checks out the official repository, reads the pinned `model_version`, downloads the corresponding archive from `https://media.xiph.org/rnnoise/models/`, verifies its SHA-256 and extracts the generated `src/rnnoise_data.c/.h`. This is the official regular (larger) pretrained model, not the optional `rnnoise_data_little.c` variant described in the [pinned upstream README](https://github.com/xiph/rnnoise/blob/70f1d256acd4b34a572f999a05c87bf00b67730d/README). The regular model is used on every RID. No model training, separate weights file or runtime download is required. The upstream checkout, downloaded archive and compiled artifacts are not committed.
++The pinned upstream revision and expected model SHA-256 are defined in [prepare-rnnoise.ps1](../../.github/scripts/prepare-rnnoise.ps1). The script checks out the official repository, reads the pinned `model_version`, downloads the corresponding archive from `https://media.xiph.org/rnnoise/models/`, verifies its SHA-256 and extracts the generated `src/rnnoise_data.c/.h`. This is the official regular (larger) pretrained model, not the optional `rnnoise_data_little.c` variant described in the [pinned upstream README](https://github.com/xiph/rnnoise/blob/70f1d256acd4b34a572f999a05c87bf00b67730d/README). The regular model is used on every RID. No model training, separate weights file or runtime download is required. The upstream checkout, downloaded archive and compiled artifacts are not committed.
+ 
+-See [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) for the pinned version, BSD 3-Clause license, attribution and the separate model licensing caution. Keep the upstream `RNNOISE-LICENSE.txt` with distributed native binaries and confirm the rights to the embedded model before public redistribution.
++See [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) for the pinned version, BSD 3-Clause license, attribution and the separate model licensing caution. Keep the upstream `RNNOISE-LICENSE.txt` with distributed native binaries and confirm the rights to the embedded model before public redistribution.
+ 
+ ## Project layout
+ 
+ ```text
+-OpenWave.NativeRNNoise/
++src/OpenWave.NativeRNNoise/
+   .cache/                             Pinned source and model downloads (ignored)
+   .vscode/                            Optional VS Code settings and extension recommendations
+   CMakeLists.txt                      Native library and CTest targets
+@@ -73,7 +73,7 @@ From a Windows PowerShell session at the repository root:
+ .\.github\scripts\prepare-rnnoise.ps1
+ # Or from another shell on Windows:
+ powershell -NoProfile -File .github/scripts/prepare-rnnoise.ps1 -Rid win-x64
+-dotnet build OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
++dotnet build src/OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
+ ```
+ 
+ On Linux/macOS, invoke `pwsh -NoProfile -File .github/scripts/prepare-rnnoise.ps1`. The script defaults to `Build` and detects the host RID when `-Rid` is omitted. Use an explicit RID if running in an emulated environment or targeting a non-native architecture. The release workflow still passes explicit RIDs.
+@@ -125,12 +125,12 @@ Configure presets are filtered by host OS. Windows uses CMake's normal Visual St
+ 
+ #### Prepare dependencies (all IDEs)
+ 
+-From the repository root, run `make prepare-rnnoise` or invoke the shared PowerShell script with `-Action Prepare`. This downloads, pins and verifies upstream source/model dependencies without configuring or compiling CMake. Open the `OpenWave.NativeRNNoise` folder itself in the IDE, rather than the repository root or the managed `.slnx`. The native project is a separate workspace. Neither IDE is required for ordinary managed builds.
++From the repository root, run `make prepare-rnnoise` or invoke the shared PowerShell script with `-Action Prepare`. This downloads, pins and verifies upstream source/model dependencies without configuring or compiling CMake. Open the `src/OpenWave.NativeRNNoise` folder itself in the IDE, rather than the repository root or the managed `.slnx`. The native project is a separate workspace. Neither IDE is required for ordinary managed builds.
+ 
+ #### Visual Studio (Windows)
+ 
+ 1. In Visual Studio Installer, modify the installed Visual Studio instance. Select **Desktop development with C++** and verify **C++ CMake tools for Windows**, the MSVC x64/x86 tools, a Windows SDK and, for ARM64 targets, the MSVC ARM64 tools under Individual components. Visual Studio 2026 requires CMake 4.2 or newer for its generator.
+-2. Select **File > Open > Folder** and open `OpenWave.NativeRNNoise`. In **Tools > Options > CMake > General**, enable `CMakePresets.json` integration if needed and allow automatic configuration or configure manually. Accept any CMake activation prompt for this workspace.
++2. Select **File > Open > Folder** and open `src/OpenWave.NativeRNNoise`. In **Tools > Options > CMake > General**, enable `CMakePresets.json` integration if needed and allow automatic configuration or configure manually. Accept any CMake activation prompt for this workspace.
+ 3. Select **Local Machine**, the `win-x64` or `win-arm64` configure preset, and the corresponding Release build preset. Wait for configuration to succeed. **Project > Configure Cache** can trigger it manually.
+ 4. Select **Build > Build All** to compile the library and tests. Switch Solution Explorer to **CMake Targets View** to browse or build individual targets (`rnnoise`, `rnnoise_smoke` and, on x64, `rnnoise_dispatch_test`). IntelliSense uses the active CMake configuration. No separate include paths or compiler definitions are necessary. Executable test targets can also be selected as startup items for native debugging (Release builds may have limited debug information).
+ 5. Run the matching tests using CTest/Test Explorer if available, or the `make test-rnnoise` command described below. Stage the library separately.
+@@ -146,7 +146,7 @@ From a terminal with the `code` command available:
+ ```sh
+ code --install-extension ms-vscode.cmake-tools
+ code --install-extension ms-vscode.cpptools
+-code OpenWave.NativeRNNoise
++code src/OpenWave.NativeRNNoise
+ ```
+ 
+ Run the last command from the repository root after preparing dependencies. Alternatively, open the native folder through **File > Open Folder**. The tracked `.vscode/extensions.json` recommends both extensions, and `.vscode/settings.json` enables presets and selects CMake Tools as the C/C++ IntelliSense configuration provider. These settings apply when the native folder is opened as a workspace. They do not change the managed solution or require contributors to use VS Code.
+@@ -188,7 +188,7 @@ After building in any IDE, return to the repository root and run the matching na
+ ```sh
+ make test-rnnoise rid=win-x64
+ make stage-rnnoise rid=win-x64
+-dotnet build OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
++dotnet build src/OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
+ ```
+ 
+ Replace `win-x64` with the selected RID. If GNU Make is not installed, use the corresponding PowerShell actions `-Action Test` and `-Action Stage` with `-Rid win-x64` (or the selected RID). The IDE build itself does not stage the native library for the desktop application. Run native operations sequentially and use the same generator and compatible toolchain in a shared build tree.
+@@ -198,7 +198,7 @@ Replace `win-x64` with the selected RID. If GNU Make is not installed, use the c
+ The Makefile and PowerShell commands above require no IDE. The corresponding raw CMake/CTest commands (after preparation, using a compatible tool pair on PATH) are shown below for Windows x64. Substitute the intended RID on other platforms:
+ 
+ ```sh
+-cd OpenWave.NativeRNNoise
++cd src/OpenWave.NativeRNNoise
+ cmake --list-presets
+ cmake --preset win-x64
+ cmake --build --preset win-x64 --parallel
+@@ -207,11 +207,11 @@ ctest --preset win-x64 --verbose
+ 
+ The shared presets request Release using `OPENWAVE_RNNOISE_RELEASE_BUILD=ON`. Single-configuration generators set `CMAKE_BUILD_TYPE=Release`, while multi-config ones select Release via the build and test presets. Direct custom CMake configurations may disable the option and build Debug in a separate directory. Use ignored `CMakeUserPresets.json` for personal overrides. If a custom preset inherits a shared one under a different name, explicitly set its RID and binary directory (the shared defaults derive both from the preset name). If switching generators in a shared build directory, clean that RID first.
+ 
+-Build and Stage validate the library before copying it and the upstream `COPYING` (as `RNNOISE-LICENSE.txt`) to `OpenWave.Desktop/Native/RNNoise/<RID>/`. The Desktop project copies the matching RID files at build/publish time. For universal macOS releases, stage both `osx-arm64` and `osx-x64`.
++Build and Stage validate the library before copying it and the upstream `COPYING` (as `RNNOISE-LICENSE.txt`) to `src/OpenWave.Desktop/Native/RNNoise/<RID>/`. The Desktop project copies the matching RID files at build/publish time. For universal macOS releases, stage both `osx-arm64` and `osx-x64`.
+ 
+ ### Generated directories
+ 
+-The project-local `OpenWave.NativeRNNoise/.cache/` contains the pinned `rnnoise-xiph-source/` checkout and verified `rnnoise_data-<SHA-256>.tar.gz`. `OpenWave.NativeRNNoise/build/<RID>/` contains the CMake cache, test logs and build outputs. The native library is under `artifacts/Release/`. Both directories are Gitignored. The former root `.rnnoise-build/` remains ignored but is no longer used. There is no migration. It may be manually removed when no old builds need it. The first preparation downloads fresh source and model files into the new `.cache/`.
++The project-local `src/OpenWave.NativeRNNoise/.cache/` contains the pinned `rnnoise-xiph-source/` checkout and verified `rnnoise_data-<SHA-256>.tar.gz`. `src/OpenWave.NativeRNNoise/build/<RID>/` contains the CMake cache, test logs and build outputs. The native library is under the RID build directory in `artifacts/Release/`. Both generated directories are ignored by Git. Preparation downloads the pinned source and model files if they are not already cached.
+ 
+ ## CPU optimization and automatic selection
+ 
+@@ -248,7 +248,7 @@ The preparation script runs the CTest suite before copying the newly built libra
+ Run the native tests again without downloading or rebuilding:
+ 
+ ```powershell
+-ctest --test-dir OpenWave.NativeRNNoise/build/win-x64 -C Release --no-tests=error --verbose
++ctest --test-dir src/OpenWave.NativeRNNoise/build/win-x64 -C Release --no-tests=error --verbose
+ ```
+ 
+ For a true cross build whose target cannot run on the build host, pass `-SkipRuntimeValidation` explicitly with Build or Rebuild. Stage and Test always run the tests. Compile-time checks still apply, but the runtime tests are skipped with a warning. Do not use this switch to bypass a failing native build or release validation. Execute the tests on a compatible runner before distributing that RID. On macOS, test the x64 slice on Intel hardware as well as under Rosetta where possible. Synthetic selector tests do not prove actual inference on older hardware. Exercise SSE2-only, SSE4.1-only and AVX2-capable hosts/VMs as part of release compatibility testing.
+@@ -256,8 +256,8 @@ For a true cross build whose target cannot run on the build host, pass `-SkipRun
+ To run just the selector regression test (x64 only) or the API smoke test:
+ 
+ ```powershell
+-ctest --test-dir OpenWave.NativeRNNoise/build/win-x64 -C Release -R '^rnnoise_cpu_dispatch$' --no-tests=error --verbose
+-ctest --test-dir OpenWave.NativeRNNoise/build/win-x64 -C Release -R '^rnnoise_api_smoke$' --no-tests=error --verbose
++ctest --test-dir src/OpenWave.NativeRNNoise/build/win-x64 -C Release -R '^rnnoise_cpu_dispatch$' --no-tests=error --verbose
++ctest --test-dir src/OpenWave.NativeRNNoise/build/win-x64 -C Release -R '^rnnoise_api_smoke$' --no-tests=error --verbose
+ ```
+ 
+ Replace `win-x64` in the path with the RID you built. These commands require a previous successful CMake build for that RID, and the target must be executable on the host. For ARM64, only `rnnoise_api_smoke` is registered. The dispatch regression test reports the host-selected tier: 0 = SSE2, 1 = SSE4.1, 2 = AVX2 + FMA. A lower tier is expected when any prerequisite is missing. This is a compatibility safeguard, not a build failure.
+@@ -307,7 +307,7 @@ Check uses an isolated temporary bare Git clone of the upstream default branch a
+ For a more detailed manual review, first prepare dependencies if needed, then use the existing detached checkout from the repository root:
+ 
+ ```powershell
+-$source = 'OpenWave.NativeRNNoise/.cache/rnnoise-xiph-source'
++$source = 'src/OpenWave.NativeRNNoise/.cache/rnnoise-xiph-source'
+ git -C $source fetch origin --tags
+ git -C $source remote show origin
+ ```
+@@ -331,7 +331,7 @@ git -C $source diff HEAD $revision -- Makefile.am include/rnnoise.h src/x86 src/
+ 
+ ### 2. Update the pins and review the integration
+ 
+-In [prepare-rnnoise.ps1](../.github/scripts/prepare-rnnoise.ps1), set `$sourceRevision` to the selected full Git commit SHA and `$expectedModelHash` to the 64-character SHA-256 in that commit's `model_version`. These are two independent values. The model checksum can stay unchanged across source updates. The script downloads and verifies the matching archive from Xiph.Org and uses its regular pretrained weights. Do not substitute the optional little model or bypass verification. If upstream changes the model format or download process, review the preparation logic before changing the pins.
++In [prepare-rnnoise.ps1](../../.github/scripts/prepare-rnnoise.ps1), set `$sourceRevision` to the selected full Git commit SHA and `$expectedModelHash` to the 64-character SHA-256 in that commit's `model_version`. These are two independent values. The model checksum can stay unchanged across source updates. The script downloads and verifies the matching archive from Xiph.Org and uses its regular pretrained weights. Do not substitute the optional little model or bypass verification. If upstream changes the model format or download process, review the preparation logic before changing the pins.
+ 
+ | Review area | What to check |
+ |---|---|
+@@ -342,16 +342,16 @@ In [prepare-rnnoise.ps1](../.github/scripts/prepare-rnnoise.ps1), set `$sourceRe
+ | `COPYING`, model and upstream README | Code and model redistribution rights, notices and model variant |
+ | Native and managed tests | New assumptions about API, model and CPU features |
+ 
+-If official upstream CPU/OS detection now covers OpenWave's safeguards, consider retiring the local selector rather than retaining redundant code. Update [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) with the new revision, model checksum and any license changes. Update the pinned upstream README link and implementation details in this README as needed.
++If official upstream CPU/OS detection now covers OpenWave's safeguards, consider retiring the local selector rather than retaining redundant code. Update [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) with the new revision, model checksum and any license changes. Update the pinned upstream README link and implementation details in this README as needed.
+ 
+ ### 3. Clean, rebuild and validate
+ 
+ Close running Desktop instances before replacing native libraries. From the repository root, remove the generated source/model cache, all existing native builds and staged RID files when changing a pin, so old weights or DLLs cannot be reused (these directories are ignored by Git):
+ 
+ ```powershell
+-$generated = @('OpenWave.NativeRNNoise/.cache',
+-               'OpenWave.NativeRNNoise/build',
+-               'OpenWave.Desktop/Native/RNNoise')
++$generated = @('src/OpenWave.NativeRNNoise/.cache',
++               'src/OpenWave.NativeRNNoise/build',
++               'src/OpenWave.Desktop/Native/RNNoise')
+ foreach ($path in $generated) {
+     if (Test-Path -LiteralPath $path) {
+         Remove-Item -LiteralPath $path -Recurse -Force
+@@ -364,7 +364,7 @@ Build and test using the new pins:
+ ```sh
+ make build-rnnoise
+ make test-rnnoise
+-dotnet clean OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
++dotnet clean src/OpenWave.Desktop/OpenWave.Desktop.csproj -c Release
+ dotnet build OpenWave.P2P.Radio.slnx -c Release
+ dotnet test OpenWave.P2P.Radio.slnx -c Release
+ ```
+diff --git a/OpenWave.NativeRNNoise/cmake/MsvcArm64Compatibility.cmake b/src/OpenWave.NativeRNNoise/cmake/MsvcArm64Compatibility.cmake
+similarity index 100%
+rename from OpenWave.NativeRNNoise/cmake/MsvcArm64Compatibility.cmake
+rename to src/OpenWave.NativeRNNoise/cmake/MsvcArm64Compatibility.cmake
+diff --git a/OpenWave.NativeRNNoise/cmake/Simd.cmake b/src/OpenWave.NativeRNNoise/cmake/Simd.cmake
+similarity index 100%
+rename from OpenWave.NativeRNNoise/cmake/Simd.cmake
+rename to src/OpenWave.NativeRNNoise/cmake/Simd.cmake
+diff --git a/OpenWave.NativeRNNoise/src/cpu_dispatch.c b/src/OpenWave.NativeRNNoise/src/cpu_dispatch.c
+similarity index 100%
+rename from OpenWave.NativeRNNoise/src/cpu_dispatch.c
+rename to src/OpenWave.NativeRNNoise/src/cpu_dispatch.c
+diff --git a/OpenWave.NativeRNNoise/src/cpu_dispatch.h b/src/OpenWave.NativeRNNoise/src/cpu_dispatch.h
+similarity index 100%
+rename from OpenWave.NativeRNNoise/src/cpu_dispatch.h
+rename to src/OpenWave.NativeRNNoise/src/cpu_dispatch.h
+diff --git a/OpenWave.NativeRNNoise/src/msvc-arm64/arm_neon.h b/src/OpenWave.NativeRNNoise/src/msvc-arm64/arm_neon.h
+similarity index 100%
+rename from OpenWave.NativeRNNoise/src/msvc-arm64/arm_neon.h
+rename to src/OpenWave.NativeRNNoise/src/msvc-arm64/arm_neon.h
+diff --git a/OpenWave.NativeRNNoise/src/simd_guard.c b/src/OpenWave.NativeRNNoise/src/simd_guard.c
+similarity index 100%
+rename from OpenWave.NativeRNNoise/src/simd_guard.c
+rename to src/OpenWave.NativeRNNoise/src/simd_guard.c
+diff --git a/OpenWave.NativeRNNoise/tests/cpu_dispatch_test.c b/src/OpenWave.NativeRNNoise/tests/cpu_dispatch_test.c
+similarity index 100%
+rename from OpenWave.NativeRNNoise/tests/cpu_dispatch_test.c
+rename to src/OpenWave.NativeRNNoise/tests/cpu_dispatch_test.c
+diff --git a/OpenWave.NativeRNNoise/tests/rnnoise_smoke.c b/src/OpenWave.NativeRNNoise/tests/rnnoise_smoke.c
+similarity index 100%
+rename from OpenWave.NativeRNNoise/tests/rnnoise_smoke.c
+rename to src/OpenWave.NativeRNNoise/tests/rnnoise_smoke.c
+diff --git a/OpenWave.Network/AdaptivePeerAdmission.cs b/src/OpenWave.Network/AdaptivePeerAdmission.cs
+similarity index 100%
+rename from OpenWave.Network/AdaptivePeerAdmission.cs
+rename to src/OpenWave.Network/AdaptivePeerAdmission.cs
+diff --git a/OpenWave.Network/AggregateOutboundBudget.cs b/src/OpenWave.Network/AggregateOutboundBudget.cs
+similarity index 100%
+rename from OpenWave.Network/AggregateOutboundBudget.cs
+rename to src/OpenWave.Network/AggregateOutboundBudget.cs
+diff --git a/OpenWave.Network/AssemblyInfo.cs b/src/OpenWave.Network/AssemblyInfo.cs
+similarity index 100%
+rename from OpenWave.Network/AssemblyInfo.cs
+rename to src/OpenWave.Network/AssemblyInfo.cs
+diff --git a/OpenWave.Network/CasterUdpSocket.cs b/src/OpenWave.Network/CasterUdpSocket.cs
+similarity index 100%
+rename from OpenWave.Network/CasterUdpSocket.cs
+rename to src/OpenWave.Network/CasterUdpSocket.cs
+diff --git a/OpenWave.Network/ConnectionRetryPolicy.cs b/src/OpenWave.Network/ConnectionRetryPolicy.cs
+similarity index 100%
+rename from OpenWave.Network/ConnectionRetryPolicy.cs
+rename to src/OpenWave.Network/ConnectionRetryPolicy.cs
+diff --git a/OpenWave.Network/DirectoryCandidateRefreshPolicy.cs b/src/OpenWave.Network/DirectoryCandidateRefreshPolicy.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryCandidateRefreshPolicy.cs
+rename to src/OpenWave.Network/DirectoryCandidateRefreshPolicy.cs
+diff --git a/OpenWave.Network/DirectoryCandidateRefreshService.cs b/src/OpenWave.Network/DirectoryCandidateRefreshService.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryCandidateRefreshService.cs
+rename to src/OpenWave.Network/DirectoryCandidateRefreshService.cs
+diff --git a/OpenWave.Network/DirectoryClient.Browse.cs b/src/OpenWave.Network/DirectoryClient.Browse.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryClient.Browse.cs
+rename to src/OpenWave.Network/DirectoryClient.Browse.cs
+diff --git a/OpenWave.Network/DirectoryClient.cs b/src/OpenWave.Network/DirectoryClient.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryClient.cs
+rename to src/OpenWave.Network/DirectoryClient.cs
+diff --git a/OpenWave.Network/DirectoryPublisher.cs b/src/OpenWave.Network/DirectoryPublisher.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryPublisher.cs
+rename to src/OpenWave.Network/DirectoryPublisher.cs
+diff --git a/OpenWave.Network/DirectoryQuerySyntax.cs b/src/OpenWave.Network/DirectoryQuerySyntax.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryQuerySyntax.cs
+rename to src/OpenWave.Network/DirectoryQuerySyntax.cs
+diff --git a/OpenWave.Network/DirectoryRegistrationPolicy.cs b/src/OpenWave.Network/DirectoryRegistrationPolicy.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryRegistrationPolicy.cs
+rename to src/OpenWave.Network/DirectoryRegistrationPolicy.cs
+diff --git a/OpenWave.Network/DirectoryStationPage.cs b/src/OpenWave.Network/DirectoryStationPage.cs
+similarity index 100%
+rename from OpenWave.Network/DirectoryStationPage.cs
+rename to src/OpenWave.Network/DirectoryStationPage.cs
+diff --git a/OpenWave.Network/IdleStunProbe.cs b/src/OpenWave.Network/IdleStunProbe.cs
+similarity index 100%
+rename from OpenWave.Network/IdleStunProbe.cs
+rename to src/OpenWave.Network/IdleStunProbe.cs
+diff --git a/OpenWave.Network/LanDiscovery.cs b/src/OpenWave.Network/LanDiscovery.cs
+similarity index 100%
+rename from OpenWave.Network/LanDiscovery.cs
+rename to src/OpenWave.Network/LanDiscovery.cs
+diff --git a/OpenWave.Network/NetworkAddresses.cs b/src/OpenWave.Network/NetworkAddresses.cs
+similarity index 100%
+rename from OpenWave.Network/NetworkAddresses.cs
+rename to src/OpenWave.Network/NetworkAddresses.cs
+diff --git a/OpenWave.Network/NetworkJsonContext.cs b/src/OpenWave.Network/NetworkJsonContext.cs
+similarity index 100%
+rename from OpenWave.Network/NetworkJsonContext.cs
+rename to src/OpenWave.Network/NetworkJsonContext.cs
+diff --git a/OpenWave.Network/OpenWave.Network.csproj b/src/OpenWave.Network/OpenWave.Network.csproj
+similarity index 100%
+rename from OpenWave.Network/OpenWave.Network.csproj
+rename to src/OpenWave.Network/OpenWave.Network.csproj
+diff --git a/OpenWave.Network/OutboundPeerQueue.cs b/src/OpenWave.Network/OutboundPeerQueue.cs
+similarity index 100%
+rename from OpenWave.Network/OutboundPeerQueue.cs
+rename to src/OpenWave.Network/OutboundPeerQueue.cs
+diff --git a/OpenWave.Network/PeerReferral.cs b/src/OpenWave.Network/PeerReferral.cs
+similarity index 100%
+rename from OpenWave.Network/PeerReferral.cs
+rename to src/OpenWave.Network/PeerReferral.cs
+diff --git a/OpenWave.Network/PeerRouteSelection.cs b/src/OpenWave.Network/PeerRouteSelection.cs
+similarity index 100%
+rename from OpenWave.Network/PeerRouteSelection.cs
+rename to src/OpenWave.Network/PeerRouteSelection.cs
+diff --git a/OpenWave.Network/RadioNode.DiscoveredCandidates.cs b/src/OpenWave.Network/RadioNode.DiscoveredCandidates.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.DiscoveredCandidates.cs
+rename to src/OpenWave.Network/RadioNode.DiscoveredCandidates.cs
+diff --git a/OpenWave.Network/RadioNode.DnsRecovery.cs b/src/OpenWave.Network/RadioNode.DnsRecovery.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.DnsRecovery.cs
+rename to src/OpenWave.Network/RadioNode.DnsRecovery.cs
+diff --git a/OpenWave.Network/RadioNode.ReverseUplink.Connection.cs b/src/OpenWave.Network/RadioNode.ReverseUplink.Connection.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.ReverseUplink.Connection.cs
+rename to src/OpenWave.Network/RadioNode.ReverseUplink.Connection.cs
+diff --git a/OpenWave.Network/RadioNode.ReverseUplink.cs b/src/OpenWave.Network/RadioNode.ReverseUplink.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.ReverseUplink.cs
+rename to src/OpenWave.Network/RadioNode.ReverseUplink.cs
+diff --git a/OpenWave.Network/RadioNode.StationDescriptor.cs b/src/OpenWave.Network/RadioNode.StationDescriptor.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.StationDescriptor.cs
+rename to src/OpenWave.Network/RadioNode.StationDescriptor.cs
+diff --git a/OpenWave.Network/RadioNode.TrackMetadata.cs b/src/OpenWave.Network/RadioNode.TrackMetadata.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.TrackMetadata.cs
+rename to src/OpenWave.Network/RadioNode.TrackMetadata.cs
+diff --git a/OpenWave.Network/RadioNode.cs b/src/OpenWave.Network/RadioNode.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNode.cs
+rename to src/OpenWave.Network/RadioNode.cs
+diff --git a/OpenWave.Network/RadioNodeLimits.cs b/src/OpenWave.Network/RadioNodeLimits.cs
+similarity index 100%
+rename from OpenWave.Network/RadioNodeLimits.cs
+rename to src/OpenWave.Network/RadioNodeLimits.cs
+diff --git a/OpenWave.Network/RelayAdvertisementService.cs b/src/OpenWave.Network/RelayAdvertisementService.cs
+similarity index 100%
+rename from OpenWave.Network/RelayAdvertisementService.cs
+rename to src/OpenWave.Network/RelayAdvertisementService.cs
+diff --git a/OpenWave.Network/ReverseUplinkWire.cs b/src/OpenWave.Network/ReverseUplinkWire.cs
+similarity index 100%
+rename from OpenWave.Network/ReverseUplinkWire.cs
+rename to src/OpenWave.Network/ReverseUplinkWire.cs
+diff --git a/OpenWave.Network/SignedStationRegistration.cs b/src/OpenWave.Network/SignedStationRegistration.cs
+similarity index 100%
+rename from OpenWave.Network/SignedStationRegistration.cs
+rename to src/OpenWave.Network/SignedStationRegistration.cs
+diff --git a/OpenWave.Network/StationAnnouncement.cs b/src/OpenWave.Network/StationAnnouncement.cs
+similarity index 100%
+rename from OpenWave.Network/StationAnnouncement.cs
+rename to src/OpenWave.Network/StationAnnouncement.cs
+diff --git a/OpenWave.Network/StationDescriptor.cs b/src/OpenWave.Network/StationDescriptor.cs
+similarity index 100%
+rename from OpenWave.Network/StationDescriptor.cs
+rename to src/OpenWave.Network/StationDescriptor.cs
+diff --git a/OpenWave.Network/StationDiscoveryCatalog.cs b/src/OpenWave.Network/StationDiscoveryCatalog.cs
+similarity index 100%
+rename from OpenWave.Network/StationDiscoveryCatalog.cs
+rename to src/OpenWave.Network/StationDiscoveryCatalog.cs
+diff --git a/OpenWave.Network/StunWire.cs b/src/OpenWave.Network/StunWire.cs
+similarity index 100%
+rename from OpenWave.Network/StunWire.cs
+rename to src/OpenWave.Network/StunWire.cs
+diff --git a/OpenWave.Network/UpstreamCandidateCache.cs b/src/OpenWave.Network/UpstreamCandidateCache.cs
+similarity index 100%
+rename from OpenWave.Network/UpstreamCandidateCache.cs
+rename to src/OpenWave.Network/UpstreamCandidateCache.cs
+diff --git a/OpenWave.Network/UpstreamDnsRecovery.cs b/src/OpenWave.Network/UpstreamDnsRecovery.cs
+similarity index 100%
+rename from OpenWave.Network/UpstreamDnsRecovery.cs
+rename to src/OpenWave.Network/UpstreamDnsRecovery.cs
+diff --git a/OpenWave.Network/VerificationBudget.cs b/src/OpenWave.Network/VerificationBudget.cs
+similarity index 100%
+rename from OpenWave.Network/VerificationBudget.cs
+rename to src/OpenWave.Network/VerificationBudget.cs
+diff --git a/OpenWave.Persistence/Infrastructure/ApplicationMetadata.cs b/src/OpenWave.Persistence/Infrastructure/ApplicationMetadata.cs
+similarity index 100%
+rename from OpenWave.Persistence/Infrastructure/ApplicationMetadata.cs
+rename to src/OpenWave.Persistence/Infrastructure/ApplicationMetadata.cs
+diff --git a/OpenWave.Persistence/Infrastructure/ApplicationPaths.cs b/src/OpenWave.Persistence/Infrastructure/ApplicationPaths.cs
+similarity index 100%
+rename from OpenWave.Persistence/Infrastructure/ApplicationPaths.cs
+rename to src/OpenWave.Persistence/Infrastructure/ApplicationPaths.cs
+diff --git a/OpenWave.Persistence/Infrastructure/AtomicFileStorage.cs b/src/OpenWave.Persistence/Infrastructure/AtomicFileStorage.cs
+similarity index 100%
+rename from OpenWave.Persistence/Infrastructure/AtomicFileStorage.cs
+rename to src/OpenWave.Persistence/Infrastructure/AtomicFileStorage.cs
+diff --git a/OpenWave.Persistence/OpenWave.Persistence.csproj b/src/OpenWave.Persistence/OpenWave.Persistence.csproj
+similarity index 100%
+rename from OpenWave.Persistence/OpenWave.Persistence.csproj
+rename to src/OpenWave.Persistence/OpenWave.Persistence.csproj
+diff --git a/OpenWave.Persistence/StationIdentityStore.cs b/src/OpenWave.Persistence/StationIdentityStore.cs
+similarity index 100%
+rename from OpenWave.Persistence/StationIdentityStore.cs
+rename to src/OpenWave.Persistence/StationIdentityStore.cs
+diff --git a/OpenWave.Protocol/AudioWire.cs b/src/OpenWave.Protocol/AudioWire.cs
+similarity index 100%
+rename from OpenWave.Protocol/AudioWire.cs
+rename to src/OpenWave.Protocol/AudioWire.cs
+diff --git a/OpenWave.Protocol/Base64Url.cs b/src/OpenWave.Protocol/Base64Url.cs
+similarity index 100%
+rename from OpenWave.Protocol/Base64Url.cs
+rename to src/OpenWave.Protocol/Base64Url.cs
+diff --git a/OpenWave.Protocol/ControlWire.cs b/src/OpenWave.Protocol/ControlWire.cs
+similarity index 100%
+rename from OpenWave.Protocol/ControlWire.cs
+rename to src/OpenWave.Protocol/ControlWire.cs
+diff --git a/OpenWave.Protocol/OpenWave.Protocol.csproj b/src/OpenWave.Protocol/OpenWave.Protocol.csproj
+similarity index 100%
+rename from OpenWave.Protocol/OpenWave.Protocol.csproj
+rename to src/OpenWave.Protocol/OpenWave.Protocol.csproj
+diff --git a/OpenWave.Protocol/OriginPacketSignature.cs b/src/OpenWave.Protocol/OriginPacketSignature.cs
+similarity index 100%
+rename from OpenWave.Protocol/OriginPacketSignature.cs
+rename to src/OpenWave.Protocol/OriginPacketSignature.cs
+diff --git a/OpenWave.Protocol/PublicKeyIdentity.cs b/src/OpenWave.Protocol/PublicKeyIdentity.cs
+similarity index 100%
+rename from OpenWave.Protocol/PublicKeyIdentity.cs
+rename to src/OpenWave.Protocol/PublicKeyIdentity.cs
+diff --git a/OpenWave.Protocol/SequenceWindow.cs b/src/OpenWave.Protocol/SequenceWindow.cs
+similarity index 100%
+rename from OpenWave.Protocol/SequenceWindow.cs
+rename to src/OpenWave.Protocol/SequenceWindow.cs
+diff --git a/OpenWave.Protocol/StationIdentity.cs b/src/OpenWave.Protocol/StationIdentity.cs
+similarity index 100%
+rename from OpenWave.Protocol/StationIdentity.cs
+rename to src/OpenWave.Protocol/StationIdentity.cs
+diff --git a/OpenWave.Protocol/StationInvite.cs b/src/OpenWave.Protocol/StationInvite.cs
+similarity index 100%
+rename from OpenWave.Protocol/StationInvite.cs
+rename to src/OpenWave.Protocol/StationInvite.cs
+diff --git a/OpenWave.Protocol/TrackMetadataWire.cs b/src/OpenWave.Protocol/TrackMetadataWire.cs
+similarity index 100%
+rename from OpenWave.Protocol/TrackMetadataWire.cs
+rename to src/OpenWave.Protocol/TrackMetadataWire.cs
+diff --git a/OpenWave.Recording/AudioRecorder.cs b/src/OpenWave.Recording/AudioRecorder.cs
+similarity index 100%
+rename from OpenWave.Recording/AudioRecorder.cs
+rename to src/OpenWave.Recording/AudioRecorder.cs
+diff --git a/OpenWave.Recording/AudioRecordingFormats.cs b/src/OpenWave.Recording/AudioRecordingFormats.cs
+similarity index 100%
+rename from OpenWave.Recording/AudioRecordingFormats.cs
+rename to src/OpenWave.Recording/AudioRecordingFormats.cs
+diff --git a/OpenWave.Recording/OpenWave.Recording.csproj b/src/OpenWave.Recording/OpenWave.Recording.csproj
+similarity index 100%
+rename from OpenWave.Recording/OpenWave.Recording.csproj
+rename to src/OpenWave.Recording/OpenWave.Recording.csproj
+diff --git a/OpenWave.Recording/RecordingInfo.cs b/src/OpenWave.Recording/RecordingInfo.cs
+similarity index 100%
+rename from OpenWave.Recording/RecordingInfo.cs
+rename to src/OpenWave.Recording/RecordingInfo.cs
+diff --git a/OpenWave.Recording/RecordingTrackTimeline.cs b/src/OpenWave.Recording/RecordingTrackTimeline.cs
+similarity index 100%
+rename from OpenWave.Recording/RecordingTrackTimeline.cs
+rename to src/OpenWave.Recording/RecordingTrackTimeline.cs
+diff --git a/OpenWave.Relay/Configuration/RelayStartupOptions.cs b/src/OpenWave.Relay/Configuration/RelayStartupOptions.cs
+similarity index 100%
+rename from OpenWave.Relay/Configuration/RelayStartupOptions.cs
+rename to src/OpenWave.Relay/Configuration/RelayStartupOptions.cs
+diff --git a/OpenWave.Relay/Dockerfile b/src/OpenWave.Relay/Dockerfile
+similarity index 96%
+rename from OpenWave.Relay/Dockerfile
+rename to src/OpenWave.Relay/Dockerfile
+index a918f91ba82256ab79c961c38b4a2bf061b50311..deafad6558fa57c51f1fffd7b306dbb2aa3340cc 100644
+--- a/OpenWave.Relay/Dockerfile
++++ b/src/OpenWave.Relay/Dockerfile
+@@ -27,7 +27,7 @@ WORKDIR /app
+ 
+ # The release workflow downloads and extracts the corresponding Linux AOT archive.
+ # The build context is the repository root (context: .).
+-COPY OpenWave.Relay/publish/${TARGETARCH}/ ./
++COPY src/OpenWave.Relay/publish/${TARGETARCH}/ ./
+ 
+ # Relay listens on UDP port 43122 by default (can be overridden with --port).
+ EXPOSE 43122/udp
+diff --git a/OpenWave.Relay/Infrastructure/Logging/RelayLog.cs b/src/OpenWave.Relay/Infrastructure/Logging/RelayLog.cs
+similarity index 100%
+rename from OpenWave.Relay/Infrastructure/Logging/RelayLog.cs
+rename to src/OpenWave.Relay/Infrastructure/Logging/RelayLog.cs
+diff --git a/OpenWave.Relay/Infrastructure/Logging/RelayLoggingProfile.cs b/src/OpenWave.Relay/Infrastructure/Logging/RelayLoggingProfile.cs
+similarity index 100%
+rename from OpenWave.Relay/Infrastructure/Logging/RelayLoggingProfile.cs
+rename to src/OpenWave.Relay/Infrastructure/Logging/RelayLoggingProfile.cs
+diff --git a/OpenWave.Relay/Infrastructure/Logging/RelayStatusMonitor.cs b/src/OpenWave.Relay/Infrastructure/Logging/RelayStatusMonitor.cs
+similarity index 100%
+rename from OpenWave.Relay/Infrastructure/Logging/RelayStatusMonitor.cs
+rename to src/OpenWave.Relay/Infrastructure/Logging/RelayStatusMonitor.cs
+diff --git a/OpenWave.Relay/OpenWave.Relay.csproj b/src/OpenWave.Relay/OpenWave.Relay.csproj
+similarity index 100%
+rename from OpenWave.Relay/OpenWave.Relay.csproj
+rename to src/OpenWave.Relay/OpenWave.Relay.csproj
+diff --git a/OpenWave.Relay/Program.cs b/src/OpenWave.Relay/Program.cs
+similarity index 100%
+rename from OpenWave.Relay/Program.cs
+rename to src/OpenWave.Relay/Program.cs
+diff --git a/OpenWave.Relay/Properties/launchSettings.json b/src/OpenWave.Relay/Properties/launchSettings.json
+similarity index 100%
+rename from OpenWave.Relay/Properties/launchSettings.json
+rename to src/OpenWave.Relay/Properties/launchSettings.json
+diff --git a/OpenWave.Tests/AdvertisedEndpointTests.cs b/src/OpenWave.Tests/AdvertisedEndpointTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AdvertisedEndpointTests.cs
+rename to src/OpenWave.Tests/AdvertisedEndpointTests.cs
+diff --git a/OpenWave.Tests/AdvertisedHostPreferenceTests.cs b/src/OpenWave.Tests/AdvertisedHostPreferenceTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AdvertisedHostPreferenceTests.cs
+rename to src/OpenWave.Tests/AdvertisedHostPreferenceTests.cs
+diff --git a/OpenWave.Tests/ApplicationMetadataTests.cs b/src/OpenWave.Tests/ApplicationMetadataTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ApplicationMetadataTests.cs
+rename to src/OpenWave.Tests/ApplicationMetadataTests.cs
+diff --git a/OpenWave.Tests/ApplicationPathsTests.cs b/src/OpenWave.Tests/ApplicationPathsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ApplicationPathsTests.cs
+rename to src/OpenWave.Tests/ApplicationPathsTests.cs
+diff --git a/OpenWave.Tests/AtomicFileStorageTests.cs b/src/OpenWave.Tests/AtomicFileStorageTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AtomicFileStorageTests.cs
+rename to src/OpenWave.Tests/AtomicFileStorageTests.cs
+diff --git a/OpenWave.Tests/AudioCaptureFormatSelectionTests.cs b/src/OpenWave.Tests/AudioCaptureFormatSelectionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioCaptureFormatSelectionTests.cs
+rename to src/OpenWave.Tests/AudioCaptureFormatSelectionTests.cs
+diff --git a/OpenWave.Tests/AudioInputDeviceSelectionTests.cs b/src/OpenWave.Tests/AudioInputDeviceSelectionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioInputDeviceSelectionTests.cs
+rename to src/OpenWave.Tests/AudioInputDeviceSelectionTests.cs
+diff --git a/OpenWave.Tests/AudioOutputTests.cs b/src/OpenWave.Tests/AudioOutputTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioOutputTests.cs
+rename to src/OpenWave.Tests/AudioOutputTests.cs
+diff --git a/OpenWave.Tests/AudioPulseBandsTests.cs b/src/OpenWave.Tests/AudioPulseBandsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioPulseBandsTests.cs
+rename to src/OpenWave.Tests/AudioPulseBandsTests.cs
+diff --git a/OpenWave.Tests/AudioRecordingFormatsTests.cs b/src/OpenWave.Tests/AudioRecordingFormatsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioRecordingFormatsTests.cs
+rename to src/OpenWave.Tests/AudioRecordingFormatsTests.cs
+diff --git a/OpenWave.Tests/AudioSheepMotionTests.cs b/src/OpenWave.Tests/AudioSheepMotionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioSheepMotionTests.cs
+rename to src/OpenWave.Tests/AudioSheepMotionTests.cs
+diff --git a/OpenWave.Tests/AudioSpectrumAnalyzerTests.cs b/src/OpenWave.Tests/AudioSpectrumAnalyzerTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioSpectrumAnalyzerTests.cs
+rename to src/OpenWave.Tests/AudioSpectrumAnalyzerTests.cs
+diff --git a/OpenWave.Tests/AudioTrackMetadataReaderTests.cs b/src/OpenWave.Tests/AudioTrackMetadataReaderTests.cs
+similarity index 100%
+rename from OpenWave.Tests/AudioTrackMetadataReaderTests.cs
+rename to src/OpenWave.Tests/AudioTrackMetadataReaderTests.cs
+diff --git a/OpenWave.Tests/CaptureClockTests.cs b/src/OpenWave.Tests/CaptureClockTests.cs
+similarity index 100%
+rename from OpenWave.Tests/CaptureClockTests.cs
+rename to src/OpenWave.Tests/CaptureClockTests.cs
+diff --git a/OpenWave.Tests/CaptureLayoutTests.cs b/src/OpenWave.Tests/CaptureLayoutTests.cs
+similarity index 100%
+rename from OpenWave.Tests/CaptureLayoutTests.cs
+rename to src/OpenWave.Tests/CaptureLayoutTests.cs
+diff --git a/OpenWave.Tests/CasterSocketLifecycleTests.cs b/src/OpenWave.Tests/CasterSocketLifecycleTests.cs
+similarity index 100%
+rename from OpenWave.Tests/CasterSocketLifecycleTests.cs
+rename to src/OpenWave.Tests/CasterSocketLifecycleTests.cs
+diff --git a/OpenWave.Tests/CasterStartupOptionsTests.cs b/src/OpenWave.Tests/CasterStartupOptionsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/CasterStartupOptionsTests.cs
+rename to src/OpenWave.Tests/CasterStartupOptionsTests.cs
+diff --git a/OpenWave.Tests/CasterUdpSocketTests.cs b/src/OpenWave.Tests/CasterUdpSocketTests.cs
+similarity index 100%
+rename from OpenWave.Tests/CasterUdpSocketTests.cs
+rename to src/OpenWave.Tests/CasterUdpSocketTests.cs
+diff --git a/OpenWave.Tests/ConnectionRetryPolicyTests.cs b/src/OpenWave.Tests/ConnectionRetryPolicyTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ConnectionRetryPolicyTests.cs
+rename to src/OpenWave.Tests/ConnectionRetryPolicyTests.cs
+diff --git a/OpenWave.Tests/ControlSessionTests.cs b/src/OpenWave.Tests/ControlSessionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ControlSessionTests.cs
+rename to src/OpenWave.Tests/ControlSessionTests.cs
+diff --git a/OpenWave.Tests/DesktopDirectoryRegistrationTests.cs b/src/OpenWave.Tests/DesktopDirectoryRegistrationTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DesktopDirectoryRegistrationTests.cs
+rename to src/OpenWave.Tests/DesktopDirectoryRegistrationTests.cs
+diff --git a/OpenWave.Tests/DesktopPersistenceTests.cs b/src/OpenWave.Tests/DesktopPersistenceTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DesktopPersistenceTests.cs
+rename to src/OpenWave.Tests/DesktopPersistenceTests.cs
+diff --git a/OpenWave.Tests/DesktopViewModelTests.cs b/src/OpenWave.Tests/DesktopViewModelTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DesktopViewModelTests.cs
+rename to src/OpenWave.Tests/DesktopViewModelTests.cs
+diff --git a/OpenWave.Tests/DirectoryCandidateRefreshPolicyTests.cs b/src/OpenWave.Tests/DirectoryCandidateRefreshPolicyTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryCandidateRefreshPolicyTests.cs
+rename to src/OpenWave.Tests/DirectoryCandidateRefreshPolicyTests.cs
+diff --git a/OpenWave.Tests/DirectoryCandidateRefreshServiceTests.cs b/src/OpenWave.Tests/DirectoryCandidateRefreshServiceTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryCandidateRefreshServiceTests.cs
+rename to src/OpenWave.Tests/DirectoryCandidateRefreshServiceTests.cs
+diff --git a/OpenWave.Tests/DirectoryGroupedBrowseTests.cs b/src/OpenWave.Tests/DirectoryGroupedBrowseTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryGroupedBrowseTests.cs
+rename to src/OpenWave.Tests/DirectoryGroupedBrowseTests.cs
+diff --git a/OpenWave.Tests/DirectoryPublisherTests.cs b/src/OpenWave.Tests/DirectoryPublisherTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryPublisherTests.cs
+rename to src/OpenWave.Tests/DirectoryPublisherTests.cs
+diff --git a/OpenWave.Tests/DirectoryQueryAdmissionTests.cs b/src/OpenWave.Tests/DirectoryQueryAdmissionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryQueryAdmissionTests.cs
+rename to src/OpenWave.Tests/DirectoryQueryAdmissionTests.cs
+diff --git a/OpenWave.Tests/DirectoryQueryTests.cs b/src/OpenWave.Tests/DirectoryQueryTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryQueryTests.cs
+rename to src/OpenWave.Tests/DirectoryQueryTests.cs
+diff --git a/OpenWave.Tests/DirectoryRegistrationPolicyTests.cs b/src/OpenWave.Tests/DirectoryRegistrationPolicyTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryRegistrationPolicyTests.cs
+rename to src/OpenWave.Tests/DirectoryRegistrationPolicyTests.cs
+diff --git a/OpenWave.Tests/DirectoryRegistrationRateLimiterTests.cs b/src/OpenWave.Tests/DirectoryRegistrationRateLimiterTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryRegistrationRateLimiterTests.cs
+rename to src/OpenWave.Tests/DirectoryRegistrationRateLimiterTests.cs
+diff --git a/OpenWave.Tests/DirectoryRegistrationSecurityTests.cs b/src/OpenWave.Tests/DirectoryRegistrationSecurityTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DirectoryRegistrationSecurityTests.cs
+rename to src/OpenWave.Tests/DirectoryRegistrationSecurityTests.cs
+diff --git a/OpenWave.Tests/DiscoverStatusTests.cs b/src/OpenWave.Tests/DiscoverStatusTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DiscoverStatusTests.cs
+rename to src/OpenWave.Tests/DiscoverStatusTests.cs
+diff --git a/OpenWave.Tests/DiscoveryLoggingTests.cs b/src/OpenWave.Tests/DiscoveryLoggingTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DiscoveryLoggingTests.cs
+rename to src/OpenWave.Tests/DiscoveryLoggingTests.cs
+diff --git a/OpenWave.Tests/DynamicRecastTests.cs b/src/OpenWave.Tests/DynamicRecastTests.cs
+similarity index 100%
+rename from OpenWave.Tests/DynamicRecastTests.cs
+rename to src/OpenWave.Tests/DynamicRecastTests.cs
+diff --git a/OpenWave.Tests/FavoriteDirectoryRefreshTests.cs b/src/OpenWave.Tests/FavoriteDirectoryRefreshTests.cs
+similarity index 100%
+rename from OpenWave.Tests/FavoriteDirectoryRefreshTests.cs
+rename to src/OpenWave.Tests/FavoriteDirectoryRefreshTests.cs
+diff --git a/OpenWave.Tests/FfmpegRuntimeTests.cs b/src/OpenWave.Tests/FfmpegRuntimeTests.cs
+similarity index 100%
+rename from OpenWave.Tests/FfmpegRuntimeTests.cs
+rename to src/OpenWave.Tests/FfmpegRuntimeTests.cs
+diff --git a/OpenWave.Tests/IdleStunProbeTests.cs b/src/OpenWave.Tests/IdleStunProbeTests.cs
+similarity index 100%
+rename from OpenWave.Tests/IdleStunProbeTests.cs
+rename to src/OpenWave.Tests/IdleStunProbeTests.cs
+diff --git a/OpenWave.Tests/JitterTests.cs b/src/OpenWave.Tests/JitterTests.cs
+similarity index 100%
+rename from OpenWave.Tests/JitterTests.cs
+rename to src/OpenWave.Tests/JitterTests.cs
+diff --git a/OpenWave.Tests/LoopbackTests.cs b/src/OpenWave.Tests/LoopbackTests.cs
+similarity index 100%
+rename from OpenWave.Tests/LoopbackTests.cs
+rename to src/OpenWave.Tests/LoopbackTests.cs
+diff --git a/OpenWave.Tests/ManualDiscoveryTests.cs b/src/OpenWave.Tests/ManualDiscoveryTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ManualDiscoveryTests.cs
+rename to src/OpenWave.Tests/ManualDiscoveryTests.cs
+diff --git a/OpenWave.Tests/MicrophoneInputLevelMeterTests.cs b/src/OpenWave.Tests/MicrophoneInputLevelMeterTests.cs
+similarity index 100%
+rename from OpenWave.Tests/MicrophoneInputLevelMeterTests.cs
+rename to src/OpenWave.Tests/MicrophoneInputLevelMeterTests.cs
+diff --git a/OpenWave.Tests/MicrophoneNoiseGateTests.cs b/src/OpenWave.Tests/MicrophoneNoiseGateTests.cs
+similarity index 100%
+rename from OpenWave.Tests/MicrophoneNoiseGateTests.cs
+rename to src/OpenWave.Tests/MicrophoneNoiseGateTests.cs
+diff --git a/OpenWave.Tests/MicrophoneRnnoiseSuppressorTests.cs b/src/OpenWave.Tests/MicrophoneRnnoiseSuppressorTests.cs
+similarity index 100%
+rename from OpenWave.Tests/MicrophoneRnnoiseSuppressorTests.cs
+rename to src/OpenWave.Tests/MicrophoneRnnoiseSuppressorTests.cs
+diff --git a/OpenWave.Tests/NonceHandshakeTests.cs b/src/OpenWave.Tests/NonceHandshakeTests.cs
+similarity index 100%
+rename from OpenWave.Tests/NonceHandshakeTests.cs
+rename to src/OpenWave.Tests/NonceHandshakeTests.cs
+diff --git a/OpenWave.Tests/OpenWave.Tests.csproj b/src/OpenWave.Tests/OpenWave.Tests.csproj
+similarity index 100%
+rename from OpenWave.Tests/OpenWave.Tests.csproj
+rename to src/OpenWave.Tests/OpenWave.Tests.csproj
+diff --git a/OpenWave.Tests/OriginPacketSignatureTests.cs b/src/OpenWave.Tests/OriginPacketSignatureTests.cs
+similarity index 100%
+rename from OpenWave.Tests/OriginPacketSignatureTests.cs
+rename to src/OpenWave.Tests/OriginPacketSignatureTests.cs
+diff --git a/OpenWave.Tests/OutboundPeerQueueTests.cs b/src/OpenWave.Tests/OutboundPeerQueueTests.cs
+similarity index 100%
+rename from OpenWave.Tests/OutboundPeerQueueTests.cs
+rename to src/OpenWave.Tests/OutboundPeerQueueTests.cs
+diff --git a/OpenWave.Tests/PeerCapacityEstimatorTests.cs b/src/OpenWave.Tests/PeerCapacityEstimatorTests.cs
+similarity index 100%
+rename from OpenWave.Tests/PeerCapacityEstimatorTests.cs
+rename to src/OpenWave.Tests/PeerCapacityEstimatorTests.cs
+diff --git a/OpenWave.Tests/PeerCapacityNetworkingTests.cs b/src/OpenWave.Tests/PeerCapacityNetworkingTests.cs
+similarity index 100%
+rename from OpenWave.Tests/PeerCapacityNetworkingTests.cs
+rename to src/OpenWave.Tests/PeerCapacityNetworkingTests.cs
+diff --git a/OpenWave.Tests/PlaybackHealthTests.cs b/src/OpenWave.Tests/PlaybackHealthTests.cs
+similarity index 100%
+rename from OpenWave.Tests/PlaybackHealthTests.cs
+rename to src/OpenWave.Tests/PlaybackHealthTests.cs
+diff --git a/OpenWave.Tests/PlaybackSourceSelectionTests.cs b/src/OpenWave.Tests/PlaybackSourceSelectionTests.cs
+similarity index 100%
+rename from OpenWave.Tests/PlaybackSourceSelectionTests.cs
+rename to src/OpenWave.Tests/PlaybackSourceSelectionTests.cs
+diff --git a/OpenWave.Tests/PlayoutCountersTests.cs b/src/OpenWave.Tests/PlayoutCountersTests.cs
+similarity index 100%
+rename from OpenWave.Tests/PlayoutCountersTests.cs
+rename to src/OpenWave.Tests/PlayoutCountersTests.cs
+diff --git a/OpenWave.Tests/ProtocolTests.cs b/src/OpenWave.Tests/ProtocolTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ProtocolTests.cs
+rename to src/OpenWave.Tests/ProtocolTests.cs
+diff --git a/OpenWave.Tests/RadioNodeLimitPreferencesTests.cs b/src/OpenWave.Tests/RadioNodeLimitPreferencesTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RadioNodeLimitPreferencesTests.cs
+rename to src/OpenWave.Tests/RadioNodeLimitPreferencesTests.cs
+diff --git a/OpenWave.Tests/RecastPlaybackTests.cs b/src/OpenWave.Tests/RecastPlaybackTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RecastPlaybackTests.cs
+rename to src/OpenWave.Tests/RecastPlaybackTests.cs
+diff --git a/OpenWave.Tests/RecastPlaylistTests.cs b/src/OpenWave.Tests/RecastPlaylistTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RecastPlaylistTests.cs
+rename to src/OpenWave.Tests/RecastPlaylistTests.cs
+diff --git a/OpenWave.Tests/RecordingTrackTimelineTests.cs b/src/OpenWave.Tests/RecordingTrackTimelineTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RecordingTrackTimelineTests.cs
+rename to src/OpenWave.Tests/RecordingTrackTimelineTests.cs
+diff --git a/OpenWave.Tests/RelayLoggingTests.cs b/src/OpenWave.Tests/RelayLoggingTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RelayLoggingTests.cs
+rename to src/OpenWave.Tests/RelayLoggingTests.cs
+diff --git a/OpenWave.Tests/RelayStartupOptionsTests.cs b/src/OpenWave.Tests/RelayStartupOptionsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/RelayStartupOptionsTests.cs
+rename to src/OpenWave.Tests/RelayStartupOptionsTests.cs
+diff --git a/OpenWave.Tests/ReverseUplinkTests.cs b/src/OpenWave.Tests/ReverseUplinkTests.cs
+similarity index 100%
+rename from OpenWave.Tests/ReverseUplinkTests.cs
+rename to src/OpenWave.Tests/ReverseUplinkTests.cs
+diff --git a/OpenWave.Tests/SessionTransitionGateTests.cs b/src/OpenWave.Tests/SessionTransitionGateTests.cs
+similarity index 100%
+rename from OpenWave.Tests/SessionTransitionGateTests.cs
+rename to src/OpenWave.Tests/SessionTransitionGateTests.cs
+diff --git a/OpenWave.Tests/StableIdentityTests.cs b/src/OpenWave.Tests/StableIdentityTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StableIdentityTests.cs
+rename to src/OpenWave.Tests/StableIdentityTests.cs
+diff --git a/OpenWave.Tests/StationBrowseFilterTests.cs b/src/OpenWave.Tests/StationBrowseFilterTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StationBrowseFilterTests.cs
+rename to src/OpenWave.Tests/StationBrowseFilterTests.cs
+diff --git a/OpenWave.Tests/StationDiscoveryCatalogTests.cs b/src/OpenWave.Tests/StationDiscoveryCatalogTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StationDiscoveryCatalogTests.cs
+rename to src/OpenWave.Tests/StationDiscoveryCatalogTests.cs
+diff --git a/OpenWave.Tests/StationIdentityPersistenceTests.cs b/src/OpenWave.Tests/StationIdentityPersistenceTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StationIdentityPersistenceTests.cs
+rename to src/OpenWave.Tests/StationIdentityPersistenceTests.cs
+diff --git a/OpenWave.Tests/StationShareMarkupTests.cs b/src/OpenWave.Tests/StationShareMarkupTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StationShareMarkupTests.cs
+rename to src/OpenWave.Tests/StationShareMarkupTests.cs
+diff --git a/OpenWave.Tests/StunWireTests.cs b/src/OpenWave.Tests/StunWireTests.cs
+similarity index 100%
+rename from OpenWave.Tests/StunWireTests.cs
+rename to src/OpenWave.Tests/StunWireTests.cs
+diff --git a/OpenWave.Tests/TrackMetadataLoopbackTests.cs b/src/OpenWave.Tests/TrackMetadataLoopbackTests.cs
+similarity index 100%
+rename from OpenWave.Tests/TrackMetadataLoopbackTests.cs
+rename to src/OpenWave.Tests/TrackMetadataLoopbackTests.cs
+diff --git a/OpenWave.Tests/TrackMetadataWireTests.cs b/src/OpenWave.Tests/TrackMetadataWireTests.cs
+similarity index 100%
+rename from OpenWave.Tests/TrackMetadataWireTests.cs
+rename to src/OpenWave.Tests/TrackMetadataWireTests.cs
+diff --git a/OpenWave.Tests/TrustedDiscoveryProxiesTests.cs b/src/OpenWave.Tests/TrustedDiscoveryProxiesTests.cs
+similarity index 100%
+rename from OpenWave.Tests/TrustedDiscoveryProxiesTests.cs
+rename to src/OpenWave.Tests/TrustedDiscoveryProxiesTests.cs
+diff --git a/OpenWave.Tests/TunerRelayTests.cs b/src/OpenWave.Tests/TunerRelayTests.cs
+similarity index 100%
+rename from OpenWave.Tests/TunerRelayTests.cs
+rename to src/OpenWave.Tests/TunerRelayTests.cs
+diff --git a/OpenWave.Tests/UpstreamCandidateCacheTests.cs b/src/OpenWave.Tests/UpstreamCandidateCacheTests.cs
+similarity index 100%
+rename from OpenWave.Tests/UpstreamCandidateCacheTests.cs
+rename to src/OpenWave.Tests/UpstreamCandidateCacheTests.cs
+diff --git a/OpenWave.Tests/UpstreamDnsRecoveryTests.cs b/src/OpenWave.Tests/UpstreamDnsRecoveryTests.cs
+similarity index 100%
+rename from OpenWave.Tests/UpstreamDnsRecoveryTests.cs
+rename to src/OpenWave.Tests/UpstreamDnsRecoveryTests.cs
+diff --git a/OpenWave.Tests/UrlActivationArgumentsTests.cs b/src/OpenWave.Tests/UrlActivationArgumentsTests.cs
+similarity index 100%
+rename from OpenWave.Tests/UrlActivationArgumentsTests.cs
+rename to src/OpenWave.Tests/UrlActivationArgumentsTests.cs
+diff --git a/OpenWave.Tests/VerificationBudgetTests.cs b/src/OpenWave.Tests/VerificationBudgetTests.cs
+similarity index 100%
+rename from OpenWave.Tests/VerificationBudgetTests.cs
+rename to src/OpenWave.Tests/VerificationBudgetTests.cs
+diff --git a/OpenWave.Tests/Workarounds/WindowsScrollDirectionFilterTests.cs b/src/OpenWave.Tests/Workarounds/WindowsScrollDirectionFilterTests.cs
+similarity index 100%
+rename from OpenWave.Tests/Workarounds/WindowsScrollDirectionFilterTests.cs
+rename to src/OpenWave.Tests/Workarounds/WindowsScrollDirectionFilterTests.cs

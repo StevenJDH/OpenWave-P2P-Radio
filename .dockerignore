@@ -1,0 +1,6 @@
+src/OpenWave.Discovery/publish/*/README.md
+src/OpenWave.Relay/publish/*/README.md
+src/OpenWave.Caster/publish/*/README.md
+
+# Source archives are release assets, not container runtime files.
+src/OpenWave.Caster/publish/*/FFmpeg/*.tar.gz

@@ -1,0 +1,49 @@
+# This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# OpenWave P2P Radio is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# OpenWave P2P Radio is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+
+name: Verify FFmpeg runtime
+description: Verify a bundled thin FFmpeg runtime without executing the target binary.
+
+inputs:
+  runtime-directory:
+    description: Directory containing the executable, build record, and license notices.
+    required: true
+
+  rid:
+    description: Target runtime identifier.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Verify FFmpeg runtime
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        FFMPEG_RUNTIME_DIRECTORY: ${{ inputs.runtime-directory }}
+        FFMPEG_RID: ${{ inputs.rid }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+
+        trap {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+
+            Write-Host "::error::$message"
+            break
+        }
+
+        $script = Join-Path $env:ACTION_PATH '../../scripts/prepare-ffmpeg-release.ps1'
+        & $script -Rid $env:FFMPEG_RID -RuntimeDirectory $env:FFMPEG_RUNTIME_DIRECTORY

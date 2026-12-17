@@ -1,0 +1,14 @@
+<Solution>
+    <Project Path="src/OpenWave.Media/OpenWave.Media.csproj" />
+    <Project Path="src/OpenWave.Persistence/OpenWave.Persistence.csproj" />
+    <Project Path="src/OpenWave.Protocol/OpenWave.Protocol.csproj" />
+    <Project Path="src/OpenWave.Network/OpenWave.Network.csproj" />
+    <Project Path="src/OpenWave.Audio/OpenWave.Audio.csproj" />
+    <Project Path="src/OpenWave.Recording/OpenWave.Recording.csproj" />
+    <Project Path="src/OpenWave.Desktop/OpenWave.Desktop.csproj" />
+    <Project Path="src/OpenWave.Logging/OpenWave.Logging.csproj" />
+    <Project Path="src/OpenWave.Caster/OpenWave.Caster.csproj" />
+    <Project Path="src/OpenWave.Relay/OpenWave.Relay.csproj" />
+    <Project Path="src/OpenWave.Discovery/OpenWave.Discovery.csproj" />
+    <Project Path="src/OpenWave.Tests/OpenWave.Tests.csproj" />
+</Solution>

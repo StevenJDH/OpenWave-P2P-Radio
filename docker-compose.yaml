@@ -1,0 +1,69 @@
+# This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# OpenWave P2P Radio is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# OpenWave P2P Radio is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+
+name: openwave-p2p-radio-testing
+
+services:
+  discovery:
+    image: ghcr.io/stevenjdh/openwave-discovery:main
+    pull_policy: always
+    ports:
+      - "127.0.0.1:5080:8080/tcp"
+    restart: unless-stopped
+
+  # REQUIRES a valid broadcaster invitation link to be configured below.
+  relay:
+    profiles: [relay]
+    image: ghcr.io/stevenjdh/openwave-relay:main
+    pull_policy: always
+    ports:
+      - "127.0.0.1:43122:43122/udp"
+    # Allows a container to reach a broadcaster running on the Docker host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command:
+      - "--invite"
+      # Replace with a full, active broadcaster invitation. When the broadcaster
+      # runs on the Docker host, use host=host.docker.internal rather than 127.0.0.1.
+      # Preserve the station ID, port, and public key from the original invite.
+      - "<PASTE_BROADCASTER_INVITE_HERE>"
+      - "--port"
+      - "43122"
+      # The relay invitation is intended for a Tuner on this same Docker host.
+      - "--host"
+      - "127.0.0.1"
+      - "--name"
+      - "OpenWave Docker Relay"
+      #- --accept-uplink
+    restart: "no"
+
+  # Optional local STUN server. No TURN allocation or media forwarding is enabled.
+  # IMPORTANT: Keep OPENWAVE_STUN_ADVERTISE unset for local testing. Because Coturn
+  # is running behind Docker networking, it may report a loopback or Docker-network
+  # address rather than a genuinely reachable public endpoint.
+  coturn:
+    profiles: [stun]
+    image: coturn/coturn:4.18.0-alpine
+    command:
+      - "-n"
+      - "--stun-only"
+      - "--no-tcp"
+      - "--no-tls"
+      - "--listening-port=3478"
+      - "--log-file=stdout"
+    ports:
+      - "127.0.0.1:3478:3478/udp"
+    restart: "no"

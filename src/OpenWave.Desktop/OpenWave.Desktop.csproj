@@ -1,0 +1,142 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+      <OutputType>WinExe</OutputType>
+      <!-- LibraryImport source generation for macOS Launch Services requires /unsafe. -->
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <InvariantGlobalization>false</InvariantGlobalization>
+      <RootNamespace>OpenWave.Desktop</RootNamespace>
+      <AssemblyName>openwave-p2p-radio</AssemblyName>
+      <ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">Assets/OpenWave.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Share URL paths live in the project metadata; repository identity comes from Directory.Build.props. -->
+  <PropertyGroup>
+      <StationShareLandingPath>listen/</StationShareLandingPath>
+      <StationShareLogoAssetPath>site/assets/openwave-radio-tower.svg</StationShareLogoAssetPath>
+      <StationShareButtonAssetPath>site/assets/openwave-listen.svg</StationShareButtonAssetPath>
+      <StationShareButton2AssetPath>site/assets/openwave-listen-st.svg</StationShareButton2AssetPath>
+      <StationShareBannerButtonAssetPath>site/assets/openwave-listen-banner.svg</StationShareBannerButtonAssetPath>
+      <StationShareBanner2ButtonAssetPath>site/assets/openwave-listen-banner-st.svg</StationShareBanner2ButtonAssetPath>
+      <StationShareCompactButtonAssetPath>site/assets/openwave-listen-compact.svg</StationShareCompactButtonAssetPath>
+      <StationShareCompact2ButtonAssetPath>site/assets/openwave-listen-compact-st.svg</StationShareCompact2ButtonAssetPath>
+      <StationShareAssetBranch>main</StationShareAssetBranch>
+  </PropertyGroup>
+
+  <!-- Staged native RNNoise is optional in developer builds, but bundled per RID in releases. -->
+  <PropertyGroup>
+      <RnnoiseNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</RnnoiseNativeRid>
+      <RnnoiseNativeRid Condition="'$(RnnoiseNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</RnnoiseNativeRid>
+  </PropertyGroup>
+  <ItemGroup>
+      <None Remove="Native/RNNoise/$(RnnoiseNativeRid)/*" />
+      <Content Include="Native/RNNoise/$(RnnoiseNativeRid)/*"
+               TargetPath="%(Filename)%(Extension)"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="../OpenWave.NativeFFmpeg/FFmpeg.targets" />
+
+  <ItemGroup>
+      <PackageReference Include="Avalonia" />
+      <PackageReference Include="Avalonia.Desktop" />
+      <PackageReference Include="Avalonia.Themes.Fluent" />
+      <PackageReference Include="Avalonia.Fonts.Inter" />
+      <ProjectReference Include="../OpenWave.Media/OpenWave.Media.csproj" />
+      <ProjectReference Include="../OpenWave.Persistence/OpenWave.Persistence.csproj" />
+      <ProjectReference Include="../OpenWave.Audio/OpenWave.Audio.csproj" />
+      <ProjectReference Include="../OpenWave.Network/OpenWave.Network.csproj" />
+      <ProjectReference Include="../OpenWave.Recording/OpenWave.Recording.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+      <!-- Excludes *.pdb files from the publish directory to avoid macOS bundle signing issues. -->
+      <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+      <!-- Does the same for debugging symbols from referenced nuget packages. -->
+      <PublishReferencesSymbols>false</PublishReferencesSymbols>
+  </PropertyGroup>
+
+  <!-- Remove debugging symbols from Release publish output when above is ignored. -->
+  <Target Name="RemovePublishedPdbFiles" AfterTargets="Publish"
+    Condition="'$(Configuration)' == 'Release' and '$(PublishDir)' != ''">
+      <ItemGroup>
+        <_PublishedPdbFiles Include="$(PublishDir)**/*.pdb" />
+      </ItemGroup>
+
+      <Delete Files="@(_PublishedPdbFiles)" />
+  </Target>
+
+  <ItemGroup>
+      <AvaloniaResource Include="Assets/OpenWave-logo.png" />
+      <!-- Preview the exact hosted vector artwork in the desktop app. -->
+      <AvaloniaResource Include="Assets/openwave-listen.svg" />
+      <AvaloniaResource Include="Assets/openwave-listen-st.svg" />
+      <AvaloniaResource Include="Assets/openwave-listen-banner.svg" />
+      <AvaloniaResource Include="Assets/openwave-listen-banner-st.svg" />
+      <AvaloniaResource Include="Assets/openwave-listen-compact.svg" />
+      <AvaloniaResource Include="Assets/openwave-listen-compact-st.svg" />
+      <AvaloniaResource Include="Assets/openwave-radio-tower.svg" />
+  </ItemGroup>
+
+  <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>Authors</_Parameter1>
+          <_Parameter2>$(Authors)</_Parameter2>
+      </AssemblyAttribute>
+
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>DonationUrl</_Parameter1>
+          <_Parameter2>$(DonationUrl)</_Parameter2>
+      </AssemblyAttribute>
+
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>SponsorUrl</_Parameter1>
+          <_Parameter2>$(SponsorUrl)</_Parameter2>
+      </AssemblyAttribute>
+
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>RepositoryUrl</_Parameter1>
+          <_Parameter2>$(RepositoryUrl)</_Parameter2>
+      </AssemblyAttribute>
+
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareLandingPath</_Parameter1>
+          <_Parameter2>$(StationShareLandingPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareLogoAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareLogoAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareButtonAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareButtonAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareButton2AssetPath</_Parameter1>
+          <_Parameter2>$(StationShareButton2AssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareBannerButtonAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareBannerButtonAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareBanner2ButtonAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareBanner2ButtonAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareCompactButtonAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareCompactButtonAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareCompact2ButtonAssetPath</_Parameter1>
+          <_Parameter2>$(StationShareCompact2ButtonAssetPath)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+          <_Parameter1>ShareAssetBranch</_Parameter1>
+          <_Parameter2>$(StationShareAssetBranch)</_Parameter2>
+      </AssemblyAttribute>
+
+      <EmbeddedResource Include="..\..\LICENSE" LogicalName="OpenWave.LICENSE" Visible="false" />
+  </ItemGroup>
+
+</Project>

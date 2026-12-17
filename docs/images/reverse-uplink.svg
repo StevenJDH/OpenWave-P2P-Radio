@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="403" viewBox="0 0 900 403" role="img" aria-labelledby="title desc">
+    <title id="title">Normal Upstream and Reverse Uplink</title>
+    <desc id="desc">In normal mode the Relay initiates a UDP connection to the reachable Caster, and media flows from Caster to Relay to Tuner. In reverse mode the Caster, for example behind NAT, initiates an outbound connection to the reachable Relay. The Tuner still initiates a connection to the Relay.</desc>
+    <defs>
+        <marker id="media-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#176b56"/>
+        </marker>
+        <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#53585d"/>
+        </marker>
+    </defs>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="401" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">Normal Upstream and Reverse Uplink</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">The initiator changes, and the signed audio flows in the same direction.</text>
+        <text x="26" y="91" font-size="17" font-weight="600" text-anchor="start" fill="#172b42">Normal upstream mode</text>
+        <rect x="26" y="101" width="200" height="94" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="126.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Caster</text>
+        <text x="126.0" y="164.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Reachable endpoint</text>
+        <rect x="350" y="101" width="200" height="94" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="450.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Relay</text>
+        <text x="450.0" y="164.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Reachable endpoint</text>
+        <rect x="674" y="101" width="200" height="94" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="774.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Tuner</text>
+        <text x="774.0" y="164.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Uses Relay invitation</text>
+        <path d="M 350 126 L 226 126" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <text x="288" y="116" font-size="13" font-weight="600" text-anchor="middle" fill="#53585d">Initiate</text>
+        <path d="M 226 168 L 350 168" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <text x="288" y="158" font-size="13" font-weight="600" text-anchor="middle" fill="#176b56">Media</text>
+        <path d="M 674 126 L 550 126" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <text x="612" y="116" font-size="13" font-weight="600" text-anchor="middle" fill="#53585d">JOIN</text>
+        <path d="M 550 168 L 674 168" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <text x="612" y="158" font-size="13" font-weight="600" text-anchor="middle" fill="#176b56">Media</text>
+        <text x="26" y="240" font-size="17" font-weight="600" text-anchor="start" fill="#172b42">Reverse-uplink mode</text>
+        <rect x="26" y="250" width="200" height="94" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="126.0" y="293.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Caster</text>
+        <text x="126.0" y="313.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Behind NAT / CGNAT</text>
+        <rect x="350" y="250" width="200" height="94" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="450.0" y="293.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Relay</text>
+        <text x="450.0" y="313.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Reachable endpoint</text>
+        <rect x="674" y="250" width="200" height="94" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="774.0" y="293.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Tuner</text>
+        <text x="774.0" y="313.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Uses Relay invitation</text>
+        <path d="M 226 275 L 350 275" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <text x="288" y="265" font-size="13" font-weight="600" text-anchor="middle" fill="#53585d">Initiate</text>
+        <path d="M 226 317 L 350 317" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <text x="288" y="307" font-size="13" font-weight="600" text-anchor="middle" fill="#176b56">Media</text>
+        <path d="M 674 275 L 550 275" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#control-arrow)"/>
+        <text x="612" y="265" font-size="13" font-weight="600" text-anchor="middle" fill="#53585d">JOIN</text>
+        <path d="M 550 317 L 674 317" fill="none" stroke="#176b56" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#media-arrow)"/>
+        <text x="612" y="307" font-size="13" font-weight="600" text-anchor="middle" fill="#176b56">Media</text>
+        <path d="M 26 215 L 874 215" fill="none" stroke="#c1cedc" stroke-width="1.5"/>
+        <text x="26" y="371" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">Reverse uplink uses outbound UDP from the Caster, and it does not open a direct inbound path.</text>
+    </g>
+</svg>

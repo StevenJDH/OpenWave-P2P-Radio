@@ -1,0 +1,243 @@
+<!--
+  This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+  Copyright (C) 2026-2027 Steven Jenkins De Haro.
+
+  OpenWave P2P Radio is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  OpenWave P2P Radio is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OpenWave.Desktop"
+             xmlns:controls="using:OpenWave.Desktop.Controls"
+             xmlns:vm="using:OpenWave.Desktop.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
+             x:Class="OpenWave.Desktop.Views.CasterView"
+             x:CompileBindings="True">
+        <StackPanel Spacing="19">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="hero" Text="OpenWave Caster"/>
+            <TextBlock Classes="muted" Text="Broadcast your microphone live, or recast an audio file, local playlist, or music folder." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Border Classes="panel">
+            <StackPanel Spacing="13">
+              <TextBlock Classes="heading" Text="Broadcast live audio"/>
+              <StackPanel Spacing="7">
+                <TextBlock Classes="field-label" Name="CasterInputDeviceLabel" Text="{Binding Caster.CasterInputDeviceLabelText, Mode=OneWay}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <ComboBox Grid.Column="0" Name="CasterInputDevicePicker"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{Binding Caster.InputDevices, Mode=OneWay}" SelectedItem="{Binding Caster.SelectedInputDevice, Mode=TwoWay}" IsEnabled="{Binding Caster.CanCasterInputDevice, Mode=OneWay}"/>
+                  <Button Grid.Column="1" Name="RefreshCasterInputDevicesButton" Content="↻ Refresh"
+                          Command="{Binding Caster.RefreshInputDevicesCommand}" VerticalAlignment="Center" IsEnabled="{Binding Caster.CanRefreshCasterInputDevices, Mode=OneWay}"/>
+                </Grid>
+              </StackPanel>
+              <TextBlock Name="CasterInputDeviceStatus" Classes="hint" IsVisible="{Binding Caster.ShowCasterInputDeviceStatus, Mode=OneWay}" TextWrapping="Wrap" Text="{Binding Caster.CasterInputDeviceStatusText, Mode=OneWay}"/>
+              <Border Background="#081223" CornerRadius="10" Padding="11">
+                <StackPanel Spacing="6">
+                  <TextBlock Name="MicrophoneLevelsTitle" Text="{Binding Caster.MicrophoneLevelsTitleText, Mode=OneWay}" Foreground="#8CE9CE" FontSize="11" FontWeight="Bold"/>
+                  <Grid ColumnDefinitions="26,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="10" Margin="0,3,0,0">
+                      <TextBlock Text="L" Height="18" Foreground="#D6E0F0" FontWeight="SemiBold"/>
+                      <TextBlock Text="R" Height="18" Foreground="#D6E0F0" FontWeight="SemiBold"/>
+                      <TextBlock Name="MicrophoneGateMeterLabel" Text="Gate" Height="14"
+                                 FontSize="10" Foreground="#D6E0F0" FontWeight="SemiBold" IsVisible="{Binding Caster.ShowMicrophoneGateMeterLabel, Mode=OneWay}"
+                                 ToolTip.Tip="Processed mono RMS used by the noise gate."/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <controls:AudioMicrophoneLevelControl Name="AudioMicrophoneLevelDisplay" HorizontalAlignment="Stretch"/>
+                      <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*,Auto" Margin="3,0,3,0">
+                        <TextBlock Text="-60" Foreground="#8DA3CB" FontSize="10"/>
+                        <TextBlock Grid.Column="2" Text="-45" Foreground="#8DA3CB" FontSize="10"/>
+                        <TextBlock Grid.Column="4" Text="-30" Foreground="#8DA3CB" FontSize="10"/>
+                        <TextBlock Grid.Column="6" Text="-15" Foreground="#8DA3CB" FontSize="10"/>
+                        <TextBlock Grid.Column="8" Text="0 dBFS" Foreground="#8DA3CB" FontSize="10"/>
+                      </Grid>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Expander Header="Microphone processing" IsExpanded="False"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                        CornerRadius="10" Padding="12">
+                <Expander.Resources>
+                  <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                  <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#081223"/>
+                  <!-- Match the borderless microphone levels card, retaining only the header separator. -->
+                  <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                  <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                </Expander.Resources>
+                <StackPanel Spacing="8">
+                  <CheckBox Name="MicrophoneNoiseGateCheck" Content="Noise gate" VerticalAlignment="Center" IsChecked="{Binding Caster.NoiseGateEnabled, Mode=TwoWay}"/>
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="field-label" Grid.Column="0" Text="Gate threshold" VerticalAlignment="Center"/>
+                    <Slider Grid.Column="1" Name="MicrophoneGateThresholdSlider" Minimum="-60" Maximum="-10"
+                            Value="{Binding Caster.NoiseGateThreshold, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanMicrophoneGateThreshold, Mode=OneWay}"/>
+                    <TextBlock Grid.Column="2" Name="MicrophoneGateThresholdLabel" Text="{Binding Caster.MicrophoneGateThresholdLabelText, Mode=OneWay}"
+                               Foreground="#D6E0F0" MinWidth="58" TextAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBlock Name="MicrophoneNoiseGateState" Classes="hint" Text="{Binding Caster.MicrophoneNoiseGateStateText, Mode=OneWay}"
+                             TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                  <Separator Background="#2B3B56" Margin="0,4" HorizontalAlignment="Stretch"/>
+                  <CheckBox Name="MicrophoneNoiseSuppressionCheck" Content="Noise suppression" VerticalAlignment="Center" IsChecked="{Binding Caster.NoiseSuppressionEnabled, Mode=TwoWay}"/>
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="field-label" Grid.Column="0" Text="Suppression strength" VerticalAlignment="Center"/>
+                    <Slider Grid.Column="1" Name="MicrophoneSuppressionStrengthSlider" Minimum="0" Maximum="100"
+                            Value="{Binding Caster.NoiseSuppressionStrength, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanMicrophoneSuppressionStrength, Mode=OneWay}"/>
+                    <TextBlock Grid.Column="2" Name="MicrophoneSuppressionStrengthLabel" Text="{Binding Caster.MicrophoneSuppressionStrengthLabelText, Mode=OneWay}"
+                               Foreground="#D6E0F0" MinWidth="58" TextAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBlock Name="MicrophoneNoiseSuppressionState" Classes="hint" Text="{Binding Caster.MicrophoneNoiseSuppressionStateText, Mode=OneWay}"
+                             TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Expander>
+              <Border Name="MicrophoneNoiseSuppressionWarning" Background="#30271C" CornerRadius="10"
+                      Padding="12" IsVisible="{Binding Caster.ShowMicrophoneNoiseSuppressionWarning, Mode=OneWay}">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="⚠  RNNoise unavailable" Foreground="#FFD38A" FontWeight="SemiBold"/>
+                  <TextBlock Name="MicrophoneNoiseSuppressionWarningText" Foreground="#DFC9A5"
+                             FontSize="12" TextWrapping="Wrap" Text="{Binding Caster.MicrophoneNoiseSuppressionWarningTextText, Mode=OneWay}"/>
+                </StackPanel>
+              </Border>
+              <StackPanel Spacing="7">
+                <Expander Name="CasterRecordingOptionsExpander" Header="Local recording options" IsExpanded="{Binding Caster.IsRecordingOptionsExpanded, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                          CornerRadius="10" Padding="12">
+                  <Expander.Resources>
+                    <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#081223"/>
+                    <!-- Match the borderless microphone levels card, retaining only the header separator. -->
+                    <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                    <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                  </Expander.Resources>
+                  <StackPanel Spacing="12">
+                    <CheckBox Name="CasterRecordCheck" Content="Also save my broadcast to an audio file" IsChecked="{Binding Caster.RecordingEnabled, Mode=TwoWay}" IsEnabled="{Binding Caster.CanCasterRecord, Mode=OneWay}" Command="{Binding Caster.ToggleRecordingCommand}"/>
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
+                      <StackPanel Grid.Column="0" Spacing="7">
+                        <TextBlock Classes="field-label" Text="Recording format"/>
+                        <ComboBox Name="CasterRecordingFormatSelector" SelectedIndex="{Binding Caster.RecordingFormatIndex, Mode=TwoWay}"
+                                  MinWidth="0" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanCasterRecordingFormat, Mode=OneWay}">
+                          <ComboBoxItem Content="MP3"/>
+                          <ComboBoxItem Content="M4A / AAC"/>
+                          <ComboBoxItem Content="WAV / PCM"/>
+                          <ComboBoxItem Content="FLAC"/>
+                        </ComboBox>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Spacing="7">
+                        <TextBlock Classes="field-label" Text="Quality / Compression"/>
+                        <ComboBox Name="CasterRecordingQualitySelector"
+                                  MinWidth="0" HorizontalAlignment="Stretch" SelectedIndex="{Binding Caster.RecordingQualityIndex, Mode=TwoWay}" ItemsSource="{Binding Caster.RecordingQualities, Mode=OneWay}" IsEnabled="{Binding Caster.CanCasterRecordingQuality, Mode=OneWay}"/>
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Name="CasterRecordingError" IsVisible="{Binding Caster.HasRecordingError, Mode=OneWay}" TextWrapping="Wrap"
+                               FontSize="12" Foreground="#FFAFB6" Text="{Binding Caster.RecordingError, Mode=OneWay}"/>
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+              <Button Name="GoLiveButton" Classes="primary" Content="●   Go live from microphone" Command="{Binding Caster.GoLiveCommand}" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanGoLive, Mode=OneWay}"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Recast audio files or a playlist"/>
+              <TextBlock Classes="hint" Text="Every track is labelled RECAST in signed audio packets. Your station ID and public key stay unchanged."/>
+              <TextBlock Classes="field-label" Text="Select a source"/>
+              <ComboBox Name="RecastSourcePicker" SelectedIndex="{Binding Caster.RecastSourceIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanRecastSource, Mode=OneWay}">
+                <ComboBoxItem Content="Single audio file"/>
+                <ComboBoxItem Content="Audio folder (top-level files)"/>
+                <ComboBoxItem Content="M3U / M3U8 playlist"/>
+              </ComboBox>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Grid.Column="0" Name="RecastPath" IsReadOnly="True"
+                         PlaceholderText="Audio file, folder, or M3U playlist path" Text="{Binding Caster.RecastPath, Mode=OneWay}"/>
+                <Button Grid.Column="1" Name="BrowseRecastButton" Margin="10,0,0,0"
+                        Content="Browse…" Command="{Binding Caster.BrowseRecastCommand}" IsEnabled="{Binding Caster.CanBrowseRecast, Mode=OneWay}"/>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="20">
+                <CheckBox Name="ShuffleRecastCheck" Content="Shuffle each pass"
+                          Command="{Binding Caster.UpdateRecastOptionsCommand}" IsChecked="{Binding Caster.ShuffleRecast, Mode=TwoWay}" IsEnabled="{Binding Caster.CanShuffleRecast, Mode=OneWay}"/>
+                <CheckBox Name="RepeatRecastCheck" Content="Repeat continuously"
+                          Command="{Binding Caster.UpdateRecastOptionsCommand}" IsChecked="{Binding Caster.RepeatRecast, Mode=TwoWay}" IsEnabled="{Binding Caster.CanRepeatRecast, Mode=OneWay}"/>
+              </StackPanel>
+              <TextBlock Name="RecastQueueInfo" Classes="hint" Text="{Binding Caster.RecastQueueInfoText, Mode=OneWay}"/>
+              <Button Name="PreviewRecastButton" Content="Preview track list" Command="{Binding Caster.PreviewRecastCommand}" HorizontalAlignment="Left" IsEnabled="{Binding Caster.CanPreviewRecast, Mode=OneWay}"/>
+              <CheckBox Name="MonitorRecastCheck" Content="Play the recast locally while broadcasting"
+                        Command="{Binding Caster.UpdateRecastMonitorCommand}" IsChecked="{Binding Caster.MonitorRecastLocally, Mode=TwoWay}" IsEnabled="{Binding Caster.CanMonitorRecast, Mode=OneWay}"/>
+              <TextBlock Name="RecastMonitorError" IsVisible="{Binding Caster.ShowRecastMonitorError, Mode=OneWay}" Classes="hint"
+                         Foreground="#FFAFB6" TextWrapping="Wrap" Text="{Binding Caster.RecastMonitorErrorText, Mode=OneWay}"/>
+              <Button Name="RecastButton" Content="↻   Broadcast as RECAST" Command="{Binding Caster.RecastCommand}" HorizontalAlignment="Stretch" IsEnabled="{Binding Caster.CanRecast, Mode=OneWay}"/>
+              <TextBlock Classes="hint" Text="Without Repeat, broadcast ends after the final track. Playlists can use a mix of audio formats."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <Border.Styles>
+              <!-- Match the existing Tuner network options and text input palette. -->
+              <Style Selector="NumericUpDown">
+                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="Padding" Value="13,11"/>
+                <Setter Property="Background" Value="#0B1529"/>
+                <Setter Property="Foreground" Value="#EAF0FF"/>
+              </Style>
+              <Style Selector="RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="CornerRadius" Value="0,9,9,0"/>
+              </Style>
+              <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+                <Setter Property="CornerRadius" Value="10,0,0,10"/>
+              </Style>
+            </Border.Styles>
+            <StackPanel Spacing="12">
+              <TextBlock Classes="heading" Text="Broadcast options"/>
+              <TextBlock Classes="hint" Text="Change options before broadcasting. These settings apply to both LIVE and RECAST." TextWrapping="Wrap"/>
+              <StackPanel Spacing="12" IsEnabled="{Binding Caster.BroadcastOptionsEditable, Mode=OneWay}">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="7">
+                  <TextBlock Classes="field-label" Grid.Row="0" Grid.Column="0" Text="Maximum downstream peers"
+                             TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+                  <TextBlock Classes="field-label" Grid.Row="0" Grid.Column="1" Text="Per-peer bandwidth (KiB/s)"
+                             TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+                  <NumericUpDown Grid.Row="1" Grid.Column="0" Minimum="{Binding Caster.MinimumPeers, Mode=OneWay}" Maximum="{Binding Caster.MaximumPeers, Mode=OneWay}"
+                                 Increment="1" FormatString="0" Value="{Binding Caster.MaxPeers, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+                  <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="{Binding Caster.MinimumPeerBandwidth, Mode=OneWay}" Maximum="{Binding Caster.MaximumPeerBandwidth, Mode=OneWay}"
+                                 Increment="1" FormatString="0" Value="{Binding Caster.PeerKiBPerSecond, Mode=TwoWay}" MinWidth="0" HorizontalAlignment="Stretch"/>
+                </Grid>
+                <TextBlock Classes="hint" Text="Bandwidth limits apply to outbound UDP payload, not audio encoding bitrate." TextWrapping="Wrap"/>
+                <Expander Header="Capacity estimator" IsExpanded="False"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Background="{DynamicResource ExpanderHeaderBackground}" BorderBrush="#2B3B56" BorderThickness="0,1,0,0"
+                          CornerRadius="10" Padding="12">
+                  <Expander.Resources>
+                    <!-- Share the resting header and content color; retain Fluent interaction states. -->
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#081223"/>
+                    <!-- Match the surrounding Broadcast options card. -->
+                    <SolidColorBrush x:Key="CapacityEstimatorMetricsBackground" Color="#141E32"/>
+                    <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                    <Thickness x:Key="ExpanderContentDownBorderThickness">0,1,0,0</Thickness>
+                  </Expander.Resources>
+                  <Expander.Styles>
+                    <!-- Distinguish the estimator inputs from the darker expander background. -->
+                    <Style Selector="NumericUpDown">
+                      <Setter Property="Background" Value="{DynamicResource CapacityEstimatorMetricsBackground}"/>
+                    </Style>
+                    <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+                      <Setter Property="Background" Value="{DynamicResource CapacityEstimatorMetricsBackground}"/>
+                    </Style>
+                  </Expander.Styles>
+                  <controls:PeerCapacityEstimatorView DataContext="{Binding Caster.CapacityEstimator, Mode=OneWay}"/>
+                </Expander>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+</UserControl>

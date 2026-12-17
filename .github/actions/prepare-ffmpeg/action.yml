@@ -1,0 +1,122 @@
+# This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# OpenWave P2P Radio is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# OpenWave P2P Radio is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+
+name: Prepare cached FFmpeg
+description: Restore or build, validate and stage one native FFmpeg target.
+
+inputs:
+  rid:
+    description: Target runtime identifier.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve FFmpeg cache identity
+      id: identity
+      shell: pwsh
+      env:
+        FFMPEG_RID: ${{ inputs.rid }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+
+        # Annotate terminating errors without suppressing the original exception.
+        trap {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+
+            Write-Host "::error::$message"
+            break
+        }
+
+        ./.github/scripts/get-ffmpeg-cache-key.ps1 -Rid $env:FFMPEG_RID
+
+    - name: Restore FFmpeg sources and tools
+      id: sources
+      if: steps.identity.outputs.local-sources != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ${{ steps.identity.outputs.root }}/downloads
+          ${{ steps.identity.outputs.vcpkg }}
+        key: ${{ steps.identity.outputs.source-key }}
+
+    - name: Restore compiled FFmpeg
+      id: compiled
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/installed
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/ports
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/triplets
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/inputs.txt
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/binary.sha512
+        key: ${{ steps.identity.outputs.build-key }}
+
+    - name: Validate and stage FFmpeg (build on cache miss)
+      shell: pwsh
+      env:
+        OPENWAVE_FFMPEG_CACHE: ${{ steps.identity.outputs.root }}
+        FFMPEG_RID: ${{ inputs.rid }}
+        FFMPEG_SOURCE_KEY: ${{ steps.identity.outputs.source-key }}
+        FFMPEG_SOURCE_HIT: ${{ steps.sources.outputs.cache-hit == 'true' || steps.identity.outputs.local-sources == 'true' }}
+        FFMPEG_BUILD_HIT: ${{ steps.compiled.outputs.cache-hit }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+
+        # Annotate terminating errors without suppressing the original exception.
+        trap {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+
+            Write-Host "::error::$message"
+            break
+        }
+
+        if ($env:FFMPEG_SOURCE_HIT -eq 'true' -and $env:FFMPEG_BUILD_HIT -eq 'true') {
+            Write-Host 'FFmpeg cache hit: verify the existing binary and stage fresh runtime/source files.'
+
+            # Stage checks pins, build identity and the saved executable digest before tests.
+            # Never run Build first: it would rewrite the saved executable digest.
+            ./.github/scripts/prepare-ffmpeg.ps1 -Rid $env:FFMPEG_RID -Action Stage
+        } else {
+            Write-Host 'FFmpeg cache miss: compile and validate the selected RID.'
+
+            # A compiled cache alone may lack tools required for validation (MSYS on Windows).
+            ./.github/scripts/prepare-ffmpeg.ps1 -Rid $env:FFMPEG_RID -Action Rebuild
+        }
+
+        $env:FFMPEG_SOURCE_KEY | Set-Content -LiteralPath (Join-Path $env:OPENWAVE_FFMPEG_CACHE 'sources-ready.txt') -Encoding ascii
+
+    # Save validated native inputs immediately, even if a later release step fails.
+    - name: Save FFmpeg sources and tools
+      if: steps.identity.outputs.local-sources != 'true' && steps.sources.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ${{ steps.identity.outputs.root }}/downloads
+          ${{ steps.identity.outputs.vcpkg }}
+        key: ${{ steps.identity.outputs.source-key }}
+
+    - name: Save compiled FFmpeg
+      if: steps.compiled.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/installed
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/ports
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/triplets
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/inputs.txt
+          ${{ steps.identity.outputs.root }}/build/${{ inputs.rid }}/binary.sha512
+        key: ${{ steps.identity.outputs.build-key }}

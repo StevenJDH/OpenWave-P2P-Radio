@@ -1,0 +1,463 @@
+#!/usr/bin/env bash
+# This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# OpenWave P2P Radio is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# OpenWave P2P Radio is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+
+# Amazon Linux 2023 user-data: runs once as root after EC2 creation.
+set -euo pipefail
+exec > >(tee -a /var/log/openwave-bootstrap.log) 2>&1
+
+echo 'OpenWave: installing minimal runtime dependencies'
+dnf install -y docker
+systemctl enable --now docker
+
+# The AWS CLI is also needed for optional SSM authentication without Route 53.
+if [[ '${dns_enabled}' == 'true' || '${ghcr_auth_enabled}' == 'true' ]]; then
+  dnf install -y awscli-2
+fi
+
+install -d -m 0700 /etc/openwave
+install -d -m 0755 /var/lib/openwave
+
+# In public mode, trust forwarded IPs only from the immediate Docker gateway.
+# The variable also accepts comma-separated IPs/CIDRs in other deployments.
+# Local callers sharing that gateway are assumed to be operator-controlled.
+if [[ '${caddy_enabled}' == 'true' ]]; then
+  proxy_ip=$(/usr/bin/docker network inspect bridge --format '{{ (index .IPAM.Config 0).Gateway }}')
+  if [[ -z "$proxy_ip" || "$proxy_ip" == '<no value>' ]]; then
+    echo 'Unable to determine the Docker bridge gateway for Discovery.' >&2
+    exit 1
+  fi
+  printf 'OPENWAVE_DISCOVERY_TRUSTED_PROXIES=%s\n' "$proxy_ip" > /etc/openwave/discovery-proxy.env
+fi
+
+# Fetch credentials at pull time, not in Terraform state or EC2 user data.
+# Each authenticated pull uses a temporary Docker config deleted on exit.
+cat > /usr/local/bin/openwave-pull-image <<'PULLIMAGE'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$#" -ne 1 ]]; then
+  echo 'Usage: openwave-pull-image IMAGE' >&2
+  exit 2
+fi
+image="$1"
+if [[ '${ghcr_auth_enabled}' != 'true' ]]; then
+  exec /usr/bin/docker pull "$image"
+fi
+if [[ "$image" != ghcr.io/* ]]; then
+  echo 'Authenticated image pulls require a ghcr.io image reference.' >&2
+  exit 2
+fi
+umask 077
+docker_config=$(mktemp -d)
+trap 'rm -rf "$docker_config"' EXIT
+# The token is passed directly between AWS CLI and Docker, never printed.
+/usr/bin/aws ssm get-parameter \
+  --region '${aws_region}' \
+  --name '${ghcr_token_ssm_parameter}' \
+  --with-decryption --query 'Parameter.Value' --output text |
+  /usr/bin/docker --config "$docker_config" login ghcr.io \
+    --username '${ghcr_username}' --password-stdin > /dev/null
+/usr/bin/docker --config "$docker_config" pull "$image"
+PULLIMAGE
+chmod 0750 /usr/local/bin/openwave-pull-image
+
+# Discovery always binds only to the EC2 loopback address, including public mode.
+# The SSH tunnel reaches 127.0.0.1; Caddy is the only public HTTP entry point.
+cat > /usr/local/bin/openwave-run-discovery <<'RUNDISCOVERY'
+#!/usr/bin/env bash
+set -euo pipefail
+options=()
+if [[ -f /etc/openwave/discovery-proxy.env ]]; then
+  options+=(--env-file /etc/openwave/discovery-proxy.env)
+fi
+exec /usr/bin/docker run --rm --name openwave-discovery "$${options[@]}" \
+  -p 127.0.0.1:${discovery_port}:8080/tcp ${discovery_image}
+RUNDISCOVERY
+chmod 0755 /usr/local/bin/openwave-run-discovery
+
+cat > /etc/systemd/system/openwave-discovery.service <<'SERVICE'
+[Unit]
+Description=OpenWave Discovery HTTP directory (loopback-only Docker)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f openwave-discovery
+ExecStartPre=/usr/local/bin/openwave-pull-image ${discovery_image}
+ExecStart=/usr/local/bin/openwave-run-discovery
+ExecStop=/usr/bin/docker stop -t 10 openwave-discovery
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+# Relay's advertised hostname is stable when Route 53 is enabled. Without DNS,
+# this helper reads the CURRENT (ephemeral) public IP before each relay start.
+cat > /usr/local/bin/openwave-run-relay <<'RUNRELAY'
+#!/usr/bin/env bash
+set -euo pipefail
+invite=$(cat /etc/openwave/relay.invite)
+relay_host='${relay_dns_hostname}'
+if [[ -z "$relay_host" ]]; then
+  token=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+    http://169.254.169.254/latest/api/token)
+  relay_host=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 \
+    -H "X-aws-ec2-metadata-token: $token" \
+    http://169.254.169.254/latest/meta-data/public-ipv4)
+fi
+# With Docker host networking, local Discovery is accessible on loopback.
+# An empty argument list leaves directory lookup/registration disabled.
+set --
+if [[ '${relay_register_with_discovery}' == 'true' ]]; then
+  set -- --directory 'http://127.0.0.1:${discovery_port}'
+fi
+# Reverse mode waits for a signed Caster-initiated UDP session; the default
+# remains the standard Relay-to-Caster connection.
+if [[ '${relay_accept_uplink}' == 'true' ]]; then
+  set -- "$@" --accept-uplink
+fi
+image='${relay_image}'
+/usr/local/bin/openwave-pull-image "$image"
+# Preserve the image's non-root UID and keep publisher signing data on the host.
+app_uid=$(/usr/bin/docker image inspect --format '{{.Config.User}}' "$image")
+if [[ ! "$app_uid" =~ ^[1-9][0-9]*$ ]]; then
+  echo 'Relay image must declare a numeric non-root USER.' >&2
+  exit 2
+fi
+install -d -m 0700 -o "$app_uid" -g root '${relay_identity_directory}'
+# Host networking avoids a redundant Docker UDP NAT mapping.
+exec /usr/bin/docker run --rm --name openwave-relay --network host \
+  --mount 'type=bind,source=${relay_identity_directory},target=/data' \
+  --env XDG_DATA_HOME=/data "$image" \
+  --invite "$invite" --host "$relay_host" --port ${relay_port} \
+  --max-children ${relay_max_children} \
+  --name '${relay_display_name}' "$@"
+RUNRELAY
+chmod 0755 /usr/local/bin/openwave-run-relay
+
+cat > /etc/systemd/system/openwave-relay.service <<'SERVICE'
+[Unit]
+Description=OpenWave Relay UDP (station invitation required; optional reverse uplink)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+ConditionPathExists=/etc/openwave/relay.invite
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f openwave-relay
+ExecStart=/usr/local/bin/openwave-run-relay
+ExecStop=/usr/bin/docker stop -t 10 openwave-relay
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /usr/local/bin/openwave-start-relay <<'STARTRELAY'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$(id -u)" -ne 0 || "$#" -ne 1 || "$1" != openwave://join/* ]]; then
+  echo "Usage: sudo openwave-start-relay 'openwave://join/FULL_INVITATION'" >&2
+  exit 2
+fi
+umask 077
+printf '%s\n' "$1" > /etc/openwave/relay.invite
+systemctl enable openwave-relay.service
+systemctl restart openwave-relay.service
+echo 'Relay launch requested. View: sudo journalctl -u openwave-relay -f'
+STARTRELAY
+chmod 0755 /usr/local/bin/openwave-start-relay
+
+cat > /usr/local/bin/openwave-stop-relay <<'STOPRELAY'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$(id -u)" -ne 0 ]]; then echo 'Run with sudo.' >&2; exit 2; fi
+systemctl disable --now openwave-relay.service || true
+rm -f /etc/openwave/relay.invite
+echo 'Relay stopped; saved upstream invitation removed; publisher identity retained.'
+STOPRELAY
+chmod 0755 /usr/local/bin/openwave-stop-relay
+
+# Caster media is uploaded by the SSH user, but the container only reads it.
+install -d -m 0750 -o ec2-user -g ec2-user '${caster_media_directory}'
+
+cat > /usr/local/bin/openwave-run-caster <<'RUNCASTER'
+#!/usr/bin/env bash
+set -euo pipefail
+source=$(cat /etc/openwave/caster.source)
+caster_host='${caster_dns_hostname}'
+if [[ -z "$caster_host" ]]; then
+  token=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+    http://169.254.169.254/latest/api/token)
+  caster_host=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 \
+    -H "X-aws-ec2-metadata-token: $token" \
+    http://169.254.169.254/latest/meta-data/public-ipv4)
+fi
+image='${caster_image}'
+/usr/local/bin/openwave-pull-image "$image"
+# Preserve the image's non-root UID and keep signing data separate from uploads.
+app_uid=$(/usr/bin/docker image inspect --format '{{.Config.User}}' "$image")
+if [[ ! "$app_uid" =~ ^[1-9][0-9]*$ ]]; then
+  echo 'Caster image must declare a numeric non-root USER.' >&2
+  exit 2
+fi
+install -d -m 0700 -o "$app_uid" -g root '${caster_identity_directory}'
+set --
+if [[ '${caster_repeat}' == 'true' ]]; then set -- "$@" --repeat; fi
+if [[ '${caster_shuffle}' == 'true' ]]; then set -- "$@" --shuffle; fi
+exec /usr/bin/docker run --rm --name openwave-caster --network host \
+  --group-add "$(id -g ec2-user)" \
+  --mount 'type=bind,source=${caster_media_directory},target=/music,readonly' \
+  --mount 'type=bind,source=${caster_identity_directory},target=/data' \
+  "$image" --source "$source" --host "$caster_host" --port ${caster_port} \
+  --max-children ${caster_max_children} \
+  --name '${caster_display_name}' --directory 'http://127.0.0.1:${discovery_port}' "$@"
+RUNCASTER
+chmod 0755 /usr/local/bin/openwave-run-caster
+
+cat > /etc/systemd/system/openwave-caster.service <<'SERVICE'
+[Unit]
+Description=OpenWave Caster RECAST (uploaded source required)
+Wants=network-online.target openwave-discovery.service
+After=network-online.target docker.service openwave-discovery.service
+Requires=docker.service
+ConditionPathExists=/etc/openwave/caster.source
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f openwave-caster
+ExecStart=/usr/local/bin/openwave-run-caster
+# The container may already have exited and been removed after a single pass.
+ExecStop=-/usr/bin/docker stop -t 15 openwave-caster
+TimeoutStopSec=30
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /usr/local/bin/openwave-start-caster <<'STARTCASTER'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$(id -u)" -ne 0 || "$#" -gt 1 ]]; then
+  echo 'Usage: sudo openwave-start-caster [relative file, folder or playlist]' >&2
+  exit 2
+fi
+media='${caster_media_directory}'
+source="$${1:-.}"
+if [[ "$source" == /* || "$source" == *$'\n'* || "$source" == *$'\r'* ]]; then
+  echo 'Use a relative source within the Caster media directory.' >&2
+  exit 2
+fi
+if ! selected=$(realpath -e -- "$media/$source") ||
+   [[ "$selected" != "$media" && "$selected" != "$media/"* ]]; then
+  echo "Source must exist within $media." >&2
+  exit 2
+fi
+if [[ "$selected" == *$'\n'* || "$selected" == *$'\r'* ]]; then
+  echo 'Source path must not contain line breaks.' >&2
+  exit 2
+fi
+if [[ -d "$selected" ]]; then
+  if [[ -z "$(find "$selected" -maxdepth 1 -type f ! -name '.*' \
+    \( -iname '*.mp3' -o -iname '*.m4a' -o -iname '*.wav' -o -iname '*.flac' \) -print -quit)" ]]; then
+    echo 'No supported audio files in this folder; upload files or select a playlist.' >&2
+    exit 2
+  fi
+elif [[ ! -f "$selected" || ! "$selected" =~ \.([mM][pP]3|[mM]4[aA]|[wW][aA][vV]|[fF][lL][aA][cC]|[mM]3[uU]8?)$ ]]; then
+  echo 'Choose an MP3, M4A, WAV, FLAC, M3U or M3U8 source.' >&2
+  exit 2
+fi
+umask 077
+printf '/music%s\n' "$${selected#"$media"}" > /etc/openwave/caster.source
+systemctl enable openwave-caster.service
+systemctl restart openwave-caster.service
+echo 'Caster launch requested. View: sudo journalctl -u openwave-caster -f'
+STARTCASTER
+chmod 0755 /usr/local/bin/openwave-start-caster
+
+cat > /usr/local/bin/openwave-stop-caster <<'STOPCASTER'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$(id -u)" -ne 0 ]]; then echo 'Run with sudo.' >&2; exit 2; fi
+systemctl disable --now openwave-caster.service
+rm -f /etc/openwave/caster.source
+echo 'Caster stopped; media and signing identity retained.'
+STOPCASTER
+chmod 0755 /usr/local/bin/openwave-stop-caster
+
+# Public Discovery uses the OFFICIAL Caddy image, no xcaddy/custom modules.
+# Caddy handles HTTPS/ACME on 80/443, then proxies to loopback Discovery.
+if [[ '${caddy_enabled}' == 'true' ]]; then
+  install -d -m 0755 /etc/openwave/caddy
+  install -d -m 0755 /var/lib/openwave/caddy-data /var/lib/openwave/caddy-config
+  cat > /etc/openwave/caddy/Caddyfile <<'CADDY'
+${discovery_hostname} {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:${discovery_port}
+}
+CADDY
+
+  cat > /etc/systemd/system/openwave-caddy.service <<'SERVICE'
+[Unit]
+Description=Standard Caddy automatic HTTPS proxy for OpenWave Discovery
+Wants=network-online.target
+After=network-online.target docker.service openwave-discovery.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f openwave-caddy
+ExecStartPre=/usr/bin/docker pull ${caddy_image}
+ExecStart=/usr/bin/docker run --rm --name openwave-caddy --network host -v /etc/openwave/caddy:/etc/caddy:ro -v /var/lib/openwave/caddy-data:/data -v /var/lib/openwave/caddy-config:/config ${caddy_image}
+ExecStop=/usr/bin/docker stop -t 10 openwave-caddy
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+fi
+
+# An optional narrowly-permissioned instance role can update Route 53 A records
+# after EC2 stop/start assigns a new ephemeral public IPv4 address.
+if [[ '${dns_enabled}' == 'true' ]]; then
+  cat > /etc/openwave/dns-records <<'RECORDS'
+${dns_names}
+RECORDS
+  chmod 0644 /etc/openwave/dns-records
+
+  cat > /usr/local/bin/openwave-update-dns <<'UPDATEDNS'
+#!/usr/bin/env bash
+set -euo pipefail
+export AWS_DEFAULT_REGION='${aws_region}'
+zone_id='${dns_zone_id}'
+ttl='${dns_ttl}'
+
+token=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT \
+  -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+  http://169.254.169.254/latest/api/token)
+public_ip=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 \
+  -H "X-aws-ec2-metadata-token: $token" \
+  http://169.254.169.254/latest/meta-data/public-ipv4)
+
+# On first boot Terraform, not this script, must create the selected A records.
+last_seen_ip=$(cat /var/lib/openwave/dns-last-seen-ip 2>/dev/null || true)
+if [[ -z "$last_seen_ip" ]]; then
+  printf '%s\n' "$public_ip" > /var/lib/openwave/dns-last-seen-ip
+  echo 'OpenWave DNS: first IP noted; Terraform owns initial record creation'
+  exit 0
+fi
+if [[ "$last_seen_ip" == "$public_ip" ]]; then
+  echo "OpenWave DNS: instance public IP unchanged ($public_ip)"
+  exit 0
+fi
+
+while IFS= read -r name; do
+  [[ -n "$name" ]] || continue
+  # IMPORTANT: do not CREATE records here. Terraform must create and own them
+  # first, avoiding a first-apply race and accidental takeover of existing DNS.
+  current=$(aws route53 list-resource-record-sets \
+    --hosted-zone-id "$zone_id" \
+    --start-record-name "$name." --start-record-type A --max-items 1 \
+    --query 'ResourceRecordSets[0].[Name,Type,ResourceRecords[0].Value]' \
+    --output text)
+  read -r found_name found_type found_ip <<< "$current"
+  if [[ "$found_name" != "$name." || "$found_type" != 'A' ]]; then
+    echo "OpenWave DNS: $name A record absent; skipping"
+    continue
+  fi
+  if [[ -z "$found_ip" || "$found_ip" == 'None' ]]; then
+    echo "OpenWave DNS: $name is not a simple IPv4 A record; refusing to replace it"
+    continue
+  fi
+  if [[ "$found_ip" == "$public_ip" ]]; then
+    echo "OpenWave DNS: $name already points to $public_ip"
+    continue
+  fi
+
+  batch=$(mktemp)
+  trap 'rm -f "$batch"' EXIT
+  printf '{"Comment":"OpenWave EC2 public IPv4 refresh","Changes":[{"Action":"UPSERT","ResourceRecordSet":{"Name":"%s.","Type":"A","TTL":%s,"ResourceRecords":[{"Value":"%s"}]}}]}\n' \
+    "$name" "$ttl" "$public_ip" > "$batch"
+  aws route53 change-resource-record-sets --hosted-zone-id "$zone_id" \
+    --change-batch "file://$batch" >/dev/null
+  rm -f "$batch"
+  trap - EXIT
+  echo "OpenWave DNS: updated $name -> $public_ip"
+done < /etc/openwave/dns-records
+# Only mark the new IP after every managed record is checked/updated.
+printf '%s\n' "$public_ip" > /var/lib/openwave/dns-last-seen-ip
+UPDATEDNS
+  chmod 0755 /usr/local/bin/openwave-update-dns
+
+  # Record the FIRST-BOOT public IP. The updater must not attempt any UPSERT
+  # until the IP has subsequently changed (e.g., after EC2 stop/start). This
+  # prevents it from racing Terraform's initial Route 53 CREATE operations.
+  first_token=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+    http://169.254.169.254/latest/api/token)
+  first_ip=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 \
+    -H "X-aws-ec2-metadata-token: $first_token" \
+    http://169.254.169.254/latest/meta-data/public-ipv4)
+  printf '%s\n' "$first_ip" > /var/lib/openwave/dns-last-seen-ip
+
+  cat > /etc/systemd/system/openwave-dns-updater.service <<'SERVICE'
+[Unit]
+Description=Update existing OpenWave Route 53 A records with current EC2 public IP
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/openwave-update-dns
+SERVICE
+
+  cat > /etc/systemd/system/openwave-dns-updater.timer <<'TIMER'
+[Unit]
+Description=Check OpenWave EC2 public IPv4 and Route 53 records periodically
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=${dns_update_minutes}min
+Persistent=true
+Unit=openwave-dns-updater.service
+
+[Install]
+WantedBy=timers.target
+TIMER
+fi
+
+systemctl daemon-reload
+systemctl enable --now openwave-discovery.service
+if [[ '${caddy_enabled}' == 'true' ]]; then
+  systemctl enable --now openwave-caddy.service
+fi
+if [[ '${dns_enabled}' == 'true' ]]; then
+  systemctl enable --now openwave-dns-updater.timer
+fi
+# Relay and Caster intentionally await an invitation or uploaded source.
+echo 'OpenWave bootstrap done: Discovery running; public Caddy and DNS optional; Relay and Caster await manual startup.'

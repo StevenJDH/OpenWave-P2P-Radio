@@ -1,0 +1,11 @@
+{
+  "name": "mp3lame",
+  "version": "4.1",
+  "description": "LAME MP3 encoder (OpenWave encoder-only build)",
+  "homepage": "https://lame.sourceforge.io/",
+  "license": "LGPL-2.0-or-later",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true, "platform": "windows" },
+    { "name": "vcpkg-make", "host": true, "platform": "!windows" }
+  ]
+}

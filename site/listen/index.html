@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Listen with OpenWave P2P Radio</title>
+  <link rel="icon" type="image/png" href="../assets/openwave-logo.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script type="module" src="../assets/listen.mjs"></script>
+</head>
+<body>
+  <main class="page">
+    <section class="card station-card" aria-labelledby="station-name">
+      <div class="station-heading">
+        <img class="station-logo" src="../assets/openwave-logo.png" alt="OpenWave P2P Radio logo" width="64" height="64">
+        <div class="station-info">
+          <h1 id="station-name">OpenWave station</h1>
+          <p class="subtitle">Listen through the OpenWave P2P Radio desktop application</p>
+        </div>
+      </div>
+      <a class="primary-action" id="open-application" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+             fill="none" aria-hidden="true" focusable="false" style="flex-shrink:0;">
+          <path d="M6 3.5 L20 12 L6 20.5 Z" fill="currentColor"/>
+        </svg>
+        <span>Open in OpenWave</span>
+      </a>
+      <p class="helper-text" id="launch-status" role="status" aria-live="polite">Checking the station invitation…</p>
+      <p class="download-prompt">Don't have OpenWave? <a href="https://github.com/StevenJDH/OpenWave-P2P-Radio">Download the application</a></p>
+    </section>
+    <p class="page-note">Opening the application may require confirmation from your browser. The station must be broadcasting and reachable for listening to begin.</p>
+  </main>
+</body>
+</html>

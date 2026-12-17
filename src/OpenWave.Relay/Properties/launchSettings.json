@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Normal Mode": {
+      "commandName": "Project",
+      "commandLineArgs": "--invite \"openwave://join/PASTE-THE-FULL-LINK\""
+    },
+    "Reverse Uplink Mode": {
+      "commandName": "Project",
+      "commandLineArgs": "--accept-uplink --invite \"openwave://join/PASTE-THE-FULL-LINK\""
+    }
+  },
+  "$schema": "http://json.schemastore.org/launchsettings.json"
+}

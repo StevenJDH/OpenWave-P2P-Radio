@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="579" viewBox="0 0 900 579" role="img" aria-labelledby="title desc">
+    <title id="title">Directory Lease Lifecycle</title>
+    <desc id="desc">Successful initial publication requests a challenge and submits a signed registration, receiving 201 and a next challenge. A normal refresh submits a signed registration with the next challenge and receives 200 and another next challenge. A signed withdrawal receives 204 and no challenge. Unrenewed registrations expire.</desc>
+    <defs>
+        <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#17579a"/>
+        </marker>
+        <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#53585d"/>
+        </marker>
+    </defs>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="577" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">Directory Lease Lifecycle</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">Successful requests only for one publisher-owned lease</text>
+        <rect x="80" y="78" width="214" height="51" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="187.0" y="109.5" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Publisher</text>
+        <rect x="606" y="78" width="214" height="51" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="713.0" y="109.5" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Discovery</text>
+        <path d="M 187 129 L 187 526" fill="none" stroke="#c1cedc" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <path d="M 713 129 L 713 526" fill="none" stroke="#c1cedc" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <rect x="22" y="133" width="152" height="18" fill="#f8fafc"/>
+        <text x="26" y="146" font-size="14" font-weight="600" text-anchor="start" fill="#394b5e">Initial publication</text>
+        <text x="450" y="167" font-size="15" font-weight="600" text-anchor="middle" fill="#17579a">POST /stations/challenge, owner</text>
+        <path d="M 187 174 L 713 174" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <text x="450" y="210" font-size="15" font-weight="600" text-anchor="middle" fill="#53585d">200 OK, challenge</text>
+        <path d="M 713 217 L 187 217" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#control-arrow)"/>
+        <text x="450" y="253" font-size="15" font-weight="600" text-anchor="middle" fill="#17579a">POST /stations, signed registration</text>
+        <path d="M 187 260 L 713 260" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <text x="450" y="296" font-size="15" font-weight="600" text-anchor="middle" fill="#53585d">201 Created, NextChallenge</text>
+        <path d="M 713 303 L 187 303" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#control-arrow)"/>
+        <rect x="22" y="324" width="240" height="18" fill="#f8fafc"/>
+        <text x="26" y="337" font-size="14" font-weight="600" text-anchor="start" fill="#394b5e">Normal refresh (unexpired lease)</text>
+        <text x="450" y="358" font-size="15" font-weight="600" text-anchor="middle" fill="#17579a">POST /stations, signed refresh using NextChallenge</text>
+        <path d="M 187 365 L 713 365" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <text x="450" y="401" font-size="15" font-weight="600" text-anchor="middle" fill="#53585d">200 OK, new NextChallenge</text>
+        <path d="M 713 408 L 187 408" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#control-arrow)"/>
+        <rect x="22" y="429" width="164" height="18" fill="#f8fafc"/>
+        <text x="26" y="442" font-size="14" font-weight="600" text-anchor="start" fill="#394b5e">Optional withdrawal</text>
+        <text x="450" y="463" font-size="15" font-weight="600" text-anchor="middle" fill="#17579a">POST /stations, signed withdrawal (Withdraw=true)</text>
+        <path d="M 187 470 L 713 470" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <text x="450" y="506" font-size="15" font-weight="600" text-anchor="middle" fill="#53585d">204 No Content, no next challenge</text>
+        <path d="M 713 513 L 187 513" fill="none" stroke="#53585d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4" marker-end="url(#control-arrow)"/>
+        <path d="M 26 321 L 874 321" fill="none" stroke="#c1cedc" stroke-width="1.5"/>
+        <path d="M 26 427 L 874 427" fill="none" stroke="#c1cedc" stroke-width="1.5"/>
+        <text x="26" y="551" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Each challenge is single-use. Expiry or an uncertain result may require a fresh challenge.</text>
+        <text x="26" y="570" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Unrenewed leases expire even if withdrawal cannot complete.</text>
+    </g>
+</svg>

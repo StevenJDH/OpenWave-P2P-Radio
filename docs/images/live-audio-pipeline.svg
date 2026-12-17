@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="388" viewBox="0 0 900 388" role="img" aria-labelledby="title desc">
+    <title id="title">LIVE Microphone Signal Flow</title>
+    <desc id="desc">Raw capture is metered before channel selection and clock bridging to 48 kHz mono. Optional RNNoise precedes automatic gain and the optional noise gate. Input diagnostic is measured before gain. The gate detector measures post-gain PCM before gate attenuation. Processed PCM branches into optional recording and Opus encoding.</desc>
+    <defs>
+        <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#17579a"/>
+        </marker>
+    </defs>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#172b42">
+        <rect x="1" y="1" width="898" height="386" rx="12" fill="#f8fafc" stroke="#c1cedc"/>
+        <text x="26" y="35" font-size="24" font-weight="600" text-anchor="start" fill="#172b42">LIVE Microphone Signal Flow</text>
+        <text x="26" y="60" font-size="15" font-weight="400" text-anchor="start" fill="#394b5e">The microphone effects apply only to LIVE capture.</text>
+        <rect x="26" y="82" width="178" height="62" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="115.0" y="109.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">L/R meters</text>
+        <text x="115.0" y="129.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Raw input</text>
+        <rect x="366" y="82" width="178" height="62" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="455.0" y="109.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Input diagnostic</text>
+        <text x="455.0" y="129.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Before gain</text>
+        <rect x="684" y="82" width="190" height="62" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="779.0" y="109.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Gate meter</text>
+        <text x="779.0" y="129.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Post-gain RMS</text>
+        <path d="M 101 144 L 101 172" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 455 144 L 455 154" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 455 154 L 531 154" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 531 154 L 531 212" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 779 144 L 779 154" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 779 154 L 703 154" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M 703 154 L 703 212" fill="none" stroke="#53585d" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <rect x="26" y="172" width="150" height="80" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="101.0" y="208.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Capture</text>
+        <text x="101.0" y="228.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Device PCM</text>
+        <rect x="198" y="172" width="150" height="80" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="273.0" y="198.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Clock bridge</text>
+        <text x="273.0" y="218.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Strongest channel</text>
+        <text x="273.0" y="238.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">48 kHz mono</text>
+        <rect x="370" y="172" width="150" height="80" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="445.0" y="198.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">RNNoise</text>
+        <text x="445.0" y="218.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Optional</text>
+        <text x="445.0" y="238.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Suppression</text>
+        <rect x="542" y="172" width="150" height="80" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="617.0" y="198.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Automatic gain</text>
+        <text x="617.0" y="218.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Microphone</text>
+        <text x="617.0" y="238.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">leveler</text>
+        <rect x="714" y="172" width="160" height="80" rx="8" fill="#e5f4ed" stroke="#176b56" stroke-width="1.6"/>
+        <text x="794.0" y="198.0" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Noise gate</text>
+        <text x="794.0" y="218.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Optional</text>
+        <text x="794.0" y="238.0" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Attenuation</text>
+        <path d="M 176 212 L 198 212" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <path d="M 348 212 L 370 212" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <path d="M 520 212 L 542 212" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <path d="M 692 212 L 714 212" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <path d="M 794 252 L 794 274 L 533 274 L 533 293" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <path d="M 794 252 L 794 293" fill="none" stroke="#17579a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#flow-arrow)"/>
+        <rect x="407" y="293" width="252" height="65" rx="8" fill="#e2e2e2" stroke="#53585d" stroke-width="1.6"/>
+        <text x="533.0" y="321.5" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Optional LIVE recording</text>
+        <text x="533.0" y="341.5" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Processed PCM</text>
+        <rect x="714" y="293" width="160" height="65" rx="8" fill="#bfd9f6" stroke="#17579a" stroke-width="1.6"/>
+        <text x="794.0" y="321.5" font-size="18" font-weight="600" text-anchor="middle" fill="#172b42">Opus encoding</text>
+        <text x="794.0" y="341.5" font-size="15" font-weight="400" text-anchor="middle" fill="#172b42">Then signed broadcast</text>
+        <text x="26" y="377" font-size="14" font-weight="400" text-anchor="start" fill="#394b5e">Dashed connections indicate measurement points, not additional processing stages.</text>
+    </g>
+</svg>

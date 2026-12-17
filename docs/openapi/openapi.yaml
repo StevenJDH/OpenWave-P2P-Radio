@@ -1,0 +1,1527 @@
+openapi: 3.2.1
+info:
+  title: OpenWave Discovery REST API
+  version: 0.1.0
+  description: >-
+    OpenWave Discovery is an optional, lightweight station directory for OpenWave P2P Radio.
+    The REST API supports signed endpoint registration, station browsing, identity lookup, and
+    peer discovery without requiring user accounts.
+  contact:
+    name: Steven Jenkins De Haro
+  license:
+    name: GNU General Public License v3.0 or later
+    identifier: GPL-3.0-or-later
+servers:
+  - url: http://127.0.0.1:5080
+    description: Local development instance using the documented explicit --urls setting.
+  - url: https://directory.example
+    description: Illustrative HTTPS deployment. Replace with the actual directory origin.
+externalDocs:
+  description: Companion API guide and implementation references.
+  url: https://github.com/StevenJDH/OpenWave-P2P-Radio/blob/main/docs/technical/DISCOVERY-API.md
+tags:
+  - name: Service
+    description: Lightweight service and browser compatibility endpoints.
+  - name: Station discovery
+    description: Public bounded reads for browsing, identity lookup, and route selection.
+  - name: Lease registration
+    description: Owner-bound challenges and signed lease mutations.
+paths:
+  /health:
+    get:
+      tags:
+        - Service
+      summary: Check service liveness
+      description: Returns plain-text ok when the HTTP service is responding. Exempt from directory
+        query and registration quotas.
+      operationId: getHealth
+      responses:
+        '200':
+          $ref: '#/components/responses/HealthOk'
+  /favicon.ico:
+    get:
+      tags:
+        - Service
+      summary: Handle browser favicon request
+      description: Returns an empty HTTP 204 response for automatic browser tab-icon requests.
+        Exempt from directory query and registration quotas.
+      operationId: getFavicon
+      responses:
+        '204':
+          $ref: '#/components/responses/FaviconNoContent'
+  /stations:
+    get:
+      tags:
+        - Station discovery
+      summary: List leases or sample upstream candidates
+      description: >-
+        Returns one bounded raw page of active independently owned endpoint leases, ordered by
+        canonical lease key, or a station-specific candidate sample. The station filter is a full
+        SHA-256 fingerprint, not a station GUID. Raw pages use an exclusive cursor, without
+        server-side snapshot state. Pass the previous NextCursor as after until null. Concurrent
+        registration changes may cause omissions or duplicates. Candidate samples are deduplicated
+        by invitation, prefer positive-capacity routes, then unknown-capacity caster,
+        unknown-capacity relay, and finally explicitly full routes, with capacity-weighted random
+        selection within preference groups. Sample mode has no continuation. Relay-only sampling
+        excludes caster entries and relays reporting zero capacity. Unknown capacity remains
+        eligible.
+
+
+        Recognized query names are case-insensitive and may occur once. Unknown names are ignored on
+        this route. Empty station and after mean no filter or continuation. Limits must contain only
+        ASCII decimal digits. Boolean values accept true/false case-insensitively. A nonempty
+        station is required for sample=true. Nonempty after is forbidden in sample mode. The
+        relaysOnly=true setting requires sample=true. Default limit is 256 for raw pages and 64 for
+        samples. The response schema has the raw maximum, but sampled Items never exceed 64.
+      operationId: listStations
+      parameters:
+        - $ref: '#/components/parameters/Station'
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/RawLimit'
+        - $ref: '#/components/parameters/Sample'
+        - $ref: '#/components/parameters/RelaysOnly'
+      responses:
+        '200':
+          $ref: '#/components/responses/RawPageOk'
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '429':
+          $ref: '#/components/responses/ReadLimited'
+    post:
+      tags:
+        - Lease registration
+      summary: Create, refresh, or withdraw a signed lease
+      description: >-
+        Creates, refreshes, or withdraws an independently owned lease. The complete envelope is
+        authenticated by the publisher key, with the station key additionally authenticating any
+        origin descriptor. Caster publications require a matching descriptor. Tuner Relay and Relay
+        publications use the same relay role and may omit the descriptor. No upstream endorsement is
+        required.
+
+
+        A successful mutation invalidates every pending challenge for the same lease. Creation and
+        refresh return a new challenge. Withdrawal returns 204 even when the target lease is absent.
+        Renewal is normally scheduled every 12 seconds. Leases expire after 42 seconds without an
+        accepted refresh. The next challenge expires after 15 seconds. On conflict, request a new
+        challenge and sign again. Avoid retry loops and reuse of a token after an uncertain HTTP
+        result. Admission precedes mutation, and authenticated publisher quotas apply after
+        signature verification.
+
+
+        Signing format (not JSON canonicalization): encode with .NET BinaryWriter and UTF-8. Strings
+        use a 7-bit encoded byte-length prefix followed by UTF-8 bytes. GUIDs use Guid.ToByteArray()
+        mixed-endian order. Booleans use one byte (0 or 1). Port and AvailableSlots use signed
+        little-endian Int32. Revision uses unsigned little-endian UInt64. The ordered registration
+        fields are:
+
+
+        1. Domain string `OpenWave.P2P.Radio.DirectoryRegistration.v1`.
+
+        2. Challenge.DirectoryInstance, Challenge.Nonce, Withdraw.
+
+        3. Owner.StationId, Owner.StationPublicKey, Owner.PublisherPublicKey, Owner.EndpointId,
+        Owner.Role.
+
+        4. Announcement.StationId, Announcement.PublicKey, Announcement.Name, Announcement.Host,
+        Announcement.Port, Announcement.IsRecast, Announcement.Role.
+
+        5. Announcement.AvailableSlots (-1 for null), descriptor presence boolean.
+
+        6. If present: Descriptor.StationId, Descriptor.PublicKey, Descriptor.Name,
+        Descriptor.Revision, Descriptor.Signature.
+
+
+        Sign the resulting bytes using ECDSA P-256/SHA-256 in IEEE P1363 fixed-field format, then
+        encode the 64-byte signature with canonical unpadded base64url. For the descriptor
+        signature, use the same encoding rules with domain string
+        `OpenWave.P2P.Radio.StationDescriptor.v1` followed by StationId, PublicKey, Name, and
+        Revision. Descriptor signatures use the station private key. Registration signatures use the
+        publisher private key. Neither private key belongs in any HTTP request.
+      operationId: registerStation
+      requestBody:
+        $ref: '#/components/requestBodies/SignedRegistration'
+      responses:
+        '200':
+          $ref: '#/components/responses/LeaseRefreshed'
+        '201':
+          $ref: '#/components/responses/LeaseCreated'
+        '204':
+          $ref: '#/components/responses/LeaseWithdrawn'
+        '400':
+          $ref: '#/components/responses/InvalidBody'
+        '401':
+          $ref: '#/components/responses/InvalidProof'
+        '409':
+          $ref: '#/components/responses/ChallengeConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RegistrationLimited'
+  /stations/browse:
+    get:
+      tags:
+        - Station discovery
+      summary: Browse grouped stations
+      description: >-
+        Groups active leases by full station fingerprint, selecting the newest verified origin
+        descriptor as the display-name source or a caster-first reported name with an unverified
+        suffix. Matching uses the display name, GUID (hyphenated or compact), or advertised
+        host/host:port.
+        Results sort by display name (ordinal, case-insensitive), then station GUID and public key.
+        An empty filter still returns one bounded page. Each group preserves representative
+        endpoints and flags truncation. Additional raw leases remain accessible through GET
+        /stations with a station filter.
+
+
+        Each request uses an independent live view, with no server-side browsing session. Page
+        number and limit are ASCII decimal digits. Unknown or repeated parameters, invalid numbers,
+        and invalid search text are rejected. The browse and lookup routes share a maximum of two
+        concurrent grouped reads in addition to independent query admission.
+      operationId: browseStations
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/BrowsePage'
+        - $ref: '#/components/parameters/BrowseLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/BrowseOk'
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '429':
+          $ref: '#/components/responses/GroupedReadLimited'
+  /stations/lookup:
+    get:
+      tags:
+        - Station discovery
+      summary: Look up exact station identities
+      description: Retrieves active groups by exact station fingerprints using the station index. At
+        most 16 distinct fingerprints may be supplied. A missing station is omitted rather than
+        represented as a null item or HTTP 404. Groups follow the requested fingerprint order. The
+        returned PageNumber is always 1. PageSize is the requested fingerprint count. TotalCount is
+        the found group count. Each group contains at most 32 representative listings. No cursor or
+        additional filter is supported. Unknown, repeated, or malformed parameters are rejected.
+        Shared grouped-read concurrency and query admission apply.
+      operationId: lookupStations
+      parameters:
+        - $ref: '#/components/parameters/LookupStations'
+      responses:
+        '200':
+          $ref: '#/components/responses/LookupOk'
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '429':
+          $ref: '#/components/responses/GroupedReadLimited'
+  /stations/challenge:
+    post:
+      tags:
+        - Lease registration
+      summary: Issue a registration challenge
+      description: Issues a fresh single-use 256-bit nonce scoped to the complete owner and running
+        directory instance. Owner identity and role relationship are validated, but private-key
+        possession is proven only during the signed mutation. Challenge lifetime is 15 seconds.
+        Registration IP/global quotas and challenge capacity apply.
+      operationId: issueChallenge
+      requestBody:
+        $ref: '#/components/requestBodies/ChallengeOwner'
+      responses:
+        '200':
+          $ref: '#/components/responses/ChallengeOk'
+        '400':
+          $ref: '#/components/responses/InvalidBody'
+        '401':
+          $ref: '#/components/responses/InvalidOwner'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/ChallengeLimited'
+components:
+  schemas:
+    HealthStatus:
+      type: string
+      description: Plain-text liveness response. No storage, registration, or UDP reachability
+        check.
+      const: ok
+      examples:
+        - ok
+    NonzeroGuid:
+      type: string
+      description: Nonzero GUID in hyphenated D format. Station GUIDs are derived from public keys
+        rather than assigned UUID version bits.
+      format: uuid
+      pattern: ^(?!00000000-0000-0000-0000-000000000000$)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      examples:
+        - 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+    PublicKey:
+      type: string
+      description: Canonical DER SubjectPublicKeyInfo (SPKI) for ECDSA NIST P-256, encoded as
+        unpadded base64url. Canonical encoding and curve validation occur on the server.
+      minLength: 1
+      maxLength: 256
+      pattern: ^[A-Za-z0-9_-]+$
+      examples:
+        - MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+    StationFingerprint:
+      type: string
+      description: Full lowercase hexadecimal SHA-256 digest of the canonical DER station public
+        key. Not the truncated station GUID.
+      minLength: 64
+      maxLength: 64
+      pattern: ^[0-9a-f]{64}$
+      examples:
+        - 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+    LeaseCursor:
+      type: string
+      description: 'Ordinal lease key: station fingerprint, publisher fingerprint, and nonzero
+        endpoint GUID in lowercase N format, separated by pipes. URL-encode when supplied as a query
+        value.'
+      minLength: 162
+      maxLength: 162
+      pattern: ^[0-9a-f]{64}\|[0-9a-f]{64}\|(?!0{32}$)[0-9a-f]{32}$
+      examples:
+        - 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|c05d084ca4e847d1971f95478d7d5201
+    Role:
+      type: string
+      description: Lowercase publisher role. The caster role requires the station signing key. Both
+        Tuner Relay and Relay use the relay role and require an independent publisher key.
+      enum:
+        - caster
+        - relay
+      examples:
+        - caster
+        - relay
+    StationName:
+      type: string
+      description: Nonempty display name, at most 80 UTF-16 code units. A verified origin descriptor
+        authenticates the name chosen by the station key holder.
+      minLength: 1
+      maxLength: 80
+      examples:
+        - Example Jazz
+    Signature:
+      type: string
+      description: ECDSA P-256 with SHA-256, 64-byte IEEE P1363 fixed-field concatenation (r || s),
+        canonical unpadded base64url. Not ASN.1 DER.
+      minLength: 86
+      maxLength: 86
+      pattern: ^[A-Za-z0-9_-]{85}[AQgw]$
+      examples:
+        - uPmc4ujxkEBNoP1vt3yDltblb1GMt1l5Un-uSHL7B6W-a1UlJobKQ1RYKUxDdHX0_4m3K-xcGq4eA0DOB8zthw
+    ChallengeNonce:
+      type: string
+      description: Server-issued 32-byte random nonce, canonical unpadded base64url. Single use,
+        bound to the exact owner and directory instance.
+      minLength: 43
+      maxLength: 43
+      pattern: ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+      examples:
+        - AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+    DirectoryRegistrationOwner:
+      type: object
+      description: 'Stable lease identity: full station fingerprint, full publisher fingerprint and
+        endpoint GUID. StationId must match the first 16 bytes of the SHA-256 station-key digest in
+        big-endian GUID order. A caster must use identical station and publisher keys. A relay must
+        use a distinct publisher key. EndpointId identifies a publisher session.'
+      required:
+        - StationId
+        - StationPublicKey
+        - PublisherPublicKey
+        - EndpointId
+        - Role
+      properties:
+        StationId:
+          $ref: '#/components/schemas/NonzeroGuid'
+        StationPublicKey:
+          $ref: '#/components/schemas/PublicKey'
+        PublisherPublicKey:
+          $ref: '#/components/schemas/PublicKey'
+        EndpointId:
+          $ref: '#/components/schemas/NonzeroGuid'
+        Role:
+          $ref: '#/components/schemas/Role'
+      examples:
+        - StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+          Role: caster
+    DirectoryChallenge:
+      type: object
+      description: Challenge bound to the exact owner and running directory instance. Valid for 15
+        seconds from issuance. A restart invalidates all outstanding challenges.
+      required:
+        - DirectoryInstance
+        - Nonce
+      properties:
+        DirectoryInstance:
+          $ref: '#/components/schemas/NonzeroGuid'
+        Nonce:
+          $ref: '#/components/schemas/ChallengeNonce'
+      examples:
+        - DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+          Nonce: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+    StationDescriptor:
+      type: object
+      description: Reusable origin-signed station metadata. Signature covers the domain
+        OpenWave.P2P.Radio.StationDescriptor.v1 and ordered binary fields StationId, PublicKey,
+        Name, and Revision. StationId and PublicKey must match the announcement. Revision is the
+        positive unsigned 64-bit origin audio epoch. A descriptor is not endpoint authorization.
+      required:
+        - StationId
+        - PublicKey
+        - Name
+        - Revision
+        - Signature
+      properties:
+        StationId:
+          $ref: '#/components/schemas/NonzeroGuid'
+        PublicKey:
+          $ref: '#/components/schemas/PublicKey'
+        Name:
+          $ref: '#/components/schemas/StationName'
+        Revision:
+          type: integer
+          description: Positive origin metadata revision. Preserve full unsigned 64-bit precision,
+            including values above the JavaScript safe-integer range.
+          minimum: 1
+          maximum: 18446744073709551615
+          format: uint64
+          examples:
+            - 123456789
+        Signature:
+          $ref: '#/components/schemas/Signature'
+      examples:
+        - StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          Name: Example Jazz
+          Revision: 123456789
+          Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+    StationAnnouncementInput:
+      type: object
+      description: Published endpoint announcement. StationId, PublicKey, and Role must match Owner.
+        All fields, including optional values, participate in the registration signature after
+        binding. Missing Descriptor and AvailableSlots bind as null.
+      required:
+        - StationId
+        - Name
+        - Host
+        - Port
+        - PublicKey
+        - Role
+      properties:
+        StationId:
+          $ref: '#/components/schemas/NonzeroGuid'
+        Name:
+          $ref: '#/components/schemas/StationName'
+        Host:
+          type: string
+          description: Advertised IPv4 address or DNS hostname, without whitespace, scheme, port, or
+            path. Maximum length is 253 UTF-16 code units. No IPv6 literals. No reachability probe
+            is performed.
+          minLength: 1
+          maxLength: 253
+          pattern: ^\S+$
+          examples:
+            - radio.example
+        Port:
+          type: integer
+          description: Advertised UDP port, not the HTTP service port.
+          minimum: 1
+          maximum: 65535
+          examples:
+            - 43120
+        PublicKey:
+          $ref: '#/components/schemas/PublicKey'
+        IsRecast:
+          type: boolean
+          description: Publisher-reported LIVE (false) or RECAST (true) mode. Standby remains
+            RECAST. Omission during request binding defaults to false.
+          default: false
+          examples:
+            - true
+            - false
+        Role:
+          $ref: '#/components/schemas/Role'
+        Descriptor:
+          description: Required and non-null for caster announcements. Descriptor name must equal
+            Name. Optional for relay announcements, but supplied descriptors must verify against the
+            station identity.
+          oneOf:
+            - $ref: '#/components/schemas/StationDescriptor'
+            - type: 'null'
+          examples:
+            - StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              Name: Example Jazz
+              Revision: 123456789
+              Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+            - null
+        AvailableSlots:
+          type:
+            - integer
+            - 'null'
+          description: Advisory free direct downstream slots. Zero means no reported free capacity.
+            Null or omission means unknown. Not a reachability or admission guarantee.
+          minimum: 0
+          maximum: 128
+          examples:
+            - 3
+            - 0
+            - null
+      if:
+        properties:
+          Role:
+            const: caster
+        required:
+          - Role
+      then:
+        required:
+          - Descriptor
+        properties:
+          Descriptor:
+            $ref: '#/components/schemas/StationDescriptor'
+      examples:
+        - StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          Name: Example Jazz
+          Host: radio.example
+          Port: 43120
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          IsRecast: true
+          Role: caster
+          Descriptor:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            Name: Example Jazz
+            Revision: 123456789
+            Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+          AvailableSlots: 3
+    StationAnnouncement:
+      description: Stored endpoint announcement. The response serializer includes IsRecast and
+        nullable Descriptor and AvailableSlots even when default or null. No registration signature
+        or challenge is returned.
+      allOf:
+        - $ref: '#/components/schemas/StationAnnouncementInput'
+        - required:
+            - IsRecast
+            - Descriptor
+            - AvailableSlots
+      examples:
+        - StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          Name: Example Jazz
+          Host: radio.example
+          Port: 43120
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          IsRecast: true
+          Role: caster
+          Descriptor:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            Name: Example Jazz
+            Revision: 123456789
+            Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+          AvailableSlots: 3
+    SignedStationRegistration:
+      type: object
+      description: Signed registration, renewal, or withdrawal envelope. Verification uses the exact
+        ordered binary encoding described in the registerStation operation, not a signature over the
+        JSON text. A fresh server challenge is mandatory. Missing Withdraw binds as false. Invalid
+        proof or mismatched identities are rejected.
+      required:
+        - Owner
+        - Announcement
+        - Challenge
+        - Signature
+      properties:
+        Owner:
+          $ref: '#/components/schemas/DirectoryRegistrationOwner'
+        Announcement:
+          $ref: '#/components/schemas/StationAnnouncementInput'
+        Challenge:
+          $ref: '#/components/schemas/DirectoryChallenge'
+        Withdraw:
+          type: boolean
+          description: False creates or refreshes a lease. True removes only the authenticated
+            lease, including an already absent lease.
+          default: false
+          examples:
+            - false
+            - true
+        Signature:
+          $ref: '#/components/schemas/Signature'
+      examples:
+        - Owner:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+            Role: caster
+          Announcement:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            Name: Example Jazz
+            Host: radio.example
+            Port: 43120
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            IsRecast: true
+            Role: caster
+            Descriptor:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              Name: Example Jazz
+              Revision: 123456789
+              Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+            AvailableSlots: 3
+          Challenge:
+            DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+            Nonce: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+          Withdraw: false
+          Signature: uPmc4ujxkEBNoP1vt3yDltblb1GMt1l5Un-uSHL7B6W-a1UlJobKQ1RYKUxDdHX0_4m3K-xcGq4eA0DOB8zthw
+    DirectoryRegistrationReply:
+      type: object
+      description: Successful create or refresh response. NextChallenge is non-null for both HTTP
+        200 and 201. No JSON reply is returned on withdrawal.
+      required:
+        - NextChallenge
+      properties:
+        NextChallenge:
+          $ref: '#/components/schemas/DirectoryChallenge'
+      examples:
+        - NextChallenge:
+            DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+            Nonce: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+    DirectoryListing:
+      type: object
+      description: One active independently owned lease. Owner and Announcement identities agree.
+        The directory validates the signed mutation before storage but does not expose the original
+        registration proof.
+      required:
+        - Owner
+        - Announcement
+      properties:
+        Owner:
+          $ref: '#/components/schemas/DirectoryRegistrationOwner'
+        Announcement:
+          $ref: '#/components/schemas/StationAnnouncement'
+      examples:
+        - Owner:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+            Role: caster
+          Announcement:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            Name: Example Jazz
+            Host: radio.example
+            Port: 43120
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            IsRecast: true
+            Role: caster
+            Descriptor:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              Name: Example Jazz
+              Revision: 123456789
+              Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+            AvailableSlots: 3
+    DirectoryPage:
+      type: object
+      description: Raw bounded lease page or randomized candidate sample. A null NextCursor
+        terminates raw traversal and is always returned for candidate sampling.
+      required:
+        - Items
+        - NextCursor
+      properties:
+        Items:
+          type: array
+          description: Active lease listings in ordinal key order for raw pages, or randomized
+            preference/weight order for samples.
+          items:
+            $ref: '#/components/schemas/DirectoryListing'
+          minItems: 0
+          maxItems: 256
+        NextCursor:
+          description: Last returned lease key when more raw results exist, or null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/LeaseCursor'
+            - type: 'null'
+      examples:
+        - Items:
+            - Owner:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                Role: caster
+              Announcement:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                Name: Example Jazz
+                Host: radio.example
+                Port: 43120
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                IsRecast: true
+                Role: caster
+                Descriptor:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  Name: Example Jazz
+                  Revision: 123456789
+                  Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                AvailableSlots: 3
+          NextCursor: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|c05d084ca4e847d1971f95478d7d5201
+    DirectoryStationGroup:
+      type: object
+      description: One full station fingerprint with up to 32 representative active lease listings.
+        Preserves a caster-first anchor, newest verified descriptor, and matching endpoint when
+        applicable. Remaining distinct routes favor caster listings. Preferred entries can retain
+        multiple leases for a single route.
+      required:
+        - Fingerprint
+        - Items
+        - HasMoreEndpoints
+      properties:
+        Fingerprint:
+          $ref: '#/components/schemas/StationFingerprint'
+        Items:
+          type: array
+          description: Nonempty representative lease set, bounded after endpoint selection.
+          items:
+            $ref: '#/components/schemas/DirectoryListing'
+          minItems: 1
+          maxItems: 32
+        HasMoreEndpoints:
+          type: boolean
+          description: True when additional representative listings were truncated by the group cap.
+            Additional raw leases may also exist because of route deduplication.
+          examples:
+            - false
+            - true
+      examples:
+        - Fingerprint: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+          Items:
+            - Owner:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                Role: caster
+              Announcement:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                Name: Example Jazz
+                Host: radio.example
+                Port: 43120
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                IsRecast: true
+                Role: caster
+                Descriptor:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  Name: Example Jazz
+                  Revision: 123456789
+                  Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                AvailableSlots: 3
+            - Owner:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+                EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+                Role: relay
+              Announcement:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                Name: Example Jazz
+                Host: relay.example
+                Port: 43122
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                IsRecast: true
+                Role: relay
+                Descriptor:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  Name: Example Jazz
+                  Revision: 123456789
+                  Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                AvailableSlots: 8
+          HasMoreEndpoints: false
+    DirectoryStationPage:
+      type: object
+      description: One live station-group result page. Group count equals max(0, min(PageSize,
+        TotalCount - (PageNumber - 1) × PageSize)). Separate requests do not share an atomic
+        snapshot.
+      required:
+        - Stations
+        - TotalCount
+        - PageNumber
+        - PageSize
+      properties:
+        Stations:
+          type: array
+          description: Matching station groups. Missing identities are omitted. Groups are not split
+            between pages.
+          items:
+            $ref: '#/components/schemas/DirectoryStationGroup'
+          minItems: 0
+          maxItems: 50
+        TotalCount:
+          type: integer
+          description: Number of matching active station identities before page slicing. For exact
+            lookup, number of found identities.
+          minimum: 0
+          maximum: 1000000
+          examples:
+            - 2
+        PageNumber:
+          type: integer
+          description: One-based page number. Exact lookup always returns 1.
+          minimum: 1
+          maximum: 1000000
+          examples:
+            - 1
+        PageSize:
+          type: integer
+          description: Requested browse limit or number of requested exact fingerprints.
+          minimum: 1
+          maximum: 50
+          examples:
+            - 50
+      examples:
+        - Stations:
+            - Fingerprint: bfb48b5f3c1b87ba98f2e1e38153dda5a9bcac894c1ac853459b29e58895067d
+              Items:
+                - Owner:
+                    StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                    StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                    PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                    EndpointId: b486a4ae-9b35-41ae-933f-9249ef630adb
+                    Role: caster
+                  Announcement:
+                    StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                    Name: Example Ambient
+                    Host: ambient.example
+                    Port: 43120
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                    IsRecast: true
+                    Role: caster
+                    Descriptor:
+                      StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                      PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                      Name: Example Ambient
+                      Revision: 123456789
+                      Signature: ELB5Pz8nE5qD5dDHjB-qPChQ8RUkIDaVmp04kqPGxTd9_oJwm6Fhk9D_BFwWhF1d2pz0q7KQsv-wgaipLIUQDg
+                    AvailableSlots: null
+              HasMoreEndpoints: false
+            - Fingerprint: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+              Items:
+                - Owner:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                    Role: caster
+                  Announcement:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    Name: Example Jazz
+                    Host: radio.example
+                    Port: 43120
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    IsRecast: true
+                    Role: caster
+                    Descriptor:
+                      StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                      PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                      Name: Example Jazz
+                      Revision: 123456789
+                      Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                    AvailableSlots: 3
+                - Owner:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+                    EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+                    Role: relay
+                  Announcement:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    Name: Example Jazz
+                    Host: relay.example
+                    Port: 43122
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    IsRecast: true
+                    Role: relay
+                    Descriptor:
+                      StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                      PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                      Name: Example Jazz
+                      Revision: 123456789
+                      Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                    AvailableSlots: 8
+              HasMoreEndpoints: false
+          TotalCount: 2
+          PageNumber: 1
+          PageSize: 50
+    DirectoryLookupPage:
+      description: 'Exact lookup response: page 1, total count of found identities, page size equal
+        to number of requested distinct fingerprints. Found groups follow request order. No
+        continuation.'
+      allOf:
+        - $ref: '#/components/schemas/DirectoryStationPage'
+        - properties:
+            Stations:
+              maxItems: 16
+            TotalCount:
+              maximum: 16
+            PageNumber:
+              const: 1
+            PageSize:
+              maximum: 16
+      examples:
+        - Stations:
+            - Fingerprint: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+              Items:
+                - Owner:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                    Role: caster
+                  Announcement:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    Name: Example Jazz
+                    Host: radio.example
+                    Port: 43120
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    IsRecast: true
+                    Role: caster
+                    Descriptor:
+                      StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                      PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                      Name: Example Jazz
+                      Revision: 123456789
+                      Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                    AvailableSlots: 3
+                - Owner:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+                    EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+                    Role: relay
+                  Announcement:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    Name: Example Jazz
+                    Host: relay.example
+                    Port: 43122
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    IsRecast: true
+                    Role: relay
+                    Descriptor:
+                      StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                      PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                      Name: Example Jazz
+                      Revision: 123456789
+                      Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                    AvailableSlots: 8
+              HasMoreEndpoints: false
+          TotalCount: 1
+          PageNumber: 1
+          PageSize: 2
+  parameters:
+    Station:
+      name: station
+      in: query
+      required: false
+      description: Optional exact full station fingerprint. Empty or omitted removes the filter.
+        Required and nonempty when sample=true.
+      schema:
+        oneOf:
+          - $ref: '#/components/schemas/StationFingerprint'
+          - type: string
+            const: ''
+        examples:
+          - 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+    After:
+      name: after
+      in: query
+      required: false
+      description: Previous NextCursor for raw listing traversal. Empty or omitted starts at the
+        beginning. Nonempty values are forbidden for sample=true.
+      schema:
+        oneOf:
+          - $ref: '#/components/schemas/LeaseCursor'
+          - type: string
+            const: ''
+        examples:
+          - 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|c05d084ca4e847d1971f95478d7d5201
+    RawLimit:
+      name: limit
+      in: query
+      required: false
+      description: 'Maximum number of leases returned. Raw mode: 1–256, default 256. Sample mode:
+        1–64, default 64. ASCII decimal digits only, without signs, spaces, or decimal points.'
+      schema:
+        type: integer
+        description: Mode-dependent page or sample size.
+        minimum: 1
+        maximum: 256
+        examples:
+          - 25
+    Sample:
+      name: sample
+      in: query
+      required: false
+      description: True enables a bounded station-specific candidate sample. False selects ordinal
+        raw pagination. Values true and false are accepted case-insensitively.
+      schema:
+        type: boolean
+        description: Candidate sampling mode.
+        default: false
+        examples:
+          - false
+    RelaysOnly:
+      name: relaysOnly
+      in: query
+      required: false
+      description: True requires sample=true and retains relay listings with positive or unknown
+        available slots. Explicit zero capacity is excluded. False permits all roles.
+      schema:
+        type: boolean
+        description: Relay-only sampling filter.
+        default: false
+        examples:
+          - false
+    Search:
+      name: search
+      in: query
+      required: false
+      description: Case-insensitive substring match against display name, station GUID in D or N
+        format, host or host:port. Trimmed after validation. Empty or omitted matches all stations.
+        Maximum 256 UTF-16 code units before trimming. Unicode control characters are rejected.
+      schema:
+        type: string
+        description: Bounded search text.
+        maxLength: 256
+        pattern: ^[^\x00-\x1F\x7F-\x9F]*$
+        default: ''
+        examples:
+          - jazz
+    BrowsePage:
+      name: page
+      in: query
+      required: false
+      description: One-based page number. ASCII decimal digits only.
+      schema:
+        type: integer
+        description: Requested page.
+        minimum: 1
+        maximum: 1000000
+        default: 1
+        examples:
+          - 1
+    BrowseLimit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum station groups per page. ASCII decimal digits only.
+      schema:
+        type: integer
+        description: Requested group count.
+        minimum: 1
+        maximum: 50
+        default: 50
+        examples:
+          - 50
+    LookupStations:
+      name: stations
+      in: query
+      required: true
+      description: Comma-separated list of 1–16 distinct canonical fingerprints. No whitespace,
+        empty entries, repeated fingerprints, or additional query parameters. Only one query
+        parameter is permitted. Percent-encoded comma separators are accepted.
+      schema:
+        type: array
+        description: Exact station identities.
+        items:
+          $ref: '#/components/schemas/StationFingerprint'
+        minItems: 1
+        maxItems: 16
+        uniqueItems: true
+        examples:
+          - - 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+            - bfb48b5f3c1b87ba98f2e1e38153dda5a9bcac894c1ac853459b29e58895067d
+      style: form
+      explode: false
+  requestBodies:
+    ChallengeOwner:
+      description: Public owner identity for a fresh challenge. No secret key, password, or bearer
+        token.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryRegistrationOwner'
+    SignedRegistration:
+      description: Complete challenge-bound signed registration envelope. Maximum request body 8192
+        bytes. Example signatures use disposable documentation keys and static illustrative
+        challenges. Live submissions require a fresh challenge and newly computed signature.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SignedStationRegistration'
+          examples:
+            CasterRegistration:
+              $ref: '#/components/examples/CasterRegistration'
+            RelayRegistration:
+              $ref: '#/components/examples/RelayRegistration'
+            LeaseWithdrawal:
+              $ref: '#/components/examples/LeaseWithdrawal'
+  responses:
+    HealthOk:
+      description: Service responds to a liveness request.
+      content:
+        text/plain:
+          schema:
+            $ref: '#/components/schemas/HealthStatus'
+    FaviconNoContent:
+      description: No favicon is provided. Empty response body.
+    RawPageOk:
+      description: One bounded raw lease page or candidate sample. Empty matches return HTTP 200,
+        not 404.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryPage'
+          examples:
+            RawFirstPage:
+              $ref: '#/components/examples/RawFirstPage'
+            RawFinalPage:
+              $ref: '#/components/examples/RawFinalPage'
+            CandidateSample:
+              $ref: '#/components/examples/CandidateSample'
+            EmptyRawPage:
+              $ref: '#/components/examples/EmptyRawPage'
+    BrowseOk:
+      description: One bounded live page of station groups. An out-of-range page or unmatched search
+        returns an empty Stations array.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryStationPage'
+          examples:
+            BrowseMatches:
+              $ref: '#/components/examples/BrowseMatches'
+            BrowseNoMatches:
+              $ref: '#/components/examples/BrowseNoMatches'
+    LookupOk:
+      description: Exact lookup of active station groups. Absent stations are omitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryLookupPage'
+          examples:
+            LookupPartialMatch:
+              $ref: '#/components/examples/LookupPartialMatch'
+            LookupNoMatches:
+              $ref: '#/components/examples/LookupNoMatches'
+    ChallengeOk:
+      description: 'Fresh owner-bound challenge. Lifetime: 15 seconds.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryChallenge'
+    LeaseRefreshed:
+      description: Existing unexpired lease refreshed. The returned next challenge replaces all
+        outstanding challenges for the lease.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryRegistrationReply'
+    LeaseCreated:
+      description: Lease created or recreated after expiration, withdrawal, or restart. No separate
+        resource URL or Location header is provided.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DirectoryRegistrationReply'
+    LeaseWithdrawn:
+      description: Authenticated lease removed, or already absent. No body and no next challenge.
+    InvalidQuery:
+      description: Invalid query parameter, duplicate recognized parameter, or incompatible
+        combination. Empty response body.
+    InvalidBody:
+      description: Invalid or missing JSON body, JSON binding failure, or other bad request.
+        Framework-generated error bodies are not a stable JSON contract.
+    InvalidOwner:
+      description: Invalid owner identity, endpoint GUID, key encoding, role, or key relationship.
+        Empty response body.
+    InvalidProof:
+      description: Invalid registration owner, challenge shape, announcement, descriptor or
+        publisher signature. Empty response body.
+    ChallengeConflict:
+      description: Challenge expired, consumed, unknown, bound to a different owner or directory
+        instance, or invalidated by a concurrent accepted mutation. Empty response body.
+    PayloadTooLarge:
+      description: Request body exceeds the Kestrel 8192-byte limit. Framework or ingress rejection.
+        No stable error body is specified.
+    UnsupportedMediaType:
+      description: Request body does not use a supported JSON content type. Framework rejection. No
+        stable error body is specified.
+    ReadLimited:
+      description: Independent query admission limit or tracked-client capacity exhausted. Empty
+        response body. No Retry-After header is generated by Discovery.
+    GroupedReadLimited:
+      description: Query admission limit, tracked-client capacity, or shared two-request
+        grouped-read concurrency limit exhausted. Empty response body. No Retry-After header is
+        generated by Discovery.
+    ChallengeLimited:
+      description: Registration IP/global admission or outstanding challenge capacity exhausted.
+        Empty response body. No Retry-After header is generated by Discovery.
+    RegistrationLimited:
+      description: Registration IP/global or authenticated publisher admission, tracking capacity,
+        or lease storage capacity exhausted. Empty response body. No Retry-After header is generated
+        by Discovery.
+  examples:
+    RawFirstPage:
+      summary: Raw page with continuation
+      description: Example for limit=1 with another active lease after the returned key.
+      value:
+        Items:
+          - Owner:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+              Role: caster
+            Announcement:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              Name: Example Jazz
+              Host: radio.example
+              Port: 43120
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              IsRecast: true
+              Role: caster
+              Descriptor:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                Name: Example Jazz
+                Revision: 123456789
+                Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+              AvailableSlots: 3
+        NextCursor: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38|c05d084ca4e847d1971f95478d7d5201
+    RawFinalPage:
+      summary: Final raw page
+      description: Example for limit=1 and after set to the preceding page cursor.
+      value:
+        Items:
+          - Owner:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+              EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+              Role: relay
+            Announcement:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              Name: Example Jazz
+              Host: relay.example
+              Port: 43122
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              IsRecast: true
+              Role: relay
+              Descriptor:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                Name: Example Jazz
+                Revision: 123456789
+                Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+              AvailableSlots: 8
+        NextCursor: null
+    CandidateSample:
+      summary: Station candidate sample
+      description: Example for sample=true, station set to the example Jazz fingerprint,
+        relaysOnly=false. NextCursor is null.
+      value:
+        Items:
+          - Owner:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+              EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+              Role: relay
+            Announcement:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              Name: Example Jazz
+              Host: relay.example
+              Port: 43122
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              IsRecast: true
+              Role: relay
+              Descriptor:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                Name: Example Jazz
+                Revision: 123456789
+                Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+              AvailableSlots: 8
+          - Owner:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+              Role: caster
+            Announcement:
+              StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+              Name: Example Jazz
+              Host: radio.example
+              Port: 43120
+              PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+              IsRecast: true
+              Role: caster
+              Descriptor:
+                StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                Name: Example Jazz
+                Revision: 123456789
+                Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+              AvailableSlots: 3
+        NextCursor: null
+    EmptyRawPage:
+      summary: No active leases
+      description: No matching active lease or no entries after the supplied cursor.
+      value:
+        Items: []
+        NextCursor: null
+    BrowseMatches:
+      summary: Matching station groups
+      description: Two matching stations for an empty search and page=1, limit=50, in display-name
+        order.
+      value:
+        Stations:
+          - Fingerprint: bfb48b5f3c1b87ba98f2e1e38153dda5a9bcac894c1ac853459b29e58895067d
+            Items:
+              - Owner:
+                  StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                  StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                  PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                  EndpointId: b486a4ae-9b35-41ae-933f-9249ef630adb
+                  Role: caster
+                Announcement:
+                  StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                  Name: Example Ambient
+                  Host: ambient.example
+                  Port: 43120
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                  IsRecast: true
+                  Role: caster
+                  Descriptor:
+                    StationId: bfb48b5f-3c1b-87ba-98f2-e1e38153dda5
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFj4JeCQS4fF6SrRd__3lfLvj9Y9Zn7-wOJ-ZpTFRRfs6HBDcvIEYoGyqbSm_oqFBJdtXyPXIJuYZTr8nf-DjLw
+                    Name: Example Ambient
+                    Revision: 123456789
+                    Signature: ELB5Pz8nE5qD5dDHjB-qPChQ8RUkIDaVmp04kqPGxTd9_oJwm6Fhk9D_BFwWhF1d2pz0q7KQsv-wgaipLIUQDg
+                  AvailableSlots: null
+            HasMoreEndpoints: false
+          - Fingerprint: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+            Items:
+              - Owner:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                  Role: caster
+                Announcement:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  Name: Example Jazz
+                  Host: radio.example
+                  Port: 43120
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  IsRecast: true
+                  Role: caster
+                  Descriptor:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    Name: Example Jazz
+                    Revision: 123456789
+                    Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                  AvailableSlots: 3
+              - Owner:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+                  EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+                  Role: relay
+                Announcement:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  Name: Example Jazz
+                  Host: relay.example
+                  Port: 43122
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  IsRecast: true
+                  Role: relay
+                  Descriptor:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    Name: Example Jazz
+                    Revision: 123456789
+                    Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                  AvailableSlots: 8
+            HasMoreEndpoints: false
+        TotalCount: 2
+        PageNumber: 1
+        PageSize: 50
+    BrowseNoMatches:
+      summary: No matching groups
+      description: Empty search result for a filter with no matching active station.
+      value:
+        Stations: []
+        TotalCount: 0
+        PageNumber: 1
+        PageSize: 50
+    LookupPartialMatch:
+      summary: Partial exact lookup
+      description: Two requested fingerprints, one found. Missing identities are omitted.
+      value:
+        Stations:
+          - Fingerprint: 084b3ceaf5ff5eb3570c0c7f65142f4b71b0780f5ecead64059be36a064dea38
+            Items:
+              - Owner:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+                  Role: caster
+                Announcement:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  Name: Example Jazz
+                  Host: radio.example
+                  Port: 43120
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  IsRecast: true
+                  Role: caster
+                  Descriptor:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    Name: Example Jazz
+                    Revision: 123456789
+                    Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                  AvailableSlots: 3
+              - Owner:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+                  EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+                  Role: relay
+                Announcement:
+                  StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                  Name: Example Jazz
+                  Host: relay.example
+                  Port: 43122
+                  PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                  IsRecast: true
+                  Role: relay
+                  Descriptor:
+                    StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+                    PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+                    Name: Example Jazz
+                    Revision: 123456789
+                    Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+                  AvailableSlots: 8
+            HasMoreEndpoints: false
+        TotalCount: 1
+        PageNumber: 1
+        PageSize: 2
+    LookupNoMatches:
+      summary: No matching identities
+      description: One requested fingerprint, no active lease.
+      value:
+        Stations: []
+        TotalCount: 0
+        PageNumber: 1
+        PageSize: 1
+    CasterRegistration:
+      summary: Create or refresh caster lease
+      description: Illustrative signed envelope. Static challenge is not usable against a running
+        directory.
+      value:
+        Owner:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+          Role: caster
+        Announcement:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          Name: Example Jazz
+          Host: radio.example
+          Port: 43120
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          IsRecast: true
+          Role: caster
+          Descriptor:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            Name: Example Jazz
+            Revision: 123456789
+            Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+          AvailableSlots: 3
+        Challenge:
+          DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+          Nonce: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        Withdraw: false
+        Signature: uPmc4ujxkEBNoP1vt3yDltblb1GMt1l5Un-uSHL7B6W-a1UlJobKQ1RYKUxDdHX0_4m3K-xcGq4eA0DOB8zthw
+    RelayRegistration:
+      summary: Create or refresh relay lease
+      description: Independent relay publisher signing the same station identity without an origin
+        descriptor or known capacity. Static challenge requires replacement and a new signature for
+        live submission.
+      value:
+        Owner:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE73hWdzZ_nSLvWxTDTJiJOpP9rMBs9vc5Yt05JOaGdtpn_TyGx-2clRUnxqR-9z4U2wn6xmPhuDjd8d5fGtUZQA
+          EndpointId: a3a1918b-2d12-4f41-9b91-5f6b3302f321
+          Role: relay
+        Announcement:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          Name: Example Jazz
+          Host: relay.example
+          Port: 43122
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          IsRecast: true
+          Role: relay
+          Descriptor: null
+          AvailableSlots: null
+        Challenge:
+          DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+          Nonce: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        Withdraw: false
+        Signature: s6Z1I9GobYKon5S8muu6Mp1IsiwRm7T-070bXCFIP7CCumPoPg0MKSYBLX4LQrU_bz-hBS_5C5f1RNhDvh7G7g
+    LeaseWithdrawal:
+      summary: Withdraw authenticated lease
+      description: Withdraw=true is part of the signed payload. Example uses the next illustrative
+        challenge from a successful registration.
+      value:
+        Owner:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          StationPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          PublisherPublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          EndpointId: c05d084c-a4e8-47d1-971f-95478d7d5201
+          Role: caster
+        Announcement:
+          StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+          Name: Example Jazz
+          Host: radio.example
+          Port: 43120
+          PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+          IsRecast: true
+          Role: caster
+          Descriptor:
+            StationId: 084b3cea-f5ff-5eb3-570c-0c7f65142f4b
+            PublicKey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh0OAe9f2EUTPK-C3kBi-gQIzaO0UMAHRuD2XGlaumFI6HbnUAdugT2KgrwhPhsDzkBF5tBT4WWc-ebCGDBZK2A
+            Name: Example Jazz
+            Revision: 123456789
+            Signature: CGmLD6RTpaDMqwzHJUFjWyPiwR_VjRwkz1OHAkBTMwYanL1Kfq8t3voWM4IaLKy8X2ws8e1QH9g-66nvtitPbQ
+          AvailableSlots: 3
+        Challenge:
+          DirectoryInstance: d6bc8740-6aa7-45bc-8ab8-907192c51101
+          Nonce: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+        Withdraw: true
+        Signature: _tXuHyaqQ8kXQPdlDc70OR9_MR8iWU4nuWVFi9IaeSgrH7dAEiK_aOQBf8ADKNRTBcckMCEHLoI3J-sWKCOHUg
