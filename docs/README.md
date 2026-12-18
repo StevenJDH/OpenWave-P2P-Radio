@@ -27,3 +27,5 @@ OpenWave P2P Radio includes a graphical Caster and Tuner, a headless Caster, a h
 | [Terraform Deployment](../Terraform/README.md) | AWS infrastructure and service administration |
 
 Developer documentation, API details, build procedures, and validation scenarios are indexed in [Technical Documentation](technical/README.md).
+
+AWS deployment guides, operational references, backup and restoration procedures, and troubleshooting information are indexed in [Terraform Documentation](../Terraform/docs/README.md).

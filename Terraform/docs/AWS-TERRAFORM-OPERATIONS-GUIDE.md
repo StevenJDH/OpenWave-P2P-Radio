@@ -4,24 +4,41 @@ Command and troubleshooting reference for the [OpenWave P2P Radio Terraform Test
 
 Run local Terraform and AWS CLI commands from the repository's `Terraform` directory in Bash unless PowerShell is specified. Run commands identified as EC2 commands in an SSH session on the instance. Substitute the configured region, ports, addresses, paths, image tags, and full station invitations in examples. The Discovery examples use the Terraform default `discovery_local_port` of `5080`, rather than the standalone application default of `5000`.
 
-## Cost of a stopped EC2 instance
+## Estimated operating costs
 
-When the EC2 instance reaches the stopped state, EC2 compute charges cease. The EBS volume remains allocated and billable. Because the deployment uses an automatically assigned public IPv4 rather than an Elastic IP, that public address is released when the instance stops. Other account resources (such as an existing Route 53 hosted zone) can continue to incur charges.
+The estimates cover the default deployment in Paris (`eu-west-3`) with a Linux On-Demand `t4g.micro` instance and an 8 GiB gp3 EBS root disk. Both tables show totals with and without the monthly Route 53 hosted zone fee. When Route 53 DNS is enabled, Terraform adds records to an existing public hosted zone without creating another one. All amounts are in USD for a 24-hour day or a 30-day month (720 hours). Totals are rounded after adding the individual charges.
 
-Illustrative Paris-region estimate: approximately $0.0928 per GiB-month for gp3 storage. At 8 GiB, that is `8 × $0.0928 = $0.7424` per 30-day month, or about `$0.0247` per day. This historical estimate is based on a third-party regional price listing and has not been refreshed for this revision. It is not a guaranteed AWS quote.
+### Running instance
+
+While the instance runs, EC2 compute and the automatically assigned public IPv4 address cost a combined $0.0144 per hour. The root disk remains billable for as long as it is provisioned.
+
+| Resource while EC2 is running | Approx. cost per day | Approx. cost per 30-day month | Notes |
+| --- | ---: | ---: | --- |
+| EC2 compute (`t4g.micro`) | $0.226 | $6.77 | Linux On-Demand at $0.0094 per hour. |
+| 8 GiB gp3 EBS root disk | $0.025 | $0.74 | Based on a historical rate of $0.0928 per GiB-month. |
+| Automatically assigned public IPv4 | $0.120 | $3.60 | $0.005 per hour while allocated. |
+| One Standard SSM `SecureString` | $0.00 | $0.00 | Assumes standard throughput and the default AWS-managed KMS key. |
+| Existing Route 53 hosted zone | $0.017 | $0.50 | Billed monthly without daily proration for each of the first 25 hosted zones. |
+| Total without the hosted zone fee | $0.370 | $11.11 | Compute, storage, and public IPv4. |
+| Total with the hosted zone fee | $0.387 | $11.61 | Includes one hosted zone. |
+
+### Stopped instance
+
+When the instance stops, compute charges end and AWS releases the automatically assigned public IPv4 address. The root disk and any existing hosted zone remain billable.
 
 | Resource while EC2 is stopped | Approx. cost per day | Approx. cost per 30-day month | Notes |
 | --- | ---: | ---: | --- |
 | EC2 compute | $0.00 | $0.00 | Charges resume when started. |
 | 8 GiB gp3 EBS root disk | $0.025 | $0.74 | Disk remains provisioned. |
-| Automatically assigned public IPv4 | $0.00 | $0.00 | Released on stop; no Elastic IP allocated. |
-| One Standard SSM `SecureString` | $0.00 | $0.00 | Assumes standard throughput and default AWS-managed KMS key. |
-| Existing Route 53 hosted zone | $0.017 equivalent | $0.50 | Monthly charge, not a daily-prorated invoice; first 25 zones tier. |
-| Disk + one hosted zone | $0.041 equivalent | $1.24 | Excludes additional AWS usage and taxes. |
+| Automatically assigned public IPv4 | $0.00 | $0.00 | Released on stop. No Elastic IP is allocated. |
+| One Standard SSM `SecureString` | $0.00 | $0.00 | Assumes standard throughput and the default AWS-managed KMS key. |
+| Existing Route 53 hosted zone | $0.017 | $0.50 | Billed monthly without daily proration for each of the first 25 hosted zones. |
+| Total without the hosted zone fee | $0.025 | $0.74 | Storage only. |
+| Total with the hosted zone fee | $0.041 | $1.24 | Includes one hosted zone. |
 
-If the hosted zone already exists independently of OpenWave P2P Radio, the incremental stopped-instance storage cost is roughly $0.74/month. Budget separately for Route 53 DNS queries, any EBS snapshots, domain renewal, VAT/taxes, and other resources in the account. AWS credits or free-tier eligibility can change the actual invoice.
+### Intermittent use and additional charges
 
-Pricing references: [AWS EC2 stop/start billing](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html), [AWS EBS pricing](https://aws.amazon.com/ebs/pricing/), [Paris gp3 rate reference](https://aws-pricing.com/eu-west-3.html), [Route 53 pricing](https://aws.amazon.com/route53/pricing/), [SSM pricing](https://aws.amazon.com/systems-manager/pricing/), [AWS Cost Explorer](https://console.aws.amazon.com/costmanagement/home#/cost-explorer).
+For intermittent use, the estimated 30-day cost is `$0.7424 + ($0.0144 × running hours)` without the hosted zone fee or `$1.2424 + ($0.0144 × running hours)` with it. Keeping the instance stopped for the full month saves about $10.37 in compute and public IPv4 charges. Outbound audio from Caster and Relay can incur data transfer charges. The estimates exclude data transfer, Route 53 DNS queries, EBS snapshots, extra provisioned IOPS or throughput, domain renewals, and taxes. AWS credits and Free Tier eligibility may reduce the final bill. See [Official References and Pricing Notes](#official-references-and-pricing-notes) for pricing sources.
 
 ## Terraform deployment and management
 
@@ -524,7 +541,7 @@ After explicit startup, the service is enabled at boot and restarts on failure. 
 | `/var/lib/openwave/caster-data` | Private, persistent identity data; container `/data` (read-write, non-root UID, mode 0700). |
 | `/var/lib/openwave/caster-data/OpenWave P2P Radio/headless-caster-identity.txt` | Private station signing key. Never print it, include it in invitations, or store it with music. |
 
-Media and both Caster and Relay signing identities survive container removal and EC2 stop/start, but not replacement or destruction of the root disk. Keep secure backups of both private identity directories. Verify disk usage with `df -h` and `sudo docker system df` before uploading a large collection. The 8 GiB default is a minimal test disk; consider a larger `root_volume_gb` and possibly `t4g.small` if CPU credits or memory become constrained while encoding audio. Larger storage or instances incur additional charges. The [Cost Reference](#cost-of-a-stopped-ec2-instance) assumes an 8 GiB disk and does not account for a larger deployment. See [Backup and Restoration on AWS](AWS-BACKUP-RESTORE.md) for the backup procedure.
+Media and both Caster and Relay signing identities survive container removal and EC2 stop/start, but not replacement or destruction of the root disk. Keep secure backups of both private identity directories. Verify disk usage with `df -h` and `sudo docker system df` before uploading a large collection. The 8 GiB default is a minimal test disk; consider a larger `root_volume_gb` and possibly `t4g.small` if CPU credits or memory become constrained while encoding audio. Larger disks and instances cost more. See [Backup and Restoration on AWS](AWS-BACKUP-RESTORE.md) for the backup procedure.
 
 ## Private GHCR image authentication
 
@@ -540,12 +557,7 @@ Create the parameter in region `eu-west-3` (or the actual deployment region):
 | Encryption | AWS-managed `alias/aws/ssm` |
 | Value | GitHub classic personal access token with `read:packages` and access to the private packages. |
 
-In the Git-ignored `Terraform/terraform.tfvars`, supply the GHCR username and parameter name, not the token:
-
-```hcl
-ghcr_username            = "GitHubUser"
-ghcr_token_ssm_parameter = "/openwave/ghcr/token"
-```
+Set `ghcr_username` and `ghcr_token_ssm_parameter` in the Git-ignored `Terraform/terraform.tfvars` as shown in the [Important Configuration Reference](#important-configuration-reference). Keep the token itself in SSM Parameter Store.
 
 | Command (on EC2) | Purpose |
 | --- | --- |
@@ -598,12 +610,15 @@ See [Optional Private GHCR Images](../README.md#optional-private-ghcr-images) fo
 
 - [Amazon EC2 instance lifecycle and stopped-instance charging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html)
 - [Amazon EC2 public IPv4 changes on stop/start](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ec2-instance-stop-start-works.html)
+- [Amazon EC2 On-Demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
+- [Amazon VPC pricing](https://aws.amazon.com/vpc/pricing/)
+- [Paris t4g.micro indicative rate (third party)](https://aws-pricing.com/t4g.micro.html)
 - [Amazon EBS pricing](https://aws.amazon.com/ebs/pricing/)
 - [Amazon Route 53 pricing](https://aws.amazon.com/route53/pricing/)
 - [AWS Systems Manager Parameter Store pricing](https://aws.amazon.com/systems-manager/pricing/)
-- [Microsoft `icacls` reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls)
+- [Microsoft icacls reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls)
 - [OpenSSH key-based authentication for Windows](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement)
 - [AWS Cost Explorer](https://console.aws.amazon.com/costmanagement/home#/cost-explorer)
 - [Paris gp3 indicative rate (third party)](https://aws-pricing.com/eu-west-3.html)
 
-Scope note: The cost figures are approximations for an 8 GiB gp3 root disk and one hosted zone. Check the [AWS Pricing Calculator](https://calculator.aws/) and billing console for current regional pricing, applicable currency, credits, taxes, and usage. The documentation here describes the deployment commands and configuration, not a guarantee of uptime, reachability or production security.
+Check the [AWS Pricing Calculator](https://calculator.aws/) for current regional rates and the AWS billing console for actual charges. The documentation here describes the deployment commands and configuration, not a guarantee of uptime, reachability or production security.
