@@ -18,6 +18,7 @@
         <ProjectReference Include="../OpenWave.Logging/OpenWave.Logging.csproj" />
         <ProjectReference Include="../OpenWave.Network/OpenWave.Network.csproj" />
         <ProjectReference Include="../OpenWave.Persistence/OpenWave.Persistence.csproj" />
+        <InternalsVisibleTo Include="OpenWave.Tests" />
     </ItemGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">

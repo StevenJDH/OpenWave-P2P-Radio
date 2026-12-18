@@ -47,6 +47,7 @@
       <ProjectReference Include="../OpenWave.Audio/OpenWave.Audio.csproj" />
       <ProjectReference Include="../OpenWave.Network/OpenWave.Network.csproj" />
       <ProjectReference Include="../OpenWave.Recording/OpenWave.Recording.csproj" />
+      <InternalsVisibleTo Include="OpenWave.Tests" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -29,6 +29,10 @@ The repository uses Microsoft.Testing.Platform through `global.json`. Test files
 
 Tests exercise policy and loopback behavior but do not replace hardware, public NAT, actual deployment, or Native AOT execution.
 
+### Code coverage
+
+In Visual Studio, select `Test` > `Analyze Code Coverage for All Tests`. The tests run against the application assemblies, so the report groups coverage by project. Verify that Desktop (`openwave-p2p-radio.dll`) and Discovery (`openwave-discovery.dll`) appear in the results. The report should exclude `OpenWave.Tests.dll`.
+
 ## Desktop and platform integration
 
 | Scenario | Expected result |

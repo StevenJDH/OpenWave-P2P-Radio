@@ -2,6 +2,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../OpenWave.Protocol/OpenWave.Protocol.csproj" />
+        <InternalsVisibleTo Include="OpenWave.Tests" />
     </ItemGroup>
     
 </Project>

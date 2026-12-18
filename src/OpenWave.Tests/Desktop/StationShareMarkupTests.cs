@@ -16,21 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using System.Reflection;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Protocol.Identity;
 using Xunit;
-
-// Test-only sharing metadata. Repository identity intentionally comes from the caller.
-[assembly: AssemblyMetadata("ShareLandingPath", "listen/")]
-[assembly: AssemblyMetadata("ShareLogoAssetPath", "site/assets/openwave-radio-tower.svg")]
-[assembly: AssemblyMetadata("ShareButtonAssetPath", "site/assets/openwave-listen.svg")]
-[assembly: AssemblyMetadata("ShareButton2AssetPath", "site/assets/openwave-listen-st.svg")]
-[assembly: AssemblyMetadata("ShareBannerButtonAssetPath", "site/assets/openwave-listen-banner.svg")]
-[assembly: AssemblyMetadata("ShareBanner2ButtonAssetPath", "site/assets/openwave-listen-banner-st.svg")]
-[assembly: AssemblyMetadata("ShareCompactButtonAssetPath", "site/assets/openwave-listen-compact.svg")]
-[assembly: AssemblyMetadata("ShareCompact2ButtonAssetPath", "site/assets/openwave-listen-compact-st.svg")]
-[assembly: AssemblyMetadata("ShareAssetBranch", "main")]
 
 namespace OpenWave.Tests.Desktop;
 
@@ -47,7 +35,7 @@ public sealed class StationShareMarkupTests
     public void SharingUsesExplicitRepositoryUrl()
     {
         const string repository = "https://github.com/ExampleOrg/OtherRadio";
-        var links = StationShareLinks.FromAssembly(typeof(StationShareMarkupTests).Assembly, repository);
+        var links = StationShareLinks.FromAssembly(typeof(StationShareLinks).Assembly, repository);
 
         Assert.Equal(repository, links.RepositoryUrl);
         Assert.Equal("https://exampleorg.github.io/OtherRadio/listen/", links.LandingPageUrl);
