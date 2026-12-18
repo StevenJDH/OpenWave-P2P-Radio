@@ -1,20 +1,20 @@
 name: gh-pages
 
 on:
-  # push:
-  #   branches:
-  #     - main
-  #   paths:
-  #     - 'site/**'
-  #     - '!site/.gitignore'
-  #     - '.github/workflows/gh-pages.yml'
-  # pull_request:
-  #   branches:
-  #     - main
-  #   paths:
-  #     - 'site/**'
-  #     - '!site/.gitignore'
-  #     - '.github/workflows/gh-pages.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - '!site/.gitignore'
+      - '.github/workflows/gh-pages.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - '!site/.gitignore'
+      - '.github/workflows/gh-pages.yml'
   workflow_dispatch:
     inputs:
       reason:
