@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Playout
+
 using System.Diagnostics;
 using Concentus;
 using OpenWave.Audio.Capture;
@@ -106,6 +109,9 @@ public sealed class AudioEngine : IAsyncDisposable
     /// Lists recording devices exposed by the active platform audio backend.
     /// </summary>
     public static Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync()
+        => GetInputDevicesAsync(CancellationToken.None);
+
+    private static Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync(CancellationToken ct)
         => Task.Run<IReadOnlyList<AudioInputDevice>>(() =>
         {
             // OwnaudioNet.GetInputDevicesAsync requires an initialized global engine.
@@ -120,11 +126,12 @@ public sealed class AudioEngine : IAsyncDisposable
                     device.DefaultSampleRate, device.MaxInputChannels))
                 .DistinctBy(device => device.DeviceId)
                 .ToArray();
-        });
+        }, ct);
 
     public async Task StartAsync(bool capture, CancellationToken ct = default,
         string? inputDeviceId = null)
     {
+        ct.ThrowIfCancellationRequested();
         InputDeviceFallbackUsed = false;
 
         var config = OwnaudioNet.CreateDefaultConfig();
@@ -157,60 +164,63 @@ public sealed class AudioEngine : IAsyncDisposable
             }
         }
 
-        AudioInputDevice? selectedInput = null;
-
         if (capture)
         {
-            // Read the selected/default device's preferred rate and channel capacity
-            // before starting audio. Enumeration does not open a capture stream.
-            try
-            {
-                var devices = await GetInputDevicesAsync();
-
-                if (!string.IsNullOrWhiteSpace(inputDeviceId))
-                {
-                    var availableId = AudioInputDeviceSelection.Resolve(inputDeviceId, devices);
-
-                    if (availableId is not null)
-                    {
-                        config.InputDeviceId = availableId;
-                    }
-                    else
-                    {
-                        InputDeviceFallbackUsed = true;
-                        Trace.TraceWarning("Selected audio input is unavailable, so the system default is being used.");
-                    }
-                }
-
-                selectedInput = devices.FirstOrDefault(device =>
-                    string.Equals(device.DeviceId, config.InputDeviceId, StringComparison.Ordinal))
-                    ?? devices.FirstOrDefault(device => device.IsDefault);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                if (!string.IsNullOrWhiteSpace(inputDeviceId))
-                {
-                    InputDeviceFallbackUsed = true;
-                }
-
-                Trace.TraceWarning($"Audio input discovery failed, so the system default is being used: {ex.Message}");
-            }
-        }
-
-        // Leave listener, local MP3 playback and recast-monitor initialization intact.
-        if (!capture)
-        {
-            _playbackConfig = config;
-            await StartConfiguredEngineAsync();
-
-            if (OperatingSystem.IsWindows())
-            {
-                _defaultOutputWatcher = WindowsDefaultOutputWatcher.TryStart(OnDefaultOutputChanged);
-            }
+            var selectedInput = await ConfigureCaptureInputAsync(config, inputDeviceId, ct);
+            await StartCaptureAsync(config, selectedInput, ct);
 
             return;
         }
 
+        _playbackConfig = config;
+        await StartConfiguredEngineAsync(config, ct);
+
+        if (OperatingSystem.IsWindows())
+        {
+            _defaultOutputWatcher = WindowsDefaultOutputWatcher.TryStart(OnDefaultOutputChanged);
+        }
+    }
+
+    private async Task<AudioInputDevice?> ConfigureCaptureInputAsync(AudioConfig config, string? inputDeviceId,
+        CancellationToken ct)
+    {
+        // Read the selected/default device's preferred rate and channel capacity
+        // before starting audio. Enumeration does not open a capture stream.
+        try
+        {
+            var devices = await GetInputDevicesAsync(ct);
+
+            if (!string.IsNullOrWhiteSpace(inputDeviceId))
+            {
+                var availableId = AudioInputDeviceSelection.Resolve(inputDeviceId, devices);
+
+                if (availableId is not null)
+                {
+                    config.InputDeviceId = availableId;
+                }
+                else
+                {
+                    InputDeviceFallbackUsed = true;
+                    Trace.TraceWarning("Selected audio input is unavailable, so the system default is being used.");
+                }
+            }
+
+            return devices.FirstOrDefault(device =>
+                string.Equals(device.DeviceId, config.InputDeviceId, StringComparison.Ordinal))
+                ?? devices.FirstOrDefault(device => device.IsDefault);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            InputDeviceFallbackUsed = !string.IsNullOrWhiteSpace(inputDeviceId);
+
+            Trace.TraceWarning($"Audio input discovery failed, so the system default is being used: {ex.Message}");
+
+            return null;
+        }
+    }
+
+    private async Task StartCaptureAsync(AudioConfig config, AudioInputDevice? selectedInput, CancellationToken ct)
+    {
         // The native device reports its preferred rate and maximum channel count,
         // not a complete matrix of formats. Probe compatible widths/rates only when
         // the backend explicitly rejects a stream configuration.
@@ -226,7 +236,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
             try
             {
-                await StartConfiguredEngineAsync();
+                await StartConfiguredEngineAsync(config, ct);
                 _captureSampleRate = format.SampleRate;
                 _requestedCaptureChannels = format.Channels;
                 Trace.TraceInformation($"Microphone capture opened: {format.Channels}ch " +
@@ -245,27 +255,32 @@ public sealed class AudioEngine : IAsyncDisposable
         throw new InvalidOperationException(
             $"No supported microphone capture format could be opened. Last error: {lastFormatError?.Message}",
             lastFormatError);
+    }
 
-        async Task StartConfiguredEngineAsync()
+    private async Task StartConfiguredEngineAsync(AudioConfig config, CancellationToken ct)
+    {
+        try
         {
-            try
-            {
-                await OwnaudioNet.InitializeAsync(config, useMockEngine: false, cancellationToken: ct);
-                OwnaudioNet.Start();
-                _started = true;
-            }
-            catch
-            {
-                // Failed candidates must not leave a partially opened global engine
-                // behind for the next attempt or a later playback session.
-                if (OwnaudioNet.IsInitialized)
-                {
-                    await OwnaudioNet.ShutdownAsync();
-                }
-
-                throw;
-            }
+            await OwnaudioNet.InitializeAsync(config, useMockEngine: false, cancellationToken: ct);
+            OwnaudioNet.Start();
+            _started = true;
         }
+        catch
+        {
+            // Failed candidates must not leave a partially opened global engine
+            // behind for the next attempt or a later playback session.
+            await ShutdownEngineAsync();
+
+            throw;
+        }
+    }
+
+    private static Task ShutdownEngineAsync()
+    {
+        // Finish releasing the shared engine even when the session has been cancelled.
+        return OwnaudioNet.IsInitialized
+            ? OwnaudioNet.ShutdownAsync(CancellationToken.None)
+            : Task.CompletedTask;
     }
 
     private static void InvalidateWindowsDeviceIds()
@@ -348,10 +363,7 @@ public sealed class AudioEngine : IAsyncDisposable
         {
             _started = false;
 
-            if (OwnaudioNet.IsInitialized)
-            {
-                await OwnaudioNet.ShutdownAsync();
-            }
+            await ShutdownEngineAsync();
 
             var (input, output) = await GetWindowsDefaultDeviceIdsAsync(ct);
 
@@ -378,10 +390,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
             try
             {
-                if (OwnaudioNet.IsInitialized)
-                {
-                    await OwnaudioNet.ShutdownAsync();
-                }
+                await ShutdownEngineAsync();
             }
             catch (Exception cleanupError)
             {
@@ -659,10 +668,7 @@ public sealed class AudioEngine : IAsyncDisposable
             _defaultOutputWatcher = null;
             _started = false;
 
-            if (OwnaudioNet.IsInitialized)
-            {
-                await OwnaudioNet.ShutdownAsync();
-            }
+            await ShutdownEngineAsync();
         }
         finally
         {

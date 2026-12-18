@@ -38,14 +38,7 @@ public static class AudioInputDeviceSelection
             return null;
         }
 
-        foreach (var device in devices)
-        {
-            if (string.Equals(device.DeviceId, preferredId, StringComparison.Ordinal))
-            {
-                return device.DeviceId;
-            }
-        }
-
-        return null;
+        return devices.FirstOrDefault(device =>
+            string.Equals(device.DeviceId, preferredId, StringComparison.Ordinal))?.DeviceId;
     }
 }

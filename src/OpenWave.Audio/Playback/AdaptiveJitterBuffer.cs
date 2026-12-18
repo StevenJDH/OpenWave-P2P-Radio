@@ -17,6 +17,9 @@
  */
 
 
+
+// Ignore Spelling: Playout
+
 using OpenWave.Protocol.Wire;
 
 namespace OpenWave.Audio.Playback;
@@ -35,7 +38,7 @@ public sealed class AdaptiveJitterBuffer(int initialFrames = 6)
 {
     private const int MaxFrames = 64;
     private readonly Dictionary<uint, AudioFrame> _frames = [];
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private uint _next;
     private int _target = Math.Clamp(initialFrames, 3, 12);
     private int _quiet;

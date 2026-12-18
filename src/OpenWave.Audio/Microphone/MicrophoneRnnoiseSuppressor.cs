@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Rnnoise pcm
+
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -61,20 +64,7 @@ public sealed class MicrophoneRnnoiseSuppressor : IDisposable
 
         try
         {
-            if (_state == IntPtr.Zero)
-            {
-                if (RnnoiseNative.GetFrameSize() != FrameSamples)
-                {
-                    throw new InvalidOperationException("RNNoise must use 480 samples at 48 kHz.");
-                }
-
-                _state = RnnoiseNative.Create(IntPtr.Zero);
-
-                if (_state == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("RNNoise could not create its denoising state.");
-                }
-            }
+            EnsureStateInitialized();
 
             // Do not partially modify outgoing PCM if a native call fails.
             Span<short> processed = stackalloc short[AudioEngine.FrameSamples];
@@ -90,7 +80,7 @@ public sealed class MicrophoneRnnoiseSuppressor : IDisposable
                     input[index] = pcm[offset + index];
                 }
 
-                RnnoiseNative.Process(_state, output, input);
+                _ = RnnoiseNative.ProcessFrame(_state, output, input);
 
                 for (var index = 0; index < FrameSamples; index++)
                 {
@@ -154,6 +144,26 @@ public sealed class MicrophoneRnnoiseSuppressor : IDisposable
         Error = null;
     }
 
+    private void EnsureStateInitialized()
+    {
+        if (_state != IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (RnnoiseNative.GetFrameSize() != FrameSamples)
+        {
+            throw new InvalidOperationException("RNNoise must use 480 samples at 48 kHz.");
+        }
+
+        _state = RnnoiseNative.Create(IntPtr.Zero);
+
+        if (_state == IntPtr.Zero)
+        {
+            throw new InvalidOperationException("RNNoise could not create its denoising state.");
+        }
+    }
+
     private void DisposeState()
     {
         if (_state == IntPtr.Zero)
@@ -200,16 +210,5 @@ internal static partial class RnnoiseNative
 
     [LibraryImport("rnnoise", EntryPoint = "rnnoise_process_frame")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static unsafe partial float ProcessFrame(IntPtr state, float* output, float* input);
-
-    internal static unsafe void Process(IntPtr state, Span<float> output, Span<float> input)
-    {
-        fixed (float* destination = output)
-        {
-            fixed (float* source = input)
-            {
-                _ = ProcessFrame(state, destination, source);
-            }
-        }
-    }
+    internal static partial float ProcessFrame(IntPtr state, Span<float> output, ReadOnlySpan<float> input);
 }

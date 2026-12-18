@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Underrun
+
 namespace OpenWave.Audio.Capture;
 
 /// <summary>
@@ -27,7 +30,7 @@ public sealed class ClockedCaptureBuffer
     private const int OutputRate = 48_000;
     private const int Capacity = OutputRate * 4;
     private readonly float[] _ring = new float[Capacity];
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly bool _compensateClockDrift;
     private int _head;
     private int _count;
