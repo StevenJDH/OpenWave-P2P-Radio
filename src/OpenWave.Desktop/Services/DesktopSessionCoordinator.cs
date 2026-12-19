@@ -302,6 +302,16 @@ internal sealed partial class DesktopSessionCoordinator
         }
     }
 
+    private void ApplyCasterNavigationAvailability()
+    {
+        _viewModel.CanNavCaster = CanOpenCaster(_casterPortUnavailable,
+            _lockedView is not null, ReferenceEquals(_lockedView, _viewModel.Caster));
+    }
+
+    // Port ownership must not override session navigation locks.
+    internal static bool CanOpenCaster(bool portUnavailable, bool sessionLocked, bool casterSession)
+        => !portUnavailable && (!sessionLocked || casterSession);
+
     private void LockNavigation(WorkspaceViewModel view)
     {
         ShowView(view);

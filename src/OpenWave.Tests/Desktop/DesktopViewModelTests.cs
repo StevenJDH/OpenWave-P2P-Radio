@@ -16,6 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using OpenWave.Desktop.Services;
 using OpenWave.Desktop.ViewModels;
 using Xunit;
 
@@ -53,6 +54,18 @@ public sealed class DesktopViewModelTests
         Assert.True(shell.Discover.IsVisible);
         Assert.Equal(2, tunerChanges);
     }
+
+    [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, true, true, false)]
+    public void CasterMenuRespectsBothPortAndSessionRestrictions(
+        bool portUnavailable, bool sessionLocked, bool casterSession, bool expected)
+        => Assert.Equal(expected, DesktopSessionCoordinator.CanOpenCaster(
+            portUnavailable, sessionLocked, casterSession));
 
     [Fact]
     public void NavigationHintNotifiesOnlyOnRealChanges()

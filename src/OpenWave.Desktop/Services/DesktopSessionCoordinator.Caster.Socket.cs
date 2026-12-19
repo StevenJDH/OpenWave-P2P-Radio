@@ -47,10 +47,6 @@ internal sealed partial class DesktopSessionCoordinator
     private StationAnnouncement? _liveStationAnnouncement;
     private bool _liveStationAnnouncementUsesStun;
 
-    private void ApplyCasterNavigationAvailability()
-        => _viewModel.CanNavCaster = CasterNavigationPolicy.CanOpen(_casterPortUnavailable,
-            _lockedView is not null, ReferenceEquals(_lockedView, _viewModel.Caster));
-
     private void InitializeCasterPortOwnership()
     {
         if (!_persistentStunEnabled)

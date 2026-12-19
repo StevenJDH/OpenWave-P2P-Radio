@@ -17,7 +17,6 @@
  */
 
 using System.Net.Sockets;
-using OpenWave.Desktop.Infrastructure;
 using OpenWave.Network.Transport;
 using Xunit;
 
@@ -39,15 +38,4 @@ public sealed class CasterUdpSocketTests
 
         Assert.Equal(port, ((System.Net.IPEndPoint)recovered.Socket.Client.LocalEndPoint!).Port);
     }
-
-    [Theory]
-    [InlineData(false, false, false, true)]
-    [InlineData(true, false, false, false)]
-    [InlineData(false, true, false, false)]
-    [InlineData(false, true, true, true)]
-    [InlineData(true, true, true, false)]
-    public void CasterMenuRespectsBothPortAndSessionRestrictions(
-        bool portUnavailable, bool sessionLocked, bool casterSession, bool expected)
-        => Assert.Equal(expected, CasterNavigationPolicy.CanOpen(
-            portUnavailable, sessionLocked, casterSession));
 }
