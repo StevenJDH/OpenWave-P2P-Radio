@@ -172,13 +172,13 @@ internal sealed partial class DesktopSessionCoordinator
         _host.SetGateDetector(detectorDb, gateOpen);
 
         // The numerical detector readout is independent of the visual meter range.
-        var detectorLevel = detectorDb switch
+        string detectorLevel = detectorDb switch
         {
             double.NegativeInfinity => "−∞ dBFS",
             _ when double.IsFinite(detectorDb) => $"{detectorDb:F1} dBFS",
             _ => "unavailable"
         };
-        var gateState = gateOpen ? "Gate open" : "Gate closed";
+        string gateState = gateOpen ? "Gate open" : "Gate closed";
 
         _viewModel.Caster.MicrophoneNoiseGateStateText = $"{gateState} · Detector: {detectorLevel}";
     }
@@ -188,7 +188,7 @@ internal sealed partial class DesktopSessionCoordinator
         var enabled = _viewModel.Caster.NoiseSuppressionEnabled == true;
         var bypassed = _viewModel.Caster.NoiseSuppressionStrength <= 0;
         // A disabled effect or intentional 0% mix should not show a stale failure.
-        var error = isLive && enabled && !bypassed ? _audio?.NoiseSuppressionError : null;
+        string? error = isLive && enabled && !bypassed ? _audio?.NoiseSuppressionError : null;
         var hasError = error is { Length: > 0 };
 
         _viewModel.Caster.MicrophoneNoiseSuppressionStateText = (enabled, bypassed, isLive, hasError) switch

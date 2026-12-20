@@ -51,7 +51,7 @@ internal static class DirectoryBrowseQuery
             return false;
         }
 
-        var raw = parameters["stations"].ToString();
+        string raw = parameters["stations"].ToString();
 
         if (raw.Length > DirectoryBrowseLimits.MaximumLookupStations * 65 - 1)
         {

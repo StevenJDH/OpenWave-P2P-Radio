@@ -394,14 +394,14 @@ internal static partial class UrlSchemeRegistration
 
     private static void RegisterLinux()
     {
-        var desktop = ApplicationPaths.DesktopLinuxEntryFile;
+        string desktop = ApplicationPaths.DesktopLinuxEntryFile;
 
         if (File.Exists(desktop) && !IsManagedDesktopEntry(desktop))
         {
             throw new IOException($"An unmanaged desktop entry already uses the {ProductName} URL handler filename.");
         }
 
-        var previous = QueryLinuxDefault();
+        string previous = QueryLinuxDefault();
 
         if (!string.IsNullOrWhiteSpace(previous) && previous != DesktopId)
         {
@@ -424,7 +424,7 @@ internal static partial class UrlSchemeRegistration
     {
         if (QueryLinuxDefault() == DesktopId)
         {
-            var previous = ReadPrevious("linux");
+            string? previous = ReadPrevious("linux");
 
             if (!string.IsNullOrWhiteSpace(previous) && previous != DesktopId)
             {
@@ -436,7 +436,7 @@ internal static partial class UrlSchemeRegistration
             }
         }
 
-        var desktop = ApplicationPaths.DesktopLinuxEntryFile;
+        string desktop = ApplicationPaths.DesktopLinuxEntryFile;
 
         if (File.Exists(desktop) && IsManagedDesktopEntry(desktop))
         {
@@ -449,9 +449,9 @@ internal static partial class UrlSchemeRegistration
     private static void RemoveLinuxDefaults()
     {
         // The desktop environment can write defaults in desktop-specific mimeapps.list files.
-        var config = ApplicationPaths.DesktopLinuxConfigDirectory;
+        string config = ApplicationPaths.DesktopLinuxConfigDirectory;
         var files = new List<string> { Path.Combine(config, "mimeapps.list") };
-        var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        string? desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
 
         if (!string.IsNullOrWhiteSpace(desktop))
         {
@@ -480,12 +480,12 @@ internal static partial class UrlSchemeRegistration
         }
 
         var lines = File.ReadAllLines(file).ToList();
-        var section = string.Empty;
+        string section = string.Empty;
         var changed = false;
 
         for (var i = 0; i < lines.Count; i++)
         {
-            var item = lines[i].Trim();
+            string item = lines[i].Trim();
 
             if (item.StartsWith('[') && item.EndsWith(']'))
             {
@@ -584,7 +584,7 @@ internal static partial class UrlSchemeRegistration
             return null;
         }
 
-        var executable = Environment.ProcessPath;
+        string? executable = Environment.ProcessPath;
 
         if (executable is null)
         {
@@ -610,10 +610,10 @@ internal static partial class UrlSchemeRegistration
     [SupportedOSPlatform("macos")]
     private static void RegisterMac()
     {
-        var bundle = FindMacBundle() ?? throw new InvalidOperationException(
+        string bundle = FindMacBundle() ?? throw new InvalidOperationException(
             $"On macOS, launch {ProductName} from the packaged .app bundle to register openwave:// links.");
         // The release workflow declares CFBundleURLTypes before signing the bundle.
-        var previous = MacLaunchServices.GetDefault();
+        string? previous = MacLaunchServices.GetDefault();
 
         if (!string.IsNullOrWhiteSpace(previous) && previous != MacBundleId)
         {
@@ -632,7 +632,7 @@ internal static partial class UrlSchemeRegistration
     [SupportedOSPlatform("macos")]
     private static void UnregisterMac()
     {
-        var bundle = FindMacBundle() ?? throw new InvalidOperationException(
+        string bundle = FindMacBundle() ?? throw new InvalidOperationException(
             $"On macOS, launch {ProductName} from the packaged .app bundle to unregister openwave:// links.");
 
         if (MacLaunchServices.GetDefault() != MacBundleId)
@@ -640,7 +640,7 @@ internal static partial class UrlSchemeRegistration
             return;
         }
 
-        var previous = ReadPrevious("mac");
+        string? previous = ReadPrevious("mac");
 
         if (!string.IsNullOrWhiteSpace(previous) && previous != MacBundleId)
         {
@@ -664,7 +664,7 @@ internal static partial class UrlSchemeRegistration
 
     private static void SavePrevious(string platform, string value)
     {
-        var path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
+        string path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, value);
@@ -672,14 +672,14 @@ internal static partial class UrlSchemeRegistration
 
     private static string? ReadPrevious(string platform)
     {
-        var path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
+        string path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
 
         return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
     }
 
     private static void ClearPrevious(string platform)
     {
-        var path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
+        string path = ApplicationPaths.GetDesktopUrlHandlerStateFile(platform);
 
         if (File.Exists(path))
         {

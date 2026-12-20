@@ -82,7 +82,7 @@ public sealed class RecordingTrackTimeline
         // Title/artist are already resolved and cleaned by the origin. Apply exactly
         // the album presentation policy used by Tuner NOW PLAYING. Do not retain
         // an album value that the UI hides as a duplicate of title or artist.
-        var album = AudioTrackMetadataReader.ShouldDisplayAlbum(
+        string? album = AudioTrackMetadataReader.ShouldDisplayAlbum(
             track.Title, track.Artist, track.Album) ? track.Album : null;
 
         _tracks.Add(new RecordingTrack(

@@ -32,7 +32,7 @@ internal static class DiscoveryRequestLogging
 
     internal static async Task InvokeAsync(HttpContext context, RequestDelegate next, DiscoveryLog log)
     {
-        var route = Route(context);
+        string route = Route(context);
         var details = new DirectoryOperationDetails();
 
         context.Features.Set(details);
@@ -62,7 +62,7 @@ internal static class DiscoveryRequestLogging
         {
             // Never claim a successful HTTP response when writing it failed, even if the lease committed.
             var status = failure is null ? context.Response.StatusCode : (int?)null;
-            var outcome = failure ?? $"HTTP {status}";
+            string outcome = failure ?? $"HTTP {status}";
 
             if (failure is not null && context.Response.HasStarted)
             {
@@ -76,7 +76,7 @@ internal static class DiscoveryRequestLogging
     private static string Route(HttpContext context)
     {
         // Use the matched route, not user-supplied paths, hosts or query strings.
-        var pattern = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+        string? pattern = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
 
         return (context.Request.Method, pattern) switch
         {

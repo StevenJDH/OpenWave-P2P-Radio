@@ -69,7 +69,7 @@ internal sealed class DesktopPreferencesStore
         {
             System.Diagnostics.Trace.TraceWarning($"OpenWave settings are invalid: {ex.Message}");
 
-            var backupPath = TryBackUpInvalidFile();
+            string? backupPath = TryBackUpInvalidFile();
 
             // Never replace a damaged file when its original contents could not be kept.
             _saveBlocked = backupPath is null;
@@ -94,7 +94,7 @@ internal sealed class DesktopPreferencesStore
 
     private string? TryBackUpInvalidFile()
     {
-        var backupPath = $"{_path}.invalid-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bak";
+        string backupPath = $"{_path}.invalid-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bak";
 
         try
         {
@@ -127,7 +127,7 @@ internal sealed class DesktopPreferencesStore
             throw new IOException("Preferences will not overwrite an unreadable file without a backup.");
         }
 
-        var json = JsonSerializer.Serialize(preferences,
+        string json = JsonSerializer.Serialize(preferences,
             DesktopPreferencesJsonContext.Default.DesktopPreferences);
 
         AtomicFileStorage.WriteAllBytes(_path, Encoding.UTF8.GetBytes(json));

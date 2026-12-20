@@ -69,7 +69,7 @@ public sealed class HeadlessCommandTests
     public async Task InvalidRelayInvitationPrintsOneUsageLine()
     {
         var result = await RunAsync("openwave-relay", "--invite", "invalid");
-        var usage = Assert.Single(result.Text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries),
+        string usage = Assert.Single(result.Text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries),
             line => line.Contains("--invite", StringComparison.Ordinal));
 
         Assert.Equal(2, result.ExitCode);
@@ -82,7 +82,7 @@ public sealed class HeadlessCommandTests
     public async Task InvalidRelayConfigurationExitsBeforeJoining(string option, string value)
     {
         using var station = StationIdentity.Create();
-        var invite = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invite = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
         var result = await RunAsync("openwave-relay", "--invite", invite, "--host", "127.0.0.1", option, value);
 
         Assert.Equal(1, result.ExitCode);
@@ -92,7 +92,7 @@ public sealed class HeadlessCommandTests
     private static async Task<(int ExitCode, string Text)> RunAsync(string application, params string[] arguments)
     {
         // Use the test output's dependency graph, which supplies the shared ASP.NET Core framework.
-        var tests = Path.Combine(AppContext.BaseDirectory, typeof(HeadlessCommandTests).Assembly.GetName().Name!);
+        string tests = Path.Combine(AppContext.BaseDirectory, typeof(HeadlessCommandTests).Assembly.GetName().Name!);
         var command = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             UseShellExecute = false,

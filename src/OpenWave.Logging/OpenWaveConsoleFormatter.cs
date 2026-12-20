@@ -67,7 +67,7 @@ public sealed class OpenWaveConsoleFormatter : ConsoleFormatter
     public override void Write<TState>(in LogEntry<TState> logEntry, IExternalScopeProvider? scopeProvider,
         TextWriter textWriter)
     {
-        var message = logEntry.Formatter(logEntry.State, logEntry.Exception);
+        string message = logEntry.Formatter(logEntry.State, logEntry.Exception);
 
         if (string.IsNullOrEmpty(message) && logEntry.Exception is null)
         {
@@ -75,7 +75,7 @@ public sealed class OpenWaveConsoleFormatter : ConsoleFormatter
         }
 
         var ownCategory = logEntry.Category.StartsWith(_profile.CategoryPrefix, StringComparison.Ordinal);
-        var category = ownCategory ? logEntry.Category[_profile.CategoryPrefix.Length..] : logEntry.Category;
+        string category = ownCategory ? logEntry.Category[_profile.CategoryPrefix.Length..] : logEntry.Category;
         var builder = new StringBuilder();
 
         builder.Append(DateTimeOffset.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))

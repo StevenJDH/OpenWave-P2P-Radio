@@ -164,7 +164,7 @@ internal sealed partial class RelayLog(ILoggerFactory factory)
     {
         if (current is not null)
         {
-            var operation = previous is null ? "Connected to" : "Parent changed to";
+            string operation = previous is null ? "Connected to" : "Parent changed to";
 
             if (reverseUplink)
             {

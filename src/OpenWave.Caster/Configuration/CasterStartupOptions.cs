@@ -58,10 +58,10 @@ public sealed record CasterStartupOptions
     public static CasterStartupOptions Parse(string[] args)
     {
         var options = ParseArguments(args);
-        var source = Get(options, "--source") ?? throw new ArgumentException("--source is required.");
-        var uplinkHost = OptionalHost(Get(options, "--uplink-host") ?? Environment.GetEnvironmentVariable("OPENWAVE_REVERSE_UPLINK_HOST"), "--uplink-host");
-        var stunHost = OptionalHost(Get(options, "--stun-host") ?? Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST"), "--stun-host");
-        var advertisedPort = Get(options, "--advertised-port");
+        string source = Get(options, "--source") ?? throw new ArgumentException("--source is required.");
+        string? uplinkHost = OptionalHost(Get(options, "--uplink-host") ?? Environment.GetEnvironmentVariable("OPENWAVE_REVERSE_UPLINK_HOST"), "--uplink-host");
+        string? stunHost = OptionalHost(Get(options, "--stun-host") ?? Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST"), "--stun-host");
+        string? advertisedPort = Get(options, "--advertised-port");
 
         return new CasterStartupOptions
         {
@@ -94,10 +94,10 @@ public sealed record CasterStartupOptions
 
         for (var index = 0; index < args.Length; index++)
         {
-            var argument = args[index];
+            string argument = args[index];
             var equal = argument.IndexOf('=');
-            var name = equal < 0 ? argument : argument[..equal];
-            var value = ReadArgumentValue(args, ref index, name, equal);
+            string name = equal < 0 ? argument : argument[..equal];
+            string? value = ReadArgumentValue(args, ref index, name, equal);
 
             if (!values.TryAdd(name, value))
             {
@@ -125,7 +125,7 @@ public sealed record CasterStartupOptions
             throw new ArgumentException($"Unknown option: {name}.");
         }
 
-        var value = equal >= 0 ? args[index][(equal + 1)..] :
+        string? value = equal >= 0 ? args[index][(equal + 1)..] :
             index + 1 < args.Length ? args[++index] : null;
 
         if (string.IsNullOrWhiteSpace(value) || (equal < 0 && value.StartsWith("--", StringComparison.Ordinal)))
@@ -146,7 +146,7 @@ public sealed record CasterStartupOptions
             return RecastSourceKind.Folder;
         }
 
-        var extension = Path.GetExtension(source);
+        string extension = Path.GetExtension(source);
 
         return extension.Equals(".m3u", StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".m3u8", StringComparison.OrdinalIgnoreCase)
@@ -155,7 +155,7 @@ public sealed record CasterStartupOptions
 
     private static string NormalizeName(string? name)
     {
-        var value = string.IsNullOrWhiteSpace(name) ? "OpenWave Station" : name.Trim();
+        string value = string.IsNullOrWhiteSpace(name) ? "OpenWave Station" : name.Trim();
 
         return value[..Math.Min(value.Length, 80)];
     }

@@ -56,7 +56,7 @@ public sealed class StationShareMarkupTests
     public void HtmlCompactStylesUseExpectedImageAndSameGateway(int styleValue, string asset)
     {
         var invite = MakeInvite();
-        var html = StationShareMarkup.HtmlCompact(invite, "My station", Links,
+        string html = StationShareMarkup.HtmlCompact(invite, "My station", Links,
             (CompactHtmlShareStyle)styleValue);
 
         Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/" + asset, html);
@@ -68,7 +68,7 @@ public sealed class StationShareMarkupTests
     public void GithubPagesUrlUsesFragmentAndEncodedInvitation()
     {
         var invite = MakeInvite();
-        var url = StationShareMarkup.LandingUrl(invite, "My station", Links);
+        string url = StationShareMarkup.LandingUrl(invite, "My station", Links);
 
         Assert.StartsWith("https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", url);
         Assert.Contains(Uri.EscapeDataString(invite.ToUri().ToString()), url);
@@ -78,7 +78,7 @@ public sealed class StationShareMarkupTests
     [Fact]
     public void MarkdownUsesHttpsImageAndLandingPage()
     {
-        var markdown = StationShareMarkup.Markdown(MakeInvite(), "Radio", Links);
+        string markdown = StationShareMarkup.Markdown(MakeInvite(), "Radio", Links);
 
         Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/site/assets/openwave-listen.svg", markdown);
         Assert.Contains("](https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", markdown);
@@ -95,7 +95,7 @@ public sealed class StationShareMarkupTests
     public void MarkdownStyleUsesExpectedImageAndSameGateway(int styleValue, string asset)
     {
         var invite = MakeInvite();
-        var markup = StationShareMarkup.Markdown(invite, "My station", Links, (MarkdownShareStyle)styleValue);
+        string markup = StationShareMarkup.Markdown(invite, "My station", Links, (MarkdownShareStyle)styleValue);
 
         Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/" + asset, markup);
         Assert.Contains(StationShareMarkup.LandingUrl(invite, "My station", Links), markup);
@@ -116,14 +116,14 @@ public sealed class StationShareMarkupTests
     public void HtmlStylesEscapeNamesAndUseHttpsLandingPage(bool card)
     {
         var invite = MakeInvite();
-        var name = "Radio <hello> & \"friends\"";
-        var html = card ? StationShareMarkup.HtmlCard(invite, name, Links) :
+        string name = "Radio <hello> & \"friends\"";
+        string html = card ? StationShareMarkup.HtmlCard(invite, name, Links) :
             StationShareMarkup.HtmlCompact(invite, name, Links);
 
         Assert.Contains("https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", html);
         Assert.Contains("&amp;name=", html);
 
-        var image = card ? "site/assets/openwave-radio-tower.svg" : "site/assets/openwave-listen-compact.svg";
+        string image = card ? "site/assets/openwave-radio-tower.svg" : "site/assets/openwave-listen-compact.svg";
 
         Assert.Contains($"raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/{image}", html);
         Assert.Contains("Download the application", html);
@@ -147,7 +147,7 @@ public sealed class StationShareMarkupTests
     [Fact]
     public void HtmlStationCardIncludesInlinePlayIcon()
     {
-        var html = StationShareMarkup.HtmlCard(MakeInvite(), "Radio", Links);
+        string html = StationShareMarkup.HtmlCard(MakeInvite(), "Radio", Links);
 
         Assert.Contains("<svg xmlns=\"http://www.w3.org/2000/svg\"", html);
         Assert.Contains("M6 3.5 L20 12 L6 20.5 Z", html);

@@ -102,7 +102,7 @@ internal sealed partial class DesktopSessionCoordinator
             Volatile.Write(ref _recastRepeatEnabled, _viewModel.Caster.RepeatRecast == true ? 1 : 0);
         }
 
-        var inputDeviceId = recast ? null :
+        string? inputDeviceId = recast ? null :
             (_viewModel.Caster.SelectedInputDevice as CasterInputDeviceOption)?.DeviceId;
 
         await StopAsync();
@@ -171,7 +171,7 @@ internal sealed partial class DesktopSessionCoordinator
             throw;
         }
 
-        var name = GetStationName();
+        string name = GetStationName();
         var advertisedEndpoint = AdvertisedEndpoint.Select(fallbackEndpoint, mappedEndpoint);
         var announcement = new StationAnnouncement(_identity.StationId, name,
             advertisedEndpoint.Host, advertisedEndpoint.Port, _identity.PublicKey, recast, "caster");
@@ -228,7 +228,7 @@ internal sealed partial class DesktopSessionCoordinator
     private Task<RecastPlaylist> CreateRecastPlaylistAsync()
     {
         var mode = (RecastSourceKind)_viewModel.Caster.RecastSourceIndex;
-        var path = _viewModel.Caster.RecastPath?.Trim();
+        string? path = _viewModel.Caster.RecastPath?.Trim();
 
         return Task.Run(() => RecastPlaylist.LoadForBroadcast(path, mode));
     }
@@ -246,7 +246,7 @@ internal sealed partial class DesktopSessionCoordinator
         {
             // A file picker is not a session transition. Do not disable the entire UI.
             var revision = _viewModel.Caster.RecastSourceRevision;
-            var path = await _host.PickAudioSourceAsync(
+            string? path = await _host.PickAudioSourceAsync(
                 (RecastSourceKind)_viewModel.Caster.RecastSourceIndex, "Choose an OpenWave recast source");
 
             if (path is not null && !_closing &&
@@ -269,7 +269,7 @@ internal sealed partial class DesktopSessionCoordinator
     private async Task OnPreviewRecast()
     {
         var revision = _viewModel.Caster.RecastSourceRevision;
-        var path = _viewModel.Caster.RecastPath;
+        string? path = _viewModel.Caster.RecastPath;
         bool IsCurrentSource() => !_closing && revision == _viewModel.Caster.RecastSourceRevision &&
             string.Equals(path, _viewModel.Caster.RecastPath, StringComparison.Ordinal);
 
@@ -289,7 +289,7 @@ internal sealed partial class DesktopSessionCoordinator
                 return;
             }
 
-            var preview = string.Join(" · ", playlist.Entries.Take(3)
+            string preview = string.Join(" · ", playlist.Entries.Take(3)
                 .Select(track => track.PlaylistTitle ?? Path.GetFileName(track.Path)));
 
             _viewModel.Caster.RecastQueueInfoText = $"{playlist.Count} audio track(s): {preview}{(playlist.Count > 3 ? " · …" : string.Empty)}";
@@ -467,11 +467,11 @@ internal sealed partial class DesktopSessionCoordinator
         // Optional STUN mapping discovery on the actual Caster UDP socket.
         // Do not advertise the mapping unless the operator explicitly opts in.
         System.Net.IPEndPoint? mappedEndpoint = null;
-        var stunHost = _network.StunHost;
+        string? stunHost = _network.StunHost;
 
         if (!string.IsNullOrWhiteSpace(stunHost))
         {
-            var server = $"{stunHost.Trim()}:{_network.StunPort}";
+            string server = $"{stunHost.Trim()}:{_network.StunPort}";
             var advertise = _network.AdvertiseStun;
 
             SetStunIndicator(ConnectivityState.Pending, "Checking mapping", $"STUN server: {server}\nProbing the Caster UDP socket.");
@@ -501,7 +501,7 @@ internal sealed partial class DesktopSessionCoordinator
                         }
                     }
 
-                    var detail = useMapping
+                    string detail = useMapping
                         ? "Selected for the Caster invitation and directory registration (if enabled)."
                         : advertise
                             ? "Not advertised because the STUN address is not publicly routable."
@@ -535,18 +535,18 @@ internal sealed partial class DesktopSessionCoordinator
     {
         // Reverse uplink is opt-in and independent of STUN/direct listeners.
         // It runs throughout the live/recast session without delaying audio startup.
-        var reverseHost = _network.ReverseUplinkHost;
+        string? reverseHost = _network.ReverseUplinkHost;
 
         if (!string.IsNullOrWhiteSpace(reverseHost))
         {
-            var configuredReversePort = _network.ReverseUplinkPort
+            string configuredReversePort = _network.ReverseUplinkPort
                 ?? RadioNodeLimits.DefaultRelayPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             if (int.TryParse(configuredReversePort, out var reversePort) &&
                 reversePort is >= 1 and <= 65535)
             {
                 var casterNode = _node!;
-                var targetHost = reverseHost.Trim();
+                string targetHost = reverseHost.Trim();
 
                 _reverseUplinkTarget = $"{targetHost}:{reversePort}";
                 SetReverseUplinkIndicator(ConnectivityState.Pending, "Connecting to relay",

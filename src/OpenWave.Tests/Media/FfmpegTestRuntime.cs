@@ -30,7 +30,7 @@ internal static class FfmpegTestRuntime
         var ct = TestContext.Current.CancellationToken;
 
         await RequireFfmpegAsync(ct);
-        var path = Path.Combine(root, "Artist - Opening.wav");
+        string path = Path.Combine(root, "Artist - Opening.wav");
         var info = new RecordingInfo(Guid.NewGuid(), "Test", DateTimeOffset.UtcNow, RecordingSource.Caster, false);
         await using var recorder = AudioRecorder.Start(path, info);
         var tone = Tone();

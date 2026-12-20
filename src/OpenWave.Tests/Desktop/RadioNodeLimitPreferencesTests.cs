@@ -90,13 +90,13 @@ public sealed class RadioNodeLimitPreferencesTests
     [Fact]
     public void ExistingSettingsWithoutNewFieldsLoadDefaultsAndNewValuesRoundTrip()
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"OpenWave-Limits-{Guid.NewGuid():N}");
+        string folder = Path.Combine(Path.GetTempPath(), $"OpenWave-Limits-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(folder);
 
         try
         {
-            var path = Path.Combine(folder, "settings.json");
+            string path = Path.Combine(folder, "settings.json");
 
             File.WriteAllText(path, "{\"tunerRelayMaxPeers\":5}");
 

@@ -82,7 +82,7 @@ internal sealed class FavoriteStationStore
             throw new ArgumentException("Invalid or excessive favorite stations.", nameof(favorites));
         }
 
-        var json = JsonSerializer.Serialize(entries,
+        string json = JsonSerializer.Serialize(entries,
             FavoriteStationsJsonContext.Default.FavoriteStationArray);
 
         AtomicFileStorage.WriteAllBytes(_path, Encoding.UTF8.GetBytes(json));

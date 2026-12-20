@@ -31,7 +31,7 @@ public static class StationBrowseFilter
     {
         ArgumentNullException.ThrowIfNull(stations);
 
-        var query = searchText?.Trim() ?? string.Empty;
+        string query = searchText?.Trim() ?? string.Empty;
         var matching = stations.Where(station => Matches(station, query))
             .OrderBy(station => station.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(station => station.StationId)

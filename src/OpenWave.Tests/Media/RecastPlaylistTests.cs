@@ -26,7 +26,7 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void FolderLoadsMp3FilesInStableOrder()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
@@ -48,7 +48,7 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void FolderAcceptsMixedFormatsAndIgnoresUnsupportedFiles()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
@@ -72,13 +72,13 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void M3uLoadsRelativeTracksAndSkipsMetadata()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
-            var first = CreateFile(folder, "one.mp3");
-            var second = CreateFile(folder, "two.mp3");
-            var m3u = Path.Combine(folder, "station.m3u8");
+            string first = CreateFile(folder, "one.mp3");
+            string second = CreateFile(folder, "two.mp3");
+            string m3u = Path.Combine(folder, "station.m3u8");
 
             File.WriteAllLines(m3u, ["#EXTM3U", "#EXTINF:10,One", "one.mp3", "", "two.mp3"]);
 
@@ -97,14 +97,14 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void PlaylistAcceptsMixedFormats()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
-            var aac = CreateFile(folder, "first.m4a");
-            var wave = CreateFile(folder, "second.wav");
-            var flac = CreateFile(folder, "third.flac");
-            var m3u = Path.Combine(folder, "station.m3u");
+            string aac = CreateFile(folder, "first.m4a");
+            string wave = CreateFile(folder, "second.wav");
+            string flac = CreateFile(folder, "third.flac");
+            string m3u = Path.Combine(folder, "station.m3u");
 
             File.WriteAllLines(m3u, ["first.m4a", "second.wav", "third.flac"]);
             Assert.Equal(new[] { aac, wave, flac },
@@ -119,12 +119,12 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void M3uExtendedDescriptionsFollowOccurrencesEvenForTheSameFile()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
-            var file = CreateFile(folder, "repeat.flac");
-            var playlistPath = Path.Combine(folder, "station.m3u8");
+            string file = CreateFile(folder, "repeat.flac");
+            string playlistPath = Path.Combine(folder, "station.m3u8");
 
             File.WriteAllLines(playlistPath,
                 ["#EXTM3U", "#EXTINF:60,First - Introduction", "repeat.flac",
@@ -146,7 +146,7 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void ShufflingPreservesTracksAndDoesNotMutateTheSource()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
@@ -171,11 +171,11 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void MissingM3uTrackIsRejectedBeforeOfflinePlaybackStarts()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
-            var m3u = Path.Combine(folder, "missing.m3u");
+            string m3u = Path.Combine(folder, "missing.m3u");
 
             File.WriteAllText(m3u, "missing.mp3\n");
             Assert.Throws<FileNotFoundException>(() =>
@@ -193,11 +193,11 @@ public sealed class RecastPlaylistTests
     [InlineData("track.flac")]
     public void SingleAudioFileSupportsNewFormats(string name)
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
-            var path = CreateFile(folder, name);
+            string path = CreateFile(folder, name);
 
             Assert.Equal(path, Assert.Single(RecastPlaylist.Load(path,
                 RecastSourceKind.SingleAudioFile).Tracks));
@@ -211,7 +211,7 @@ public sealed class RecastPlaylistTests
     [Fact]
     public void EmptyFolderCannotStartOfflinePlayback()
     {
-        var folder = NewTestFolder();
+        string folder = NewTestFolder();
 
         try
         {
@@ -226,7 +226,7 @@ public sealed class RecastPlaylistTests
 
     private static string NewTestFolder()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "OpenWave-tests", Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "OpenWave-tests", Guid.NewGuid().ToString("N"));
 
         Directory.CreateDirectory(folder);
 
@@ -235,7 +235,7 @@ public sealed class RecastPlaylistTests
 
     private static string CreateFile(string folder, string name)
     {
-        var path = Path.Combine(folder, name);
+        string path = Path.Combine(folder, name);
 
         File.WriteAllBytes(path, [0]);
 

@@ -28,11 +28,11 @@ public sealed class AtomicFileStorageTests
     [Fact]
     public void SaveReplacesExistingFileAndLeavesNoTemporaryFile()
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var path = Path.Combine(folder, "settings.json");
+            string path = Path.Combine(folder, "settings.json");
 
             AtomicFileStorage.WriteAllBytes(path, Encoding.UTF8.GetBytes("old"));
             AtomicFileStorage.WriteAllBytes(path, Encoding.UTF8.GetBytes("new"));
@@ -48,11 +48,11 @@ public sealed class AtomicFileStorageTests
     [Fact]
     public void SaveWithoutOverwritePreservesExistingFileAndCleansTemporaryFile()
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var path = Path.Combine(folder, "identity.txt");
+            string path = Path.Combine(folder, "identity.txt");
 
             AtomicFileStorage.WriteAllBytes(path, Encoding.UTF8.GetBytes("original"));
             Assert.Throws<IOException>(() => AtomicFileStorage.WriteAllBytes(path,
@@ -69,11 +69,11 @@ public sealed class AtomicFileStorageTests
     [Fact]
     public async Task AsyncSaveReplacesExistingFileWithoutLeavingTemporaryFiles()
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var path = Path.Combine(folder, "recording.mp3.openwave.json");
+            string path = Path.Combine(folder, "recording.mp3.openwave.json");
 
             await AtomicFileStorage.WriteAllBytesAsync(path, Encoding.UTF8.GetBytes("one"),
                 TestContext.Current.CancellationToken);
@@ -91,15 +91,15 @@ public sealed class AtomicFileStorageTests
     [Fact]
     public void StartupCleanupOnlyDeletesOldMatchingTemporaryFiles()
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var path = Path.Combine(folder, "favorites.json");
-            var stale = $"{path}.{Guid.NewGuid():N}.tmp";
-            var fixedName = $"{path}.tmp";
-            var recent = $"{path}.{Guid.NewGuid():N}.tmp";
-            var unrelated = Path.Combine(folder, "unrelated.tmp");
+            string path = Path.Combine(folder, "favorites.json");
+            string stale = $"{path}.{Guid.NewGuid():N}.tmp";
+            string fixedName = $"{path}.tmp";
+            string recent = $"{path}.{Guid.NewGuid():N}.tmp";
+            string unrelated = Path.Combine(folder, "unrelated.tmp");
 
             foreach (var file in new[] { stale, fixedName, recent, unrelated })
             {
@@ -124,13 +124,13 @@ public sealed class AtomicFileStorageTests
     [Fact]
     public void RecordingStartupCleanupLeavesCompletedFilesAndRecentWritesIntact()
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var final = Path.Combine(folder, "20261125-233000-Caster.mp3.openwave.json");
-            var stale = $"{final}.{Guid.NewGuid():N}.tmp";
-            var recent = $"{final}.{Guid.NewGuid():N}.tmp";
+            string final = Path.Combine(folder, "20261125-233000-Caster.mp3.openwave.json");
+            string stale = $"{final}.{Guid.NewGuid():N}.tmp";
+            string recent = $"{final}.{Guid.NewGuid():N}.tmp";
 
             File.WriteAllText(final, "valid metadata");
             File.WriteAllText(stale, "unfinished");
@@ -153,12 +153,12 @@ public sealed class AtomicFileStorageTests
     [InlineData(".flac")]
     public void RecordingCleanupRecognizesNewFormatMetadata(string extension)
     {
-        var folder = CreateFolder();
+        string folder = CreateFolder();
 
         try
         {
-            var path = Path.Combine(folder, $"recording{extension}.openwave.json");
-            var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+            string path = Path.Combine(folder, $"recording{extension}.openwave.json");
+            string temp = $"{path}.{Guid.NewGuid():N}.tmp";
 
             File.WriteAllText(temp, "incomplete");
             File.SetLastWriteTimeUtc(temp, DateTime.UtcNow.AddMinutes(-15));
@@ -173,7 +173,7 @@ public sealed class AtomicFileStorageTests
 
     private static string CreateFolder()
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"openwave-atomic-{Guid.NewGuid():N}");
+        string folder = Path.Combine(Path.GetTempPath(), $"openwave-atomic-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(folder);
 

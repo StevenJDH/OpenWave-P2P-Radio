@@ -55,9 +55,9 @@ public static class FfmpegRuntime
     internal static (string Path, bool IsSystem) Resolve(
         string applicationDirectory, FfmpegPlatform platform, string? searchPath)
     {
-        var extension = platform == FfmpegPlatform.Windows ? ".exe" : string.Empty;
-        var name = $"openwave-ffmpeg{extension}";
-        var bundled = platform == FfmpegPlatform.MacOS && GetMacBundleContents(applicationDirectory) is { } contents
+        string extension = platform == FfmpegPlatform.Windows ? ".exe" : string.Empty;
+        string name = $"openwave-ffmpeg{extension}";
+        string bundled = platform == FfmpegPlatform.MacOS && GetMacBundleContents(applicationDirectory) is { } contents
             ? Path.Combine(contents, "Helpers", name)
             : Path.Combine(applicationDirectory, "FFmpeg", name);
 

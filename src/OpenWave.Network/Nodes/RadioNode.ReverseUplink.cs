@@ -306,7 +306,7 @@ public sealed partial class RadioNode
     private async Task HandleReverseProofAsync(ReverseUplinkFrame frame, byte[] packet,
         IPEndPoint remote, CancellationToken ct)
     {
-        var key = remote.ToString();
+        string key = remote.ToString();
         var duplicate = false;
 
         lock (_stateLock)

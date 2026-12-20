@@ -33,11 +33,11 @@ public static class AtomicFileStorage
     public static void WriteAllBytes(string path, ReadOnlySpan<byte> contents,
         bool overwrite = true, UnixFileMode? unixMode = null)
     {
-        var fullPath = Path.GetFullPath(path);
+        string fullPath = Path.GetFullPath(path);
 
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
-        var temporary = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        string temporary = $"{fullPath}.{Guid.NewGuid():N}.tmp";
 
         try
         {
@@ -60,11 +60,11 @@ public static class AtomicFileStorage
     {
         ct.ThrowIfCancellationRequested();
 
-        var fullPath = Path.GetFullPath(path);
+        string fullPath = Path.GetFullPath(path);
 
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
-        var temporary = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        string temporary = $"{fullPath}.{Guid.NewGuid():N}.tmp";
 
         try
         {
@@ -107,8 +107,8 @@ public static class AtomicFileStorage
     /// </summary>
     public static void CleanupStaleTemporaryFilesForTarget(string targetPath)
     {
-        var fullPath = Path.GetFullPath(targetPath);
-        var name = Path.GetFileName(fullPath);
+        string fullPath = Path.GetFullPath(targetPath);
+        string name = Path.GetFileName(fullPath);
 
         CleanupStaleTemporaryFilesInDirectory(Path.GetDirectoryName(fullPath)!, candidate =>
             candidate == $"{name}.tmp" || HasUniqueTemporaryName(candidate, name));
@@ -165,7 +165,7 @@ public static class AtomicFileStorage
 
     private static bool HasUniqueTemporaryName(string candidate, string name)
     {
-        var prefix = $"{name}.";
+        string prefix = $"{name}.";
 
         return candidate.Length == prefix.Length + 36 &&
             candidate.StartsWith(prefix, StringComparison.Ordinal) &&

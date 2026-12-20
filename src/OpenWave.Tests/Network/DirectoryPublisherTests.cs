@@ -17,8 +17,8 @@
  */
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using OpenWave.Discovery.Registration;
@@ -167,6 +167,7 @@ public sealed class DirectoryPublisherTests
 
         await Assert.ThrowsAsync<HttpRequestException>(() => publisher.PublishAsync(Listing(origin), () => true, ct));
         Assert.Single(directory.Directory.ListPage().Items);
+
         await publisher.WithdrawAsync(ct);
         Assert.Empty(directory.Directory.ListPage().Items);
     }
@@ -174,6 +175,7 @@ public sealed class DirectoryPublisherTests
     private sealed class RegistrationFaultHandler(DirectoryTestHandler inner, bool failChallenge) : DelegatingHandler(inner)
     {
         private bool _loseSubmission = !failChallenge;
+
         internal int Requests { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -215,14 +217,14 @@ public sealed class DirectoryPublisherTests
     [Fact]
     public void SeparatePublisherKeysPersistAndStoredStationIdIsDerivedFromSigningKey()
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"OpenWave-DirectoryTests-{Guid.NewGuid():N}");
+        string folder = Path.Combine(Path.GetTempPath(), $"OpenWave-DirectoryTests-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(folder);
 
         try
         {
-            var stationPath = Path.Combine(folder, "station.txt");
-            var relayPath = Path.Combine(folder, "relay.txt");
+            string stationPath = Path.Combine(folder, "station.txt");
+            string relayPath = Path.Combine(folder, "relay.txt");
             using var original = StationIdentity.Create();
 
             File.WriteAllLines(stationPath, [Guid.NewGuid().ToString("D"), Convert.ToBase64String(original.ExportPrivateKey())]);
@@ -241,7 +243,6 @@ public sealed class DirectoryPublisherTests
             Directory.Delete(folder, recursive: true);
         }
     }
-
 }
 
 internal sealed class DirectoryTestHandler : HttpMessageHandler

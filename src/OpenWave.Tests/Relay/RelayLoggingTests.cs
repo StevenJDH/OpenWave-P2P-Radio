@@ -136,7 +136,7 @@ public sealed class RelayLoggingTests
         Assert.Empty(provider.Output);
         monitor.Observe(connected, true, listing);
 
-        var connectionMessage = reverse
+        string connectionMessage = reverse
             ? "Connected - authenticated reverse uplink from 127.0.0.1:43120"
             : "Connected to 127.0.0.1:43120";
 
@@ -144,7 +144,7 @@ public sealed class RelayLoggingTests
             provider.Output, StringComparison.Ordinal);
         Assert.Contains("INFO [Station] Verified audio received", provider.Output, StringComparison.Ordinal);
 
-        var initial = provider.Output;
+        string initial = provider.Output;
 
         monitor.Observe(connected, true, listing);
         Assert.Equal(initial, provider.Output);
@@ -156,7 +156,7 @@ public sealed class RelayLoggingTests
         Assert.Contains(nextAction, provider.Output, StringComparison.Ordinal);
         Assert.Contains("Verified audio unavailable", provider.Output, StringComparison.Ordinal);
 
-        var lost = provider.Output;
+        string lost = provider.Output;
 
         monitor.Observe(waiting, false, listing);
         Assert.Equal(lost, provider.Output);

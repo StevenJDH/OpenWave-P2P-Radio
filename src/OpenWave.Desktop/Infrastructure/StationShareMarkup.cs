@@ -65,11 +65,11 @@ internal sealed record StationShareLinks(
                 nameof(repositoryUrl));
         }
 
-        var owner = segments[0];
-        var name = segments[1];
+        string owner = segments[0];
+        string name = segments[1];
         // Static hosting follows the standard GitHub Pages project-site convention.
-        var pages = $"https://{owner.ToLowerInvariant()}.github.io/{name}/";
-        var raw = $"https://raw.githubusercontent.com/{owner}/{name}/{PathPart(branch)}/";
+        string pages = $"https://{owner.ToLowerInvariant()}.github.io/{name}/";
+        string raw = $"https://raw.githubusercontent.com/{owner}/{name}/{PathPart(branch)}/";
 
         return new StationShareLinks(repository.GetLeftPart(UriPartial.Path).TrimEnd('/'),
             pages + PathPart(landingPath), raw + PathPart(logoAssetPath),
@@ -80,7 +80,7 @@ internal sealed record StationShareLinks(
 
     private static string PathPart(string value)
     {
-        var path = value.Trim('/');
+        string path = value.Trim('/');
 
         if (path.Length == 0 || path.Split('/').Any(part => part is "." or ".." ||
             part.Length == 0 || part.Contains('?') || part.Contains('#')))
@@ -117,8 +117,8 @@ internal static class StationShareMarkup
 
     public static string LandingUrl(StationInvite invitation, string stationName, StationShareLinks links)
     {
-        var displayName = DisplayName(stationName);
-        var fragment = "#invite=" + Uri.EscapeDataString(invitation.ToUri().ToString()) +
+        string displayName = DisplayName(stationName);
+        string fragment = "#invite=" + Uri.EscapeDataString(invitation.ToUri().ToString()) +
             "&name=" + Uri.EscapeDataString(displayName);
 
         return links.LandingPageUrl + fragment;
@@ -127,8 +127,8 @@ internal static class StationShareMarkup
     public static string Markdown(StationInvite invitation, string stationName, StationShareLinks links,
         MarkdownShareStyle style = MarkdownShareStyle.Button)
     {
-        var landing = LandingUrl(invitation, stationName, links);
-        var image = style switch
+        string landing = LandingUrl(invitation, stationName, links);
+        string image = style switch
         {
             MarkdownShareStyle.Button => links.ButtonImageUrl,
             MarkdownShareStyle.Button2 => links.Button2ImageUrl,
@@ -142,10 +142,10 @@ internal static class StationShareMarkup
 
     public static string HtmlCard(StationInvite invitation, string stationName, StationShareLinks links)
     {
-        var name = WebUtility.HtmlEncode(DisplayName(stationName));
-        var landing = WebUtility.HtmlEncode(LandingUrl(invitation, stationName, links));
-        var logo = WebUtility.HtmlEncode(links.LogoImageUrl);
-        var repository = WebUtility.HtmlEncode(links.RepositoryUrl);
+        string name = WebUtility.HtmlEncode(DisplayName(stationName));
+        string landing = WebUtility.HtmlEncode(LandingUrl(invitation, stationName, links));
+        string logo = WebUtility.HtmlEncode(links.LogoImageUrl);
+        string repository = WebUtility.HtmlEncode(links.RepositoryUrl);
 
         return $"""
             <div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:560px;padding:24px;border:1px solid #303C56;border-radius:18px;background:#141E32;color:#F4F7FF;">
@@ -165,14 +165,14 @@ internal static class StationShareMarkup
     public static string HtmlCompact(StationInvite invitation, string stationName, StationShareLinks links,
         CompactHtmlShareStyle style = CompactHtmlShareStyle.Compact)
     {
-        var landing = WebUtility.HtmlEncode(LandingUrl(invitation, stationName, links));
-        var button = WebUtility.HtmlEncode(style switch
+        string landing = WebUtility.HtmlEncode(LandingUrl(invitation, stationName, links));
+        string button = WebUtility.HtmlEncode(style switch
         {
             CompactHtmlShareStyle.Compact => links.CompactButtonImageUrl,
             CompactHtmlShareStyle.Compact2 => links.Compact2ButtonImageUrl,
             _ => throw new ArgumentOutOfRangeException(nameof(style))
         });
-        var repository = WebUtility.HtmlEncode(links.RepositoryUrl);
+        string repository = WebUtility.HtmlEncode(links.RepositoryUrl);
 
         return $"""
             <div style="display:inline-block;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;">
@@ -186,7 +186,7 @@ internal static class StationShareMarkup
 
     private static string DisplayName(string value)
     {
-        var name = value.Trim();
+        string name = value.Trim();
 
         return name.Length <= 80 ? name : name[..80];
     }

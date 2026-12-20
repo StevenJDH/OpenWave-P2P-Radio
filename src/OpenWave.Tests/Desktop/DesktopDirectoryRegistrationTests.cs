@@ -212,7 +212,7 @@ public sealed class DesktopDirectoryRegistrationTests
     public void FastFailedRetryRemainsPendingUntilTheDisplayWindowExpires()
     {
         var started = Stopwatch.GetTimestamp();
-        var retryMessage = "Retrying registration with directory…";
+        string retryMessage = "Retrying registration with directory…";
         var failure = new DirectoryRegistrationStatus("Registration failed: unavailable", RegistrationVisualState.Error)
         {
             RetryStarted = started
@@ -341,7 +341,7 @@ public sealed class DesktopDirectoryRegistrationTests
             if (request.RequestUri!.AbsolutePath == "/stations")
             {
                 // Buffer without consuming the stream used by the inner test directory.
-                var json = await request.Content!.ReadAsStringAsync(ct);
+                string json = await request.Content!.ReadAsStringAsync(ct);
                 var registration = JsonSerializer.Deserialize(json, NetworkJsonContext.Default.SignedStationRegistration);
 
                 if (registration?.Withdraw == true)

@@ -49,7 +49,7 @@ public sealed class AudioTrackMetadataReaderTests
     [Fact]
     public void NoTagsUsesFileNameWithoutExposingDirectoriesOrExtensions()
     {
-        var path = Path.Combine("private", "tracks", "Quiet Night.m4a");
+        string path = Path.Combine("private", "tracks", "Quiet Night.m4a");
         var resolved = AudioTrackMetadataReader.Resolve(new RecastTrack(path), default);
 
         Assert.Equal("Quiet Night", resolved.Title);
@@ -173,7 +173,7 @@ public sealed class AudioTrackMetadataReaderTests
     [Fact]
     public void AlbumArtistTagsAreParsedFromFfmetadata()
     {
-        var raw = ";FFMETADATA1\ntitle=Song\nalbum_artist=Album Artist\nartist=Track Artist\n";
+        string raw = ";FFMETADATA1\ntitle=Song\nalbum_artist=Album Artist\nartist=Track Artist\n";
         var tags = AudioTrackMetadataReader.ParseFfmetadata(raw);
 
         Assert.Equal("Track Artist", tags.Artist);
@@ -199,7 +199,7 @@ public sealed class AudioTrackMetadataReaderTests
     [Fact]
     public void FfmetadataParserHonorsUtf8KeysAndEscapedValues()
     {
-        var raw = ";FFMETADATA1\ntitle=An\\=Evening\\; Live\nartist=Zoë\nalbum=Great\\\\Escape\n[CHAPTER]\ntitle=Not the song\n";
+        string raw = ";FFMETADATA1\ntitle=An\\=Evening\\; Live\nartist=Zoë\nalbum=Great\\\\Escape\n[CHAPTER]\ntitle=Not the song\n";
         var tags = AudioTrackMetadataReader.ParseFfmetadata(raw);
 
         Assert.Equal("An=Evening; Live", tags.Title);
@@ -210,7 +210,7 @@ public sealed class AudioTrackMetadataReaderTests
     [Fact]
     public void FfmetadataEscapedNewlineDoesNotTruncateTheTitle()
     {
-        var raw = ";FFMETADATA1\n" + "title=First" + '\\' + '\n' + "Second\n";
+        string raw = ";FFMETADATA1\n" + "title=First" + '\\' + '\n' + "Second\n";
 
         Assert.Equal("First Second", AudioTrackMetadataReader.ParseFfmetadata(raw).Title);
     }

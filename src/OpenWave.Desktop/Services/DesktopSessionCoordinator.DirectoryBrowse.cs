@@ -110,7 +110,7 @@ internal sealed partial class DesktopSessionCoordinator
             return;
         }
 
-        var url = _pendingDirectoryUrl ?? _directoryBrowseUrl;
+        string? url = _pendingDirectoryUrl ?? _directoryBrowseUrl;
 
         if (url is not null && string.Equals(url, CurrentDirectoryUrl, StringComparison.Ordinal))
         {
@@ -229,7 +229,7 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.Discover.SetLanScanStatus(null);
         RefreshStationBrowsePage();
 
-        var status = $"Cached {_stations.Stations.Count} station(s), and the directory reported {_directoryTotal} match(es).";
+        string status = $"Cached {_stations.Stations.Count} station(s), and the directory reported {_directoryTotal} match(es).";
 
         if (_directoryPage >= MaximumDirectoryBatches && _directoryTotal > _directoryPage * DirectoryBatchSize)
         {

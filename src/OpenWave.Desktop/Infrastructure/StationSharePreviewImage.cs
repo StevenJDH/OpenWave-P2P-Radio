@@ -110,7 +110,7 @@ internal static class StationSharePreviewImage
                 throw new InvalidDataException($"Unsupported sharing SVG clip path: {clip}.");
             }
 
-            var id = clip[5..^1];
+            string id = clip[5..^1];
             var shape = element.Document?.Root?.Descendants()
                 .SingleOrDefault(item => item.Name.LocalName == "clipPath" &&
                     Attribute(item, "id") == id)?.Elements().SingleOrDefault();

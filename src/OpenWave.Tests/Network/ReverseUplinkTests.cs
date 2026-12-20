@@ -94,6 +94,7 @@ public sealed class ReverseUplinkTests
         Assert.True(ReverseUplinkWire.TryDecode(packet, out var decoded));
         Assert.Equal(valid, decoded);
         Assert.False(ReverseUplinkWire.TryDecode(packet.AsSpan(0, ReverseUplinkWire.HeaderSize), out _));
+
         packet[ReverseUplinkWire.HeaderSize - 1] = (byte)counter;
         Assert.False(ReverseUplinkWire.TryDecode(packet, out _));
     }
@@ -114,6 +115,7 @@ public sealed class ReverseUplinkTests
 
         Assert.Equal(ReverseUplinkKind.Challenge, challenge.Kind);
         Assert.Equal(hello.SessionId, challenge.SessionId);
+
         var proof = challenge with { Kind = ReverseUplinkKind.Proof };
         var ready = challenge with { Kind = ReverseUplinkKind.Ready };
         var heartbeat = challenge with { Kind = ReverseUplinkKind.KeepAlive, Counter = 1 };
@@ -131,6 +133,7 @@ public sealed class ReverseUplinkTests
         await SendAsync(heartbeat with { Counter = 2 });
         Assert.Equal(ready with { Counter = 2 }, await ReceiveControlAsync(source, ct));
         Assert.True(relay.Status.Connected);
+
         await SendAsync(close with { Counter = 3 });
         await WaitUntilAsync(() => !relay.Status.Connected, ct);
 

@@ -27,8 +27,8 @@ public sealed class ApplicationPathsTests
     [Fact]
     public void DesktopPathsUseProductSpecificDirectories()
     {
-        var applicationData = Path.Combine(UserFolder(Environment.SpecialFolder.ApplicationData), "OpenWave P2P Radio");
-        var localData = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "OpenWave P2P Radio");
+        string applicationData = Path.Combine(UserFolder(Environment.SpecialFolder.ApplicationData), "OpenWave P2P Radio");
+        string localData = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "OpenWave P2P Radio");
 
         Assert.Equal(applicationData, ApplicationPaths.DesktopApplicationDataDirectory);
         Assert.Equal(localData, ApplicationPaths.LocalApplicationDataDirectory);
@@ -43,7 +43,7 @@ public sealed class ApplicationPathsTests
     [Fact]
     public void HeadlessRelaySharesLocalApplicationDataButUsesDistinctIdentity()
     {
-        var root = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "OpenWave P2P Radio");
+        string root = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "OpenWave P2P Radio");
 
         Assert.Equal(root, ApplicationPaths.LocalApplicationDataDirectory);
         Assert.Equal(Path.Combine(root, "headless-relay-publisher-identity.txt"), ApplicationPaths.RelayIdentityFile);
@@ -67,10 +67,10 @@ public sealed class ApplicationPathsTests
     [Fact]
     public void LinuxEntryUsesProductSpecificNameAndXdgPaths()
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-        var applications = Path.Combine(string.IsNullOrWhiteSpace(data) ? Path.Combine(profile, ".local", "share") : data,
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string? data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        string? config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        string applications = Path.Combine(string.IsNullOrWhiteSpace(data) ? Path.Combine(profile, ".local", "share") : data,
             "applications");
 
         Assert.Equal(applications, ApplicationPaths.DesktopLinuxApplicationsDirectory);
@@ -85,7 +85,7 @@ public sealed class ApplicationPathsTests
     [InlineData(true)]
     public void RelayIdentityStoreRespectsExplicitPath(bool headless)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"openwave-paths-{Guid.NewGuid():N}", "publisher.txt");
+        string path = Path.Combine(Path.GetTempPath(), $"openwave-paths-{Guid.NewGuid():N}", "publisher.txt");
         var store = StationIdentityStore.ForRelay(path, headless);
 
         Assert.Equal(Path.GetFullPath(path), store.Path);
@@ -94,7 +94,7 @@ public sealed class ApplicationPathsTests
 
     private static string UserFolder(Environment.SpecialFolder folder)
     {
-        var root = Environment.GetFolderPath(folder);
+        string root = Environment.GetFolderPath(folder);
 
         return string.IsNullOrWhiteSpace(root)
             ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : root;

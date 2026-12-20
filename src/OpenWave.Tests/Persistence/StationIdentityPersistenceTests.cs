@@ -26,13 +26,13 @@ public sealed class StationIdentityPersistenceTests
     [Fact]
     public void IdentityRemainsStableAfterReloadAndCanBeRegenerated()
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"openwave-identity-{Guid.NewGuid():N}");
+        string folder = Path.Combine(Path.GetTempPath(), $"openwave-identity-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(folder);
 
         try
         {
-            var path = Path.Combine(folder, "station-identity.txt");
+            string path = Path.Combine(folder, "station-identity.txt");
             var store = new StationIdentityStore(path);
             Guid originalId;
             string originalKey;

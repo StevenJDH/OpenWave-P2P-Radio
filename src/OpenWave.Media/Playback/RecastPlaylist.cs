@@ -68,7 +68,7 @@ public sealed class RecastPlaylist
             throw new ArgumentException("Select a file, folder, or playlist first.", nameof(source));
         }
 
-        var path = Path.GetFullPath(source);
+        string path = Path.GetFullPath(source);
         var tracks = kind switch
         {
             RecastSourceKind.SingleAudioFile => new[] { new RecastTrack(path) },
@@ -139,7 +139,7 @@ public sealed class RecastPlaylist
             throw new InvalidDataException("Choose an .m3u or .m3u8 playlist.");
         }
 
-        var parent = Path.GetDirectoryName(path)!;
+        string parent = Path.GetDirectoryName(path)!;
 
         return ReadM3uEntries(path, parent).Take(MaximumTracks + 1).ToArray();
     }
@@ -150,7 +150,7 @@ public sealed class RecastPlaylist
 
         foreach (var raw in File.ReadLines(path))
         {
-            var line = raw.Trim().Trim('\uFEFF');
+            string line = raw.Trim().Trim('\uFEFF');
 
             if (line.Length == 0)
             {

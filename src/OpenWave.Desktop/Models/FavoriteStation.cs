@@ -69,7 +69,7 @@ public sealed class FavoriteStation
                 continue;
             }
 
-            var endpoint = $"{invite.Host}:{invite.Port}";
+            string endpoint = $"{invite.Host}:{invite.Port}";
 
             if (seen.Add(endpoint))
             {
@@ -129,7 +129,7 @@ public sealed class FavoriteStation
                 continue;
             }
 
-            var verified = invite.ToUri().ToString();
+            string verified = invite.ToUri().ToString();
 
             if (LastVerifiedInvite == verified)
             {

@@ -42,17 +42,19 @@ public sealed class CasterSessionTests : IDisposable
     public async Task DirectoryListenerReceivesStandbyThenAudioAndTheLeaseIsWithdrawnOnStop()
     {
         var ct = TestContext.Current.CancellationToken;
-        var track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
-        var folder = _root.CreateSubdirectory("incoming").FullName;
+        string track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
+        string folder = _root.CreateSubdirectory("incoming").FullName;
         await using var directory = await LoopbackDirectory.StartAsync();
         using var messages = new HeadlessServiceLog("Registered direct endpoint");
         using var factory = LoggerFactory.Create(builder => builder.AddProvider(messages));
+
         var options = Options(folder) with
         {
             SourceKind = RecastSourceKind.Folder,
             DirectoryUrl = directory.Address,
             Repeat = true
         };
+
         var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = KeepLocalAsync };
 
         await messages.RunUntilReadyAsync(session.RunAsync, async () =>
@@ -64,6 +66,7 @@ public sealed class CasterSessionTests : IDisposable
             Assert.True(station.IsValid());
             Assert.True(station.IsRecast);
             Assert.Equal(options.StationName, station.Descriptor?.Name);
+
             await using var listener = new RadioNode(invite);
             var standby = new TaskCompletionSource<AudioFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
             var playing = new TaskCompletionSource<AudioFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -75,6 +78,7 @@ public sealed class CasterSessionTests : IDisposable
             var waiting = await standby.Task.WaitAsync(TimeSpan.FromSeconds(8), ct);
 
             Assert.True(waiting.IsRecast);
+
             File.Move(track, Path.Combine(folder, Path.GetFileName(track)));
             var audio = await playing.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
 
@@ -92,7 +96,7 @@ public sealed class CasterSessionTests : IDisposable
     public async Task ReverseUplinkDeliversRecastAudioUsingTheStoredStationIdentity()
     {
         var ct = TestContext.Current.CancellationToken;
-        var track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
+        string track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
         var options = Options(track);
         using var identity = StationIdentityStore.ForCaster(options.IdentityPath).LoadOrCreate();
         await using var relay = new RadioNode(identity.CreateInvite(options.Host, 43120), port: 0, acceptReverseUplink: true);
@@ -102,7 +106,9 @@ public sealed class CasterSessionTests : IDisposable
 
         relay.AudioReceived += frame => received.TrySetResult(frame);
         relay.Start();
+
         options = options with { UplinkHost = options.Host, UplinkPort = relay.Port, Repeat = true };
+
         var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = KeepLocalAsync };
 
         await messages.RunUntilReadyAsync(session.RunAsync, async () =>
@@ -119,8 +125,9 @@ public sealed class CasterSessionTests : IDisposable
     public async Task SingleTrackCompletesWithTheConfiguredInviteWhenStunFails()
     {
         var ct = TestContext.Current.CancellationToken;
-        var track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
+        string track = await FfmpegTestRuntime.CreateTrackAsync(_root.FullName);
         using var stun = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+
         var options = Options(track) with
         {
             AdvertisedPort = 65000,
@@ -128,14 +135,17 @@ public sealed class CasterSessionTests : IDisposable
             StunPort = ((IPEndPoint)stun.Client.LocalEndPoint!).Port,
             AdvertiseStun = true
         };
+
         using var messages = new HeadlessServiceLog("Ready");
         using var factory = LoggerFactory.Create(builder => builder.AddProvider(messages));
         StationAnnouncement? local = null;
+
         var session = new CasterSession(options, new CasterLog(factory))
         {
             AdvertiseAsync = (announcement, token, active) =>
             {
                 local = announcement();
+
                 return KeepLocalAsync(announcement, token, active);
             }
         };
@@ -149,6 +159,7 @@ public sealed class CasterSessionTests : IDisposable
         Assert.Contains(messages.Messages, text => text.StartsWith("STUN probe unavailable", StringComparison.Ordinal));
         Assert.NotNull(local);
         Assert.Equal(probe.RemoteEndPoint.Port, local.Port);
+
         var invite = local.ToInvite() with { Port = options.AdvertisedPort.Value };
 
         Assert.Contains($"Station invite: {invite.ToUri()}", messages.Messages);

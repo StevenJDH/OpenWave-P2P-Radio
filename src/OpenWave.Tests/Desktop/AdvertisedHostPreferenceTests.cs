@@ -26,7 +26,7 @@ public sealed class AdvertisedHostPreferenceTests
     [Fact]
     public void AutomaticHostIsDisplayedButNotSavedAndResetRedetectsLan()
     {
-        var lanHost = "192.168.1.25";
+        string lanHost = "192.168.1.25";
         var preference = new AdvertisedHostPreference(() => lanHost);
 
         string? displayed = null;

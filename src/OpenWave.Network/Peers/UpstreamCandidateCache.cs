@@ -94,7 +94,7 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
         bool directoryRanked = false,
         int? availableSlots = null)
     {
-        var key = endpoint.ToString();
+        string key = endpoint.ToString();
 
         if (_entries.TryGetValue(key, out var existing))
         {
@@ -238,7 +238,7 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
     {
         lock (_gate)
         {
-            var key = endpoint.ToString();
+            string key = endpoint.ToString();
 
             if (_entries.TryGetValue(key, out var entry))
             {
@@ -251,7 +251,7 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
     {
         lock (_gate)
         {
-            var key = endpoint.ToString();
+            string key = endpoint.ToString();
 
             if (!_entries.TryGetValue(key, out var entry))
             {

@@ -67,9 +67,9 @@ internal sealed partial class DesktopSessionCoordinator
             _reverseUplinkWasConnected = true;
         }
 
-        var detail = connected ? "Relay connected" :
+        string detail = connected ? "Relay connected" :
             _reverseUplinkWasConnected ? "Reconnecting" : "Connecting to relay";
-        var description = connected ? "Authenticated reverse uplink established." :
+        string description = connected ? "Authenticated reverse uplink established." :
             _reverseUplinkWasConnected ? "Connection lost. Retrying authentication." :
                 "Waiting for the authenticated reverse uplink handshake.";
 

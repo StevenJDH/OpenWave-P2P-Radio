@@ -50,7 +50,7 @@ public sealed class DiscoveryLoggingTests
 
         log.Startup("Production", ["http://localhost:5080"], true);
 
-        var output = provider.Output;
+        string output = provider.Output;
 
         Assert.Contains("INFO [Server] Listening on http://localhost:5080", output, StringComparison.Ordinal);
         Assert.Contains("INFO [Limits] Client: 321 requests/min", output, StringComparison.Ordinal);
@@ -277,7 +277,7 @@ public sealed class DiscoveryLoggingTests
     [Fact]
     public void ConsoleEscapesUntrustedTextAndIndentsContinuationLines()
     {
-        var name = LogText.Quote("Station\r\nWARN [Fake]\u001B[31m\u202E");
+        string name = LogText.Quote("Station\r\nWARN [Fake]\u001B[31m\u202E");
 
         Assert.DoesNotContain('\n', name);
         Assert.DoesNotContain('\r', name);
@@ -291,7 +291,7 @@ public sealed class DiscoveryLoggingTests
 
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: false).Write(in entry, null, writer);
 
-        var output = writer.ToString();
+        string output = writer.ToString();
 
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z INFO \[Registration\]", output);
         Assert.Equal(2, output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
@@ -318,9 +318,9 @@ public sealed class DiscoveryLoggingTests
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: true).Write(in entry, null, colored);
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: false).Write(in entry, null, plain);
 
-        var start = "\u001B[" + color.ToString(CultureInfo.InvariantCulture) + "m";
+        string start = "\u001B[" + color.ToString(CultureInfo.InvariantCulture) + "m";
         const string reset = "\u001B[39m";
-        var category = level == LogLevel.Debug ? "\u001B[94m" : "\u001B[36m";
+        string category = level == LogLevel.Debug ? "\u001B[94m" : "\u001B[36m";
 
         Assert.Contains(start + label + reset + " " + category + "[Registration]" + reset + " Event - CASTER",
             colored.ToString(), StringComparison.Ordinal);
@@ -357,13 +357,13 @@ public sealed class DiscoveryLoggingTests
     {
         using var colored = new StringWriter(CultureInfo.InvariantCulture);
         using var plain = new StringWriter(CultureInfo.InvariantCulture);
-        var message = heading + " - detail\nStation: " + LogText.Quote("Created\u001B[31m");
+        string message = heading + " - detail\nStation: " + LogText.Quote("Created\u001B[31m");
         var entry = HeadingEntry(prefix + category, heading, message);
 
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: true).Write(in entry, null, colored);
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: false).Write(in entry, null, plain);
 
-        var output = colored.ToString();
+        string output = colored.ToString();
 
         Assert.Contains($"\u001B[{categoryColor}m[{category}]\u001B[39m \u001B[95m{heading}\u001B[39m - detail",
             output, StringComparison.Ordinal);
@@ -388,7 +388,7 @@ public sealed class DiscoveryLoggingTests
             null,
             writer);
 
-        var output = writer.ToString();
+        string output = writer.ToString();
 
         Assert.Contains($"\u001B[38;2;240;140;250m{heading}\u001B[39m - detail", output, StringComparison.Ordinal);
         Assert.DoesNotContain("\u001B[95m", output, StringComparison.Ordinal);
@@ -470,7 +470,7 @@ public sealed class DiscoveryLoggingTests
 
             // Bright ANSI foreground codes are 60 greater than their normal variants.
             var expected = preferredColor % 60 == severityColor % 60 ? 94 : preferredColor;
-            var output = writer.ToString();
+            string output = writer.ToString();
 
             Assert.Contains($"\u001B[{expected}m[{category}]\u001B[39m", output, StringComparison.Ordinal);
             Assert.NotEqual(severityColor % 60, expected % 60);

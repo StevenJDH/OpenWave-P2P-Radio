@@ -43,7 +43,7 @@ internal static class FolderNotificationPolicy
                 return false;
             }
 
-            var path = Path.GetFullPath(folder);
+            string path = Path.GetFullPath(folder);
             var drive = DriveInfo.GetDrives().Where(item => Contains(item.Name, path))
                 .OrderByDescending(item => item.Name.Length).FirstOrDefault();
 
@@ -60,7 +60,7 @@ internal static class FolderNotificationPolicy
 
     private static bool Contains(string root, string path)
     {
-        var relative = Path.GetRelativePath(root, path);
+        string relative = Path.GetRelativePath(root, path);
 
         return !Path.IsPathRooted(relative) && relative != ".." &&
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);

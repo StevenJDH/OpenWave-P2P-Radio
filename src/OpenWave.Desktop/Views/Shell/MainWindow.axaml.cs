@@ -134,7 +134,7 @@ public partial class MainWindow : Window, IDesktopSessionHost
         // If closed while minimized, retain the last normal/maximized state.
         var closingState = WindowState is WindowState.Normal or WindowState.Maximized
             ? WindowState : _lastNonMinimizedWindowState;
-        var startupMode = closingState == WindowState.Maximized
+        string startupMode = closingState == WindowState.Maximized
             ? "Maximized" : "Centered";
 
         await _coordinator.ShutdownAsync(startupMode);

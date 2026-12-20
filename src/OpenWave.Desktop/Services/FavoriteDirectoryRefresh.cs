@@ -47,7 +47,7 @@ internal static class FavoriteDirectoryRefresh
     // effective destination rather than spelling, trailing slash or unused base path.
     private static string SourceKey(string? text)
     {
-        var value = text?.Trim() ?? string.Empty;
+        string value = text?.Trim() ?? string.Empty;
 
         return CanAssociate(value) ? new Uri(new Uri(value, UriKind.Absolute), "/stations/lookup").AbsoluteUri : value;
     }
@@ -62,7 +62,7 @@ internal static class FavoriteDirectoryRefresh
             return activeDirectory;
         }
 
-        var source = browsedSources.GetValueOrDefault(identity);
+        string? source = browsedSources.GetValueOrDefault(identity);
 
         return CanAssociate(source) ? source : null;
     }
@@ -87,8 +87,8 @@ internal static class FavoriteDirectoryRefresh
 
         if (!string.IsNullOrWhiteSpace(fallback))
         {
-            var url = fallback.Trim();
-            var key = SourceKey(url);
+            string url = fallback.Trim();
+            string key = SourceKey(url);
             var unresolved = favorites.Where(station => !matches.ContainsKey(Identity(station)) &&
                 !string.Equals(SourceKey(station.DirectoryUrl), key, StringComparison.Ordinal));
 

@@ -33,7 +33,7 @@ public sealed class DesktopInvitationTests
         await using var session = new DesktopSessionFixture();
 
         await ExecuteAsync(origin.Shell.Caster.GoLiveCommand);
-        var invitation = origin.Shell.Station.Invitation!;
+        string invitation = origin.Shell.Station.Invitation!;
 
         session.ReceiveUrl("https://example.org");
         session.ReceiveUrl(invitation);
@@ -61,7 +61,7 @@ public sealed class DesktopInvitationTests
     {
         await using var session = new DesktopSessionFixture();
         using var remote = StationIdentity.Create();
-        var invitation = remote.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invitation = remote.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
 
         session.Open();
         await ExecuteAsync(session.Shell.Caster.GoLiveCommand);
@@ -80,7 +80,7 @@ public sealed class DesktopInvitationTests
     public void HandlerLaunchPreservesTheInvitationAsASingleArgumentWithoutAShell()
     {
         using var station = StationIdentity.Create();
-        var invitation = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invitation = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
         var launch = UrlHandlerProcess.CreateLaunch(invitation);
         var entry = UrlHandlerProcess.CreateLaunchForDesktopEntry();
 
@@ -88,7 +88,7 @@ public sealed class DesktopInvitationTests
         Assert.Equal(entry, new[] { launch.FileName }.Concat(launch.ArgumentList.SkipLast(2)));
         Assert.Equal(UrlActivationArguments.NewInstanceOption, launch.ArgumentList[^2]);
         Assert.Equal(invitation, launch.ArgumentList[^1]);
-        var expected = string.Join(" ", entry.Select(argument => $"\"{argument}\""));
+        string expected = string.Join(" ", entry.Select(argument => $"\"{argument}\""));
 
         Assert.Equal($"{expected} \"%1\"", UrlHandlerProcess.WindowsCommand());
         Assert.Throws<ArgumentException>(() => UrlHandlerProcess.CreateLaunch("openwave://join/invalid"));

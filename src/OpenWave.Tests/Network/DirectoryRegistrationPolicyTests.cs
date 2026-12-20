@@ -127,6 +127,7 @@ public sealed class DirectoryRegistrationPolicyTests
 
         static Task<IPAddress[]> UnexpectedLookup(string _, CancellationToken __)
             => throw new InvalidOperationException("Unexpected DNS request.");
+
         Assert.True(await DirectoryRegistrationPolicy.CanPublishAsync("8.8.8.8", directory,
             UnexpectedLookup, CancellationToken.None));
         Assert.True(await DirectoryRegistrationPolicy.CanPublishAsync("relay.example.com", directory,
@@ -138,6 +139,7 @@ public sealed class DirectoryRegistrationPolicyTests
     {
         var queries = 0;
         var directory = new Uri("https://private-caddy.example.com");
+
         Task<IPAddress[]> Resolve(string _, CancellationToken __)
             => Task.FromResult(++queries == 1
                 ? new[] { IPAddress.Parse("8.8.8.8") }

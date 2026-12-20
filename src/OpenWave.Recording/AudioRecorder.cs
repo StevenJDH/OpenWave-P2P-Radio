@@ -67,7 +67,7 @@ public sealed class AudioRecorder : IAsyncDisposable
     {
         var format = AudioRecordingFormats.GetRecordingFormat(outputFile)
             ?? throw new ArgumentException("Recording must use MP3, M4A, WAV or FLAC.", nameof(outputFile));
-        var file = Path.GetFullPath(outputFile);
+        string file = Path.GetFullPath(outputFile);
 
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
@@ -77,7 +77,7 @@ public sealed class AudioRecorder : IAsyncDisposable
         }
 
         // Same-directory staging keeps successful moves on one filesystem. Never overwrite a previous recording.
-        var partial = Path.Combine(Path.GetDirectoryName(file)!,
+        string partial = Path.Combine(Path.GetDirectoryName(file)!,
             $".{Path.GetFileNameWithoutExtension(file)}.{Guid.NewGuid():N}.partial{format.Extension}");
         var process = Process.Start(CreateRecordingStartInfo(partial, format, qualityIndex))
             ?? throw new InvalidOperationException("FFmpeg failed to start.");
@@ -158,7 +158,7 @@ public sealed class AudioRecorder : IAsyncDisposable
 
     private static bool IsMetadataTemporaryFile(string name, string extension)
     {
-        var marker = $"{extension}.openwave.json.";
+        string marker = $"{extension}.openwave.json.";
         var index = name.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         var offset = index + marker.Length;
 
@@ -258,7 +258,7 @@ public sealed class AudioRecorder : IAsyncDisposable
         await _writer;
         await _process.WaitForExitAsync(ct);
 
-        var error = await _errors;
+        string error = await _errors;
 
         if (!terminated && _process.ExitCode != 0)
         {
@@ -300,7 +300,7 @@ public sealed class AudioRecorder : IAsyncDisposable
             await _writer;
             await _process.WaitForExitAsync(ct);
 
-            var error = await _errors;
+            string error = await _errors;
 
             if (_process.ExitCode != 0)
             {
@@ -348,7 +348,7 @@ public sealed class AudioRecorder : IAsyncDisposable
 
     private async Task FinalizeM4aAsync(CancellationToken ct)
     {
-        var staging = Path.Combine(Path.GetDirectoryName(_file)!,
+        string staging = Path.Combine(Path.GetDirectoryName(_file)!,
             $".{Path.GetFileNameWithoutExtension(_file)}.{Guid.NewGuid():N}.finalizing.m4a");
 
         try
@@ -361,7 +361,7 @@ public sealed class AudioRecorder : IAsyncDisposable
             {
                 await remux.WaitForExitAsync(ct);
 
-                var error = await errors;
+                string error = await errors;
 
                 if (remux.ExitCode != 0)
                 {

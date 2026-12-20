@@ -171,7 +171,7 @@ public sealed class DesktopBroadcastTests
         foreach (var session in new[] { origin, listener })
         {
             Assert.True(session.Shell.CanStopSession);
-            var file = Assert.Single(Directory.GetFiles(session.Recordings, "*.wav"));
+            string file = Assert.Single(Directory.GetFiles(session.Recordings, "*.wav"));
 
             Assert.True(new FileInfo(file).Length > 960);
             Assert.Single(Directory.GetFiles(session.Recordings, "*.openwave.json"));

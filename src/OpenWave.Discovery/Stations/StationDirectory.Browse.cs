@@ -152,7 +152,7 @@ public sealed partial class StationDirectory
             descriptor = anchor;
         }
 
-        var name = descriptor?.Announcement.Descriptor?.Name ?? UnverifiedName(anchor.Announcement.Name);
+        string name = descriptor?.Announcement.Descriptor?.Name ?? UnverifiedName(anchor.Announcement.Name);
         var identityMatches = StationSearch.MatchesIdentity(name, anchor.Announcement.StationId, search);
         var match = identityMatches ? null :
             items.FirstOrDefault(item => StationSearch.MatchesEndpoint(item.Announcement, search));

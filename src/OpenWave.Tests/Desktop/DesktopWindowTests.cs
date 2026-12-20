@@ -156,7 +156,7 @@ public sealed class DesktopWindowTests(DesktopRenderingFixture fixture)
 
             foreach (var stun in new[] { true, false })
             {
-                var prefix = stun ? "StunIndicator" : "ReverseUplinkIndicator";
+                string prefix = stun ? "StunIndicator" : "ReverseUplinkIndicator";
                 var dot = Find<Control>(window, prefix + "Dot");
                 var check = Find<Control>(window, prefix + "Check");
 

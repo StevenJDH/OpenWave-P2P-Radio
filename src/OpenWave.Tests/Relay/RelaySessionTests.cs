@@ -62,7 +62,7 @@ public sealed class RelaySessionTests
             await messages.RunUntilReadyAsync(token => RelayProgram.RunAsync(options, new RelayLog(factory), token), async () =>
             {
                 const string prefix = "Relay invite: ";
-                var line = Assert.Single(messages.Messages, text => text.StartsWith(prefix, StringComparison.Ordinal));
+                string line = Assert.Single(messages.Messages, text => text.StartsWith(prefix, StringComparison.Ordinal));
 
                 Assert.True(StationInvite.TryParse(line[prefix.Length..], out var advertised));
                 Assert.NotNull(advertised);

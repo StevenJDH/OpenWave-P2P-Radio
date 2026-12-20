@@ -95,8 +95,8 @@ public sealed class DesktopPlaybackTests
     {
         await using var session = new DesktopSessionFixture();
         await using var listener = new DesktopSessionFixture();
-        var track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
-        var queue = Directory.CreateDirectory(Path.Combine(session.Root, "incoming")).FullName;
+        string track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        string queue = Directory.CreateDirectory(Path.Combine(session.Root, "incoming")).FullName;
         var caster = session.Shell.Caster;
         var tuner = listener.Shell;
 
@@ -129,9 +129,9 @@ public sealed class DesktopPlaybackTests
         await using var session = new DesktopSessionFixture();
         var shell = session.Shell;
         var tuner = shell.Tuner;
-        var track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
-        var folder = Directory.CreateDirectory(Path.Combine(session.Root, "playlist")).FullName;
-        var broken = Path.Combine(folder, "broken.wav");
+        string track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        string folder = Directory.CreateDirectory(Path.Combine(session.Root, "playlist")).FullName;
+        string broken = Path.Combine(folder, "broken.wav");
 
         await File.WriteAllTextAsync(broken, "Invalid audio", TestContext.Current.CancellationToken);
         tuner.LocalSourceIndex = (int)RecastSourceKind.Folder;

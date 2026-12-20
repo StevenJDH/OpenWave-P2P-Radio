@@ -102,7 +102,7 @@ internal sealed partial class DiscoveryLog
         {
             var lease = item.Lease;
             var identity = lease.Identity;
-            var reason = item.ClockMovedBackwards ? "Server clock moved backwards" :
+            string reason = item.ClockMovedBackwards ? "Server clock moved backwards" :
                 $"No refresh within {StationDirectory.Expiry.TotalSeconds:0} seconds";
 
             Expired(_expiration, "Expired", Role(identity), Name(lease), Mode(lease), Metadata(lease), identity.StationId,
@@ -175,7 +175,7 @@ internal sealed partial class DiscoveryLog
 
         var identity = current.Identity;
         var created = details.Result == DirectoryRegistrationResult.Created;
-        var changes = details.Previous is { } previous ? Changes(previous, current) : string.Empty;
+        string changes = details.Previous is { } previous ? Changes(previous, current) : string.Empty;
 
         if (!created && changes.Length == 0)
         {
@@ -221,7 +221,7 @@ internal sealed partial class DiscoveryLog
         }
 
         var identity = lease.Identity;
-        var announcedName = lease.Announcement.Name;
+        string announcedName = lease.Announcement.Name;
 
         if (lease.Announcement.Descriptor is { } descriptor && descriptor.Name != announcedName)
         {
@@ -271,17 +271,17 @@ internal sealed partial class DiscoveryLog
             return;
         }
 
-        var reason = status switch
+        string reason = status switch
         {
             400 => "Invalid request or query",
             401 => "Invalid identity or signature",
             409 => "Challenge expired, invalidated or replayed",
             _ => AdmissionReason(details.Rejection)
         };
-        var identityText = details.Identity is { } identity
+        string identityText = details.Identity is { } identity
             ? $"\n{(details.Authenticated ? "Authenticated" : "Claimed")} identity: {Role(identity)} - Station ID: {identity.StationId:D} - Publisher: {Publisher(identity)} - Lease: {Lease(identity)}"
             : string.Empty;
-        var repeated = suppressed > 0 ? $"\nSimilar rejections suppressed since previous log: {suppressed}" : string.Empty;
+        string repeated = suppressed > 0 ? $"\nSimilar rejections suppressed since previous log: {suppressed}" : string.Empty;
 
         Rejected(_security, level, "Rejected", route, outcome, elapsedMs, reason, identityText, repeated);
     }

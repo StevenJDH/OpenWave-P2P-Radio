@@ -168,7 +168,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
             if (!string.IsNullOrWhiteSpace(inputDeviceId))
             {
-                var availableId = AudioInputDeviceSelection.Resolve(inputDeviceId, devices);
+                string? availableId = AudioInputDeviceSelection.Resolve(inputDeviceId, devices);
 
                 if (availableId is not null)
                 {

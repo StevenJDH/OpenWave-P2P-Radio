@@ -31,13 +31,16 @@ internal sealed record DesktopSessionNetwork
 
     internal int CasterPort { get; init; } = RadioNodeLimits.DefaultCasterPort;
     internal int RelayPort { get; init; } = RadioNodeLimits.DefaultRelayPort;
+
     internal string? StunHost { get; init; }
     internal string StunPort { get; init; } = DefaultStunPort;
     internal bool AdvertiseStun { get; init; }
     internal bool PersistentStun => AdvertiseStun && !string.IsNullOrWhiteSpace(StunHost);
+
     internal string? ReverseUplinkHost { get; init; }
     internal string? ReverseUplinkPort { get; init; }
     internal string? RelayIdentityPath { get; init; }
+
     internal Func<CancellationToken, IAsyncEnumerable<StationAnnouncement>> ListenAsync { get; init; } = LanDiscovery.ListenAsync;
     internal LanAdvertiser AdvertiseAsync { get; init; } = LanDiscovery.AdvertiseAsync;
 

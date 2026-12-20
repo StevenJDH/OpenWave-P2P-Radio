@@ -58,6 +58,7 @@ public sealed class DirectoryClientValidationTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.ListPageAsync(null, null, 0, ct));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             client.ListPageAsync(null, null, DirectoryQuerySyntax.MaximumPageSize + 1, ct));
+
         Assert.Equal(0, handler.Requests);
     }
 
@@ -101,6 +102,7 @@ public sealed class DirectoryClientValidationTests
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             publisher.PublishAsync(Listing(origin), () => true, TestContext.Current.CancellationToken));
+
         Assert.Equal(1, handler.Requests);
         Assert.Null(publisher.LastOperationStatusCode);
     }

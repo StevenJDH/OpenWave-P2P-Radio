@@ -17,9 +17,9 @@
  */
 
 using System.Security.Cryptography;
-using Xunit;
 using OpenWave.Protocol.Identity;
 using OpenWave.Protocol.Wire;
+using Xunit;
 
 namespace OpenWave.Tests.Protocol;
 
@@ -86,9 +86,11 @@ public sealed class OriginPacketSignatureTests
 
         // Sign the test payload as sent so that the decoder reaches text validation.
         packet[TrackMetadataWire.HeaderSize] = firstByte;
+
         var signature = origin.Sign([.. packet.AsSpan(0, prefix), .. packet.AsSpan(TrackMetadataWire.HeaderSize)]);
 
         signature.CopyTo(packet, prefix);
+
         Assert.True(VerifyWireSignature(verifier, packet, prefix, TrackMetadataWire.HeaderSize));
         Assert.False(TrackMetadataWire.TryDecode(packet, verifier, out var metadata));
         Assert.Equal(default, metadata);

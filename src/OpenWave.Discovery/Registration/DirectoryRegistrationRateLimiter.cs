@@ -54,8 +54,8 @@ public sealed record DirectoryLimits
 
     private static int Read(string name, int fallback)
     {
-        var variable = $"OPENWAVE_DISCOVERY_{name}";
-        var text = Environment.GetEnvironmentVariable(variable);
+        string variable = $"OPENWAVE_DISCOVERY_{name}";
+        string? text = Environment.GetEnvironmentVariable(variable);
 
         if (text is null)
         {

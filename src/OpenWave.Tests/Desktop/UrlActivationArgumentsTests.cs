@@ -40,7 +40,7 @@ public sealed class UrlActivationArgumentsTests
     public void UserSelectedNewInstanceBypassesTheBroker()
     {
         using var identity = StationIdentity.Create();
-        var uri = identity.CreateInvite("192.168.1.25", 50000).ToUri().ToString();
+        string uri = identity.CreateInvite("192.168.1.25", 50000).ToUri().ToString();
 
         Assert.True(UrlActivationArguments.TryParse(
             [UrlActivationArguments.NewInstanceOption, uri], out var invite, out var forceNew));
@@ -60,7 +60,7 @@ public sealed class UrlActivationArgumentsTests
     public void ExtraArgumentsAndUnknownSwitchesAreRejected()
     {
         using var identity = StationIdentity.Create();
-        var url = identity.CreateInvite("localhost", 43120).ToUri().ToString();
+        string url = identity.CreateInvite("localhost", 43120).ToUri().ToString();
 
         Assert.False(UrlActivationArguments.TryParse(["--other-switch", url], out _, out _));
         Assert.False(UrlActivationArguments.TryParse([url, "additional"], out _, out _));

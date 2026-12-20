@@ -94,7 +94,7 @@ internal sealed partial class DesktopSessionCoordinator
             }
 
             var defaultDevice = devices.FirstOrDefault(device => device.IsDefault);
-            var defaultLabel = defaultDevice is null
+            string defaultLabel = defaultDevice is null
                 ? "System default input"
                 : $"System default input [{defaultDevice.Name}]";
             var choices = new List<CasterInputDeviceOption>
@@ -104,13 +104,13 @@ internal sealed partial class DesktopSessionCoordinator
 
             foreach (var device in devices)
             {
-                var name = device.Name +
+                string name = device.Name +
                     (device.IsDefault ? " [default]" : string.Empty);
 
                 choices.Add(new CasterInputDeviceOption(name, device.DeviceId));
             }
 
-            var availableId = AudioInputDeviceSelection.Resolve(_preferredCasterInputDeviceId, devices);
+            string? availableId = AudioInputDeviceSelection.Resolve(_preferredCasterInputDeviceId, devices);
             var savedDeviceMissing = !string.IsNullOrWhiteSpace(_preferredCasterInputDeviceId) &&
                 availableId is null;
 

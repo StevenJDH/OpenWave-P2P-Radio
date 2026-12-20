@@ -210,7 +210,7 @@ public partial class MainWindow
             dot.Classes.Remove(dotState);
         }
 
-        var style = state switch
+        string style = state switch
         {
             ConnectivityState.Info => "connection-info",
             ConnectivityState.Success => "connection-success",

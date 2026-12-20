@@ -38,6 +38,7 @@ public sealed class LanDiscoveryTests
         var packet = LanDiscovery.EncodeAnnouncement(station);
 
         Assert.NotNull(packet);
+
         var result = LanDiscovery.DecodeAnnouncement(new UdpReceiveResult(packet, Sender));
 
         Assert.Equal(station with { Host = Sender.Address.ToString() }, result);
@@ -50,10 +51,12 @@ public sealed class LanDiscoveryTests
         var station = Announcement(origin, new string('音', 80));
 
         Assert.True(Serialize(station).Length > 1400);
+
         var packet = LanDiscovery.EncodeAnnouncement(station);
 
         Assert.NotNull(packet);
         Assert.InRange(packet.Length, 1, 1400);
+
         var result = LanDiscovery.DecodeAnnouncement(new UdpReceiveResult(packet, Sender));
 
         Assert.NotNull(result);
@@ -70,6 +73,7 @@ public sealed class LanDiscoveryTests
 
         Array.Fill(packet, (byte)' ');
         encoded.CopyTo(packet, 0);
+
         Assert.NotNull(LanDiscovery.DecodeAnnouncement(new UdpReceiveResult(packet, Sender)));
         Assert.Null(LanDiscovery.DecodeAnnouncement(new UdpReceiveResult([.. packet, (byte)' '], Sender)));
         Assert.Null(LanDiscovery.DecodeAnnouncement(new UdpReceiveResult("{"u8.ToArray(), Sender)));
@@ -82,6 +86,7 @@ public sealed class LanDiscoveryTests
         using var origin = StationIdentity.Create();
         using var other = StationIdentity.Create();
         var station = Announcement(origin);
+
         StationAnnouncement[] invalid =
         [
             station with { Port = 0 },

@@ -91,7 +91,7 @@ internal sealed partial class DesktopSessionCoordinator
             throw new FormatException("Invalid station invitation.");
         }
 
-        var directory = directoryText?.Trim() ?? string.Empty;
+        string directory = directoryText?.Trim() ?? string.Empty;
 
         if (directory.Length > 0 && CreateDirectoryClient(directory) is null)
         {
@@ -103,7 +103,7 @@ internal sealed partial class DesktopSessionCoordinator
             throw new ArgumentException("Directory URL is too long.");
         }
 
-        var requestedName = name?.Trim() ?? string.Empty;
+        string requestedName = name?.Trim() ?? string.Empty;
 
         if (requestedName.Length > 80)
         {
@@ -119,10 +119,10 @@ internal sealed partial class DesktopSessionCoordinator
 
         // Invitations do not carry a name. Reuse a matching Discover advertisement
         // when no name was entered, but never trust a different station identity.
-        var discoveredName = _stations.Stations.FirstOrDefault(group =>
+        string discoveredName = _stations.Stations.FirstOrDefault(group =>
             group.StationId == invite.StationId &&
             string.Equals(group.PublicKey, invite.PublicKey, StringComparison.Ordinal))?.Name.Trim() ?? string.Empty;
-        var preferredName = !string.IsNullOrEmpty(requestedName) ? requestedName :
+        string preferredName = !string.IsNullOrEmpty(requestedName) ? requestedName :
             discoveredName.Length is > 0 and <= 80 ? discoveredName : DefaultFavoriteName(invite.StationId);
 
         // Save first so an I/O failure cannot appear as a successfully added favorite.
@@ -429,7 +429,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         var snapshot = _favoriteRows.ToArray();
         var favorites = snapshot.Select(row => row.Station.Copy()).ToArray();
-        var fallback = _viewModel.Discover.DirectoryUrl?.Trim();
+        string? fallback = _viewModel.Discover.DirectoryUrl?.Trim();
         var includeLan = _viewModel.Favorites.IncludeLanScan == true;
 
         MarkFavoriteRefreshStarted(snapshot, fallback, includeLan);
@@ -597,7 +597,7 @@ internal sealed partial class DesktopSessionCoordinator
         // changing user-defined names or the pinned station identity.
         if (string.Equals(station.Name, DefaultFavoriteName(station.StationId), StringComparison.Ordinal))
         {
-            var actualName = matching.Select(item => item.Name.Trim())
+            string? actualName = matching.Select(item => item.Name.Trim())
                 .FirstOrDefault(value => value.Length is > 0 and <= 80);
 
             if (actualName is not null)

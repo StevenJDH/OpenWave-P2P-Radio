@@ -219,7 +219,7 @@ public sealed class FavoriteDirectoryRefreshTests
 
         Assert.True(Learn(station, result));
 
-        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
         Directory.CreateDirectory(folder);
 
@@ -265,7 +265,7 @@ public sealed class FavoriteDirectoryRefreshTests
         Assert.Equal("Refresh complete: 3 listed, 1 unverified.",
             FavoriteDirectoryRefresh.CompletionText(3, 4, 0, 0, 0, false));
 
-        var message = FavoriteDirectoryRefresh.CompletionText(1, 4, 1, 2, 1, true);
+        string message = FavoriteDirectoryRefresh.CompletionText(1, 4, 1, 2, 1, true);
 
         Assert.Contains("1 directory association(s) updated", message, StringComparison.Ordinal);
         Assert.Contains("2 directory request(s) failed", message, StringComparison.Ordinal);

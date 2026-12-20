@@ -40,7 +40,7 @@ internal sealed partial class DesktopSessionCoordinator
     {
         _viewModel.Station.RegistrationStatus = status;
 
-        var visualClass = state switch
+        string visualClass = state switch
         {
             RegistrationVisualState.Ready => "registration-ready",
             RegistrationVisualState.Pending => "registration-pending",
@@ -114,7 +114,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private AdvertisedEndpoint GetAdvertisedEndpoint()
     {
-        var value = string.IsNullOrWhiteSpace(_viewModel.Station.AdvertisedHost)
+        string value = string.IsNullOrWhiteSpace(_viewModel.Station.AdvertisedHost)
             ? AdvertisedHostPreference.DetectLanHost() : _viewModel.Station.AdvertisedHost;
 
         if (AdvertisedEndpoint.TryParse(value, _network.CasterPort, out var endpoint))

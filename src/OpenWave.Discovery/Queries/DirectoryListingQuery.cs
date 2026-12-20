@@ -42,8 +42,8 @@ internal sealed record DirectoryListingQuery(string? Station, string? After, int
             return false;
         }
 
-        var station = parameters["station"].ToString();
-        var after = parameters["after"].ToString();
+        string station = parameters["station"].ToString();
+        string after = parameters["after"].ToString();
 
         if (!IsValidFilter(station, after))
         {

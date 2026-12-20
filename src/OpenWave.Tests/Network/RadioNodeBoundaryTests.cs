@@ -56,6 +56,7 @@ public sealed class RadioNodeBoundaryTests
         await using var listener = new RadioNode(invite);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => listener.JoinAsync(invite, ct));
+
         caster.Start();
         listener.Start();
         Assert.Throws<InvalidOperationException>(listener.Start);
@@ -64,6 +65,7 @@ public sealed class RadioNodeBoundaryTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             listener.JoinAsync(invite, ct, [invite with { PublicKey = other.PublicKey }]));
         Assert.False(listener.Status.Connected);
+
         await listener.JoinAsync(invite, ct);
         Assert.True(listener.Status.Connected);
     }
@@ -78,6 +80,7 @@ public sealed class RadioNodeBoundaryTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => caster.ProbePublicEndpointAsync(host, 3478, ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => caster.RunReverseUplinkAsync(host, 43122, ct));
+
         caster.Start();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => caster.ProbePublicEndpointAsync(host, 0, ct));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => caster.RunReverseUplinkAsync(host, 65536, ct));
@@ -95,10 +98,12 @@ public sealed class RadioNodeBoundaryTests
         const string host = "127.0.0.1";
 
         node.Start();
+
         var first = node.ProbePublicEndpointAsync(host, port, stop.Token);
         var original = await server.ReceiveAsync(ct);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => node.ProbePublicEndpointAsync(host, port, ct));
+
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
 
@@ -113,8 +118,10 @@ public sealed class RadioNodeBoundaryTests
         while (request.Buffer.AsSpan().SequenceEqual(original.Buffer));
 
         Assert.Equal(original.RemoteEndPoint, request.RemoteEndPoint);
+
         await server.SendAsync(StunWireTests.CreateSuccessfulReply(original.Buffer, port: 40000), original.RemoteEndPoint, ct);
         await server.SendAsync(StunWireTests.CreateSuccessfulReply(request.Buffer, port: 40001), request.RemoteEndPoint, ct);
+
         Assert.Equal(40001, (await second)?.Port);
     }
 }

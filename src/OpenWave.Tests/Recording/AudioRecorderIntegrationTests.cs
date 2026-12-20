@@ -35,7 +35,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
     [Fact]
     public void InvalidFormatAndExistingOutputAreRejectedBeforeStartingAnEncoder()
     {
-        var existing = Path.Combine(_root.FullName, "existing.wav");
+        string existing = Path.Combine(_root.FullName, "existing.wav");
 
         File.WriteAllText(existing, "original");
         Assert.Throws<ArgumentException>(() => AudioRecorder.Start(Path.Combine(_root.FullName, "bad.txt"), _info));
@@ -63,7 +63,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         await RequireFfmpegAsync(ct);
 
-        var path = Path.Combine(_root.FullName, "radio session" + extension);
+        string path = Path.Combine(_root.FullName, "radio session" + extension);
         var first = new TrackMetadataFrame(_info.StationId, 42, 1, "Opening", "Artist", "Album");
         var second = first with { Sequence = 2, Title = "Closing" };
         var tone = Tone();
@@ -118,7 +118,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         await RequireFfmpegAsync(ct);
-        var path = Path.Combine(_root.FullName, "Radio - Opening.wav");
+        string path = Path.Combine(_root.FullName, "Radio - Opening.wav");
         var tone = Tone();
 
         await using (var recorder = AudioRecorder.Start(path, _info))
@@ -127,7 +127,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
             await recorder.StopAsync(ct);
         }
 
-        var source = kind == RecastSourceKind.Folder ? _root.FullName : path;
+        string source = kind == RecastSourceKind.Folder ? _root.FullName : path;
         var playlist = RecastPlaylist.Load(source, kind);
         var titles = new List<string>();
         var frames = new List<short[]>();
@@ -173,7 +173,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         await RequireFfmpegAsync(ct);
-        var path = Path.Combine(_root.FullName, "recording.wav");
+        string path = Path.Combine(_root.FullName, "recording.wav");
         await using var recorder = AudioRecorder.Start(path, _info);
 
         Assert.True(recorder.TryAppend(Tone()));
@@ -192,7 +192,7 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         await RequireFfmpegAsync(ct);
-        var path = Path.Combine(_root.FullName, "invalid.wav");
+        string path = Path.Combine(_root.FullName, "invalid.wav");
 
         await File.WriteAllTextAsync(path, "invalid wave file", ct);
         var error = await Assert.ThrowsAsync<IOException>(() => DecodeAsync(path, ct));

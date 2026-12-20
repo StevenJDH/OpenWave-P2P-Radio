@@ -132,7 +132,7 @@ internal sealed partial class DesktopSessionCoordinator
         try
         {
             var identity = relay ? null : CopyCasterRegistrationIdentity();
-            var privateMessage = relay
+            string privateMessage = relay
                 ? "Public registration unavailable: relay endpoint is not public. Local relaying remains available."
                 : PrivateEndpointRegistrationMessage();
 

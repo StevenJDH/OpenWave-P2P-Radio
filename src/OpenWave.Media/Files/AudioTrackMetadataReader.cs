@@ -65,11 +65,11 @@ public static class AudioTrackMetadataReader
         var (playlistArtist, playlistTitle) = SplitArtistTitle(track.PlaylistTitle);
         var (filenameArtist, filenameTitle) = SplitArtistTitle(Path.GetFileNameWithoutExtension(track.Path));
 
-        var title = Clean(embedded.Title, TrackMetadataWire.MaxTitleBytes) ??
+        string title = Clean(embedded.Title, TrackMetadataWire.MaxTitleBytes) ??
             Clean(playlistTitle, TrackMetadataWire.MaxTitleBytes) ??
             Clean(filenameTitle, TrackMetadataWire.MaxTitleBytes) ??
             "Untitled track";
-        var artist = Clean(embedded.Artist, TrackMetadataWire.MaxArtistBytes) ??
+        string? artist = Clean(embedded.Artist, TrackMetadataWire.MaxArtistBytes) ??
             Clean(embedded.AlbumArtist, TrackMetadataWire.MaxArtistBytes) ??
             Clean(playlistArtist, TrackMetadataWire.MaxArtistBytes) ??
             Clean(filenameArtist, TrackMetadataWire.MaxArtistBytes);
@@ -78,7 +78,7 @@ public static class AudioTrackMetadataReader
         // Do not guess at multiple separators unless the artist is already known.
         if (artist is not null)
         {
-            var prefix = $"{artist} - ";
+            string prefix = $"{artist} - ";
 
             if (title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                 Clean(title[prefix.Length..], TrackMetadataWire.MaxTitleBytes) is { } remainder)
@@ -115,8 +115,8 @@ public static class AudioTrackMetadataReader
             return (null, description);
         }
 
-        var artist = description[..separator].Trim();
-        var title = description[(separator + 3)..].Trim();
+        string artist = description[..separator].Trim();
+        string title = description[(separator + 3)..].Trim();
 
         return artist.Length == 0 || title.Length == 0
             ? (null, description) : (artist, title);
@@ -124,7 +124,7 @@ public static class AudioTrackMetadataReader
 
     private static string? Clean(string? input, int limit)
     {
-        var result = TrackMetadataWire.SanitizeText(input, limit);
+        string result = TrackMetadataWire.SanitizeText(input, limit);
 
         return result.Length == 0 ? null : result;
     }
@@ -246,8 +246,8 @@ public static class AudioTrackMetadataReader
                 continue;
             }
 
-            var key = line[..separator];
-            var value = Unescape(line[(separator + 1)..]).Trim();
+            string key = line[..separator];
+            string value = Unescape(line[(separator + 1)..]).Trim();
 
             if (value.Length == 0)
             {
@@ -282,7 +282,7 @@ public static class AudioTrackMetadataReader
 
         foreach (var raw in output.Split('\n'))
         {
-            var line = raw.TrimEnd('\r');
+            string line = raw.TrimEnd('\r');
             var trailingSlashes = 0;
 
             for (var index = line.Length - 1; index >= 0 && line[index] == '\\'; index--)

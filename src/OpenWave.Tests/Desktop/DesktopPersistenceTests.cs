@@ -29,11 +29,11 @@ public sealed class DesktopPersistenceTests
     [Fact]
     public void PreferencesRoundTripUsesAtomicStorage()
     {
-        var directory = CreateFolder();
+        string directory = CreateFolder();
 
         try
         {
-            var path = Path.Combine(directory, "settings.json");
+            string path = Path.Combine(directory, "settings.json");
             var store = new DesktopPreferencesStore(path);
 
             store.Save(new DesktopPreferences { StationName = "Station one", AudioVisualizationStyle = 2 });
@@ -112,11 +112,11 @@ public sealed class DesktopPersistenceTests
     [Fact]
     public void PartialPreferencesUseDefaultsAndIndependentRegistrationConsent()
     {
-        var directory = CreateFolder();
+        string directory = CreateFolder();
 
         try
         {
-            var path = Path.Combine(directory, "settings.json");
+            string path = Path.Combine(directory, "settings.json");
 
             File.WriteAllText(path, "{\"stationName\":\"Existing station\",\"registerInDirectory\":true}");
 
@@ -156,11 +156,11 @@ public sealed class DesktopPersistenceTests
     [InlineData("null")]
     public void InvalidPreferencesWarnAndPreserveOriginalBeforeSavingDefaults(string original)
     {
-        var directory = CreateFolder();
+        string directory = CreateFolder();
 
         try
         {
-            var path = Path.Combine(directory, "settings.json");
+            string path = Path.Combine(directory, "settings.json");
 
             File.WriteAllText(path, original);
 
@@ -171,7 +171,7 @@ public sealed class DesktopPersistenceTests
             Assert.Equal("Preferences reset", warning.Title);
             Assert.Equal("My OpenWave Station", restored.StationName);
 
-            var backup = Assert.Single(Directory.GetFiles(directory, "settings.json.invalid-*.bak"));
+            string backup = Assert.Single(Directory.GetFiles(directory, "settings.json.invalid-*.bak"));
 
             Assert.Equal(original, File.ReadAllText(backup));
             store.Save(restored);
@@ -187,7 +187,7 @@ public sealed class DesktopPersistenceTests
     [Fact]
     public void MissingPreferencesUseDefaultsWithoutWarningOrBackup()
     {
-        var directory = CreateFolder();
+        string directory = CreateFolder();
 
         try
         {
@@ -207,12 +207,12 @@ public sealed class DesktopPersistenceTests
     [Fact]
     public void FavoritesRoundTripUsesAtomicStorage()
     {
-        var directory = CreateFolder();
+        string directory = CreateFolder();
 
         try
         {
             using var station = StationIdentity.Create();
-            var invite = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+            string invite = station.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
             var favorite = new FavoriteStation
             {
                 StationId = station.StationId,
@@ -220,7 +220,7 @@ public sealed class DesktopPersistenceTests
                 Name = "Test station",
                 OriginalInvite = invite
             };
-            var path = Path.Combine(directory, "favorites.json");
+            string path = Path.Combine(directory, "favorites.json");
             var store = new FavoriteStationStore(path);
 
             store.Save([favorite]);
@@ -248,7 +248,7 @@ public sealed class DesktopPersistenceTests
 
     private static string CreateFolder()
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"openwave-desktop-persist-{Guid.NewGuid():N}");
+        string folder = Path.Combine(Path.GetTempPath(), $"openwave-desktop-persist-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(folder);
 

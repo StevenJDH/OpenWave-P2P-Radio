@@ -96,7 +96,7 @@ public sealed class DynamicRecastTests
     public async Task FolderMonitoringRecoversWhenAnUnavailableDirectoryReturns()
     {
         using var root = new TestFolder();
-        var library = Path.Combine(root.Path, "library");
+        string library = Path.Combine(root.Path, "library");
         var messages = new ConcurrentQueue<string>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
@@ -109,7 +109,7 @@ public sealed class DynamicRecastTests
         Assert.Empty(before.Files);
         Assert.Contains("Audio folder temporarily unavailable.", messages);
         Directory.CreateDirectory(library);
-        var track = root.Add(Path.Combine("library", "returned.wav"));
+        string track = root.Add(Path.Combine("library", "returned.wav"));
 
         source.RequestRefresh();
         await source.WaitForChangeAsync(before, stop.Token);
@@ -131,8 +131,8 @@ public sealed class DynamicRecastTests
         Assert.Empty(source.Snapshot.Files);
 
         var before = source.Snapshot;
-        var upload = folder.Add("song.mp3.uploading");
-        var song = System.IO.Path.Combine(folder.Path, "song.mp3");
+        string upload = folder.Add("song.mp3.uploading");
+        string song = System.IO.Path.Combine(folder.Path, "song.mp3");
 
         File.Move(upload, song);
         await source.WaitForChangeAsync(before, stop.Token);
@@ -200,8 +200,8 @@ public sealed class DynamicRecastTests
 
         folder.Add("bad.mp3");
 
-        var good = folder.Add("good.mp3");
-        var playlistPath = folder.Add("list.m3u");
+        string good = folder.Add("good.mp3");
+        string playlistPath = folder.Add("list.m3u");
 
         File.WriteAllLines(playlistPath, ["missing.mp3", "bad.mp3", "good.mp3"]);
 
@@ -290,7 +290,7 @@ public sealed class DynamicRecastTests
             System.IO.Path.GetTempPath(), "OpenWave-tests", Guid.NewGuid().ToString("N"))).FullName;
         internal string Add(string name)
         {
-            var path = System.IO.Path.Combine(Path, name);
+            string path = System.IO.Path.Combine(Path, name);
 
             File.WriteAllBytes(path, [0]);
 

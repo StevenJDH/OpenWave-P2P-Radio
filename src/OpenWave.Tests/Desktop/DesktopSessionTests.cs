@@ -112,7 +112,7 @@ public sealed class DesktopSessionTests
         Assert.True(station.ShowShareHtmlCardPreview);
         Assert.False(station.ShowShareMarkdownPreview);
         await ExecuteAsync(station.CopyShareCommand);
-        var copied = session.Clipboard;
+        string? copied = session.Clipboard;
 
         Assert.Equal(station.ShareSnippet, copied);
         station.AdvertisedHost = "localhost:65536";
@@ -286,7 +286,7 @@ public sealed class DesktopSessionTests
     {
         await using var session = new DesktopSessionFixture();
         var shell = session.Shell;
-        var path = Path.Combine(session.Root, "missing.wav");
+        string path = Path.Combine(session.Root, "missing.wav");
 
         shell.Caster.RecastPath = path;
         await ExecuteAsync(shell.Caster.RecastCommand);

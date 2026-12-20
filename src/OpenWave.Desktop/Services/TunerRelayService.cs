@@ -52,7 +52,7 @@ internal sealed class TunerRelayService
         _node = node;
         _station = station;
 
-        var trimmed = string.IsNullOrWhiteSpace(name) ? "Invited station" : name.Trim();
+        string trimmed = string.IsNullOrWhiteSpace(name) ? "Invited station" : name.Trim();
 
         _name = trimmed[..Math.Min(trimmed.Length, 80)];
         _options = options;
@@ -122,7 +122,7 @@ internal sealed class TunerRelayService
 
     private async Task RefreshEndpointAsync(CancellationToken ct)
     {
-        var lanHost = AdvertisedHostPreference.DetectLanHost();
+        string lanHost = AdvertisedHostPreference.DetectLanHost();
         var fallback = SelectFallback(_options, _node.Port, lanHost);
         var mapped = await ProbePublicEndpointAsync(ct);
         var advertised = AdvertisedEndpoint.Select(new(fallback.Host, fallback.Port), mapped);
@@ -180,7 +180,7 @@ internal sealed class TunerRelayService
 
     private async Task<IPEndPoint?> ProbePublicEndpointAsync(CancellationToken ct)
     {
-        var host = _network.StunHost;
+        string? host = _network.StunHost;
 
         if (string.IsNullOrWhiteSpace(host) || !_network.AdvertiseStun || !_network.TryGetStunPort(out var port))
         {

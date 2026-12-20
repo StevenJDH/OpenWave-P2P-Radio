@@ -133,7 +133,7 @@ public sealed partial class RadioNode : IAsyncDisposable
     public async Task ExcludeOwnAdvertisedEndpointAsync(string host, int port, CancellationToken ct)
     {
         var endpoint = await NetworkAddresses.ResolveAsync(host, port, ct);
-        var key = endpoint.ToString();
+        string key = endpoint.ToString();
 
         _ownAdvertisedEndpoints.TryAdd(key, 0);
         _candidates.Remove(key);
@@ -621,7 +621,7 @@ public sealed partial class RadioNode : IAsyncDisposable
                 HandleBusy(control, remote);
                 break;
             case ControlKind.Leave:
-                var key = remote.ToString();
+                string key = remote.ToString();
 
                 if (_children.TryGetValue(key, out var leaving) &&
                     control.Nonce != Guid.Empty && leaving.Nonce == control.Nonce &&
@@ -650,7 +650,7 @@ public sealed partial class RadioNode : IAsyncDisposable
             return;
         }
 
-        var key = remote.ToString();
+        string key = remote.ToString();
 
         if (control.Kind == ControlKind.Ping &&
             (!_children.TryGetValue(key, out var known) || control.Nonce == Guid.Empty ||

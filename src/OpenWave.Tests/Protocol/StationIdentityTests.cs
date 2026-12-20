@@ -45,11 +45,11 @@ public sealed class StationIdentityTests
     public void UnsupportedCurveIsRejectedForBothSigningAndVerification()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        var encoded = Base64Url.Encode(key.ExportSubjectPublicKeyInfo());
+        string encoded = Base64Url.Encode(key.ExportSubjectPublicKeyInfo());
 
         Assert.Throws<CryptographicException>(() => StationIdentity.Import(key.ExportPkcs8PrivateKey()));
         Assert.Throws<CryptographicException>(() => AudioWire.CreateVerifier(encoded));
-        Assert.False(PublicKeyIdentity.TryFingerprint(encoded, out var fingerprint, out var id));
+        Assert.False(PublicKeyIdentity.TryFingerprint(encoded, out string fingerprint, out var id));
         Assert.Empty(fingerprint);
         Assert.Equal(Guid.Empty, id);
     }
@@ -91,7 +91,7 @@ public sealed class StationIdentityTests
     public void InvitationRequiresUnambiguousEndpointAndKey(string query)
     {
         using var origin = StationIdentity.Create();
-        var link = $"openwave://join/{origin.StationId:D}?{query}&pub={origin.PublicKey}";
+        string link = $"openwave://join/{origin.StationId:D}?{query}&pub={origin.PublicKey}";
 
         Assert.False(StationInvite.TryParse(link, out var invite));
         Assert.Null(invite);

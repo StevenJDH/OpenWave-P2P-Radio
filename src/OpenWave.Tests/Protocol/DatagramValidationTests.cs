@@ -71,10 +71,12 @@ public sealed class DatagramValidationTests
         Assert.Equal(frame, received);
         Assert.False(ControlWire.TryDecode(packet.AsSpan(0, packet.Length - 1), out _));
         Assert.False(ControlWire.TryDecode([.. packet, 0], out _));
+
         var invalidWidth = (byte[])packet.Clone();
 
         invalidWidth[37] = 5;
         Assert.False(ControlWire.TryDecode(invalidWidth, out _));
+
         packet.AsSpan(^2).Clear();
         Assert.False(ControlWire.TryDecode(packet, out _));
     }
@@ -104,6 +106,7 @@ public sealed class DatagramValidationTests
         Assert.True(window.WouldAccept(38));
         Assert.True(window.Accept(38));
         Assert.False(window.Accept(38));
+
         window.Reset();
         Assert.True(window.Accept(37));
     }

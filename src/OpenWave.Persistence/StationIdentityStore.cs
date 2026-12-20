@@ -48,7 +48,7 @@ public sealed class StationIdentityStore
         AtomicFileStorage.CleanupStaleTemporaryFilesForTarget(Path);
 
         // Also clean up stale station-<guid>.tmp files.
-        var directory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!;
+        string directory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!;
 
         AtomicFileStorage.CleanupStaleTemporaryFilesInDirectory(directory, name =>
             name.Length == 44 && name.StartsWith("station-", StringComparison.Ordinal) &&
@@ -139,7 +139,7 @@ public sealed class StationIdentityStore
 
     private void Save(StationIdentity identity, bool overwrite)
     {
-        var directory = System.IO.Path.GetDirectoryName(Path)
+        string directory = System.IO.Path.GetDirectoryName(Path)
             ?? throw new InvalidOperationException("Station identity path has no directory.");
 
         // Never chmod an existing operator-supplied directory (e.g. a mounted volume).

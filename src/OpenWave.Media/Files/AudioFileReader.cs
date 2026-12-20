@@ -130,7 +130,7 @@ public static class AudioFileReader
 
             await WaitForDecoderAsync(process, deadline, ct);
 
-            var error = await errors.WaitAsync(DecodeDeadline, ct);
+            string error = await errors.WaitAsync(DecodeDeadline, ct);
 
             if (process.ExitCode != 0)
             {

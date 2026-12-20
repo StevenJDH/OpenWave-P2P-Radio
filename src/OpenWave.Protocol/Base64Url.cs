@@ -35,7 +35,7 @@ public static class Base64Url
 
         try
         {
-            var value = text.Replace('-', '+').Replace('_', '/');
+            string value = text.Replace('-', '+').Replace('_', '/');
 
             bytes = Convert.FromBase64String(value.PadRight((value.Length + 3) / 4 * 4, '='));
 

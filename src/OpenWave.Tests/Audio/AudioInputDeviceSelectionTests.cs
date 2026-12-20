@@ -52,7 +52,7 @@ public sealed class AudioInputDeviceSelectionTests
     [Fact]
     public void AReconnectedDeviceRestoresTheSavedChoice()
     {
-        var savedId = "usb-123";
+        string savedId = "usb-123";
 
         Assert.Null(AudioInputDeviceSelection.Resolve(savedId, []));
         Assert.Equal(savedId, AudioInputDeviceSelection.Resolve(savedId, Devices));

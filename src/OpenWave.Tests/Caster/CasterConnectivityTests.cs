@@ -53,11 +53,13 @@ public sealed class CasterConnectivityTests
         await using var node = new RadioNode(identity);
         using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
         var options = Options with
         {
             StunPort = ((IPEndPoint)server.Client.LocalEndPoint!).Port,
             AdvertiseStun = consent
         };
+
         var original = Listing(identity, "caster", node.Port);
         var service = new CasterConnectivity(options, node, original, new CasterLog(NullLoggerFactory.Instance));
 
@@ -85,6 +87,7 @@ public sealed class CasterConnectivityTests
         await using var node = new RadioNode(identity);
         using var messages = new HeadlessServiceLog("LAN advertisement unavailable");
         using var factory = LoggerFactory.Create(builder => builder.AddProvider(messages));
+
         var original = Listing(identity, "caster", node.Port);
         var service = new CasterConnectivity(Options, node, original, new CasterLog(factory));
 
@@ -105,21 +108,25 @@ public sealed class CasterConnectivityTests
         using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         using var messages = new HeadlessServiceLog("STUN mapping unavailable");
         using var factory = LoggerFactory.Create(builder => builder.AddProvider(messages));
+
         var options = Options with
         {
             StunPort = ((IPEndPoint)server.Client.LocalEndPoint!).Port,
             AdvertiseStun = true
         };
+
         var original = Listing(identity, "caster", node.Port);
         var service = new CasterConnectivity(options, node, original, new CasterLog(factory));
 
         node.Start();
+
         var probe = service.InitializeStunAsync(options.Host, ct);
         var request = await server.ReceiveAsync(ct);
         var reply = StunWireTests.CreateSuccessfulReply(request.Buffer, "8.8.8.8", 55222);
 
         await server.SendAsync(reply, request.RemoteEndPoint, ct);
         await probe;
+
         Assert.Equal(original with { Host = "8.8.8.8", Port = 55222 }, service.CurrentAdvertisement);
 
         // Leave the loopback socket open without answering the next probe.
@@ -143,6 +150,7 @@ public sealed class CasterConnectivityTests
 
         node.Start();
         await directory.Client.ChallengeAsync(Owner(origin, relay), ct);
+
         await messages.RunUntilReadyAsync(token => connectivity.RunDirectoryAsync(origin, directory.Address, token), async () =>
         {
             var invite = connectivity.CurrentAdvertisement.ToInvite();

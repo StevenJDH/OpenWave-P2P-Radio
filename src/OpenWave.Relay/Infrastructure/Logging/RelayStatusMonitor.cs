@@ -54,7 +54,7 @@ internal sealed class RelayStatusMonitor(RelayLog log, bool reverseUplink)
 
     private void ObserveAudio(StationAnnouncement announcement)
     {
-        var name = announcement.Descriptor?.Name ?? announcement.Name;
+        string name = announcement.Descriptor?.Name ?? announcement.Name;
         var verified = announcement.Descriptor is not null;
 
         if (!_ready || _name != name || _recast != announcement.IsRecast || _verifiedName != verified)

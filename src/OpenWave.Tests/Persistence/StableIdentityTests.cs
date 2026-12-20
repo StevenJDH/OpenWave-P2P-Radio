@@ -28,7 +28,7 @@ public sealed class StableIdentityTests
     [Fact]
     public void LoadingPersistedIdentityKeepsStationIdAndPublicKey()
     {
-        var root = CreateTestDirectory();
+        string root = CreateTestDirectory();
 
         try
         {
@@ -47,7 +47,7 @@ public sealed class StableIdentityTests
             Assert.Equal(originalId, restored.StationId);
             Assert.Equal(originalKey, restored.PublicKey);
 
-            var invite = restored.CreateInvite("192.168.1.8", 43120).ToUri().ToString();
+            string invite = restored.CreateInvite("192.168.1.8", 43120).ToUri().ToString();
 
             Assert.True(StationInvite.TryParse(invite, out var parsed));
             Assert.Equal(originalId, parsed!.StationId);
@@ -62,7 +62,7 @@ public sealed class StableIdentityTests
     [Fact]
     public void RegeneratingIdentityChangesStationAndVerificationKey()
     {
-        var root = CreateTestDirectory();
+        string root = CreateTestDirectory();
 
         try
         {
@@ -98,7 +98,7 @@ public sealed class StableIdentityTests
 
     private static string CreateTestDirectory()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"openwave-identity-{Guid.NewGuid():N}");
+        string root = Path.Combine(Path.GetTempPath(), $"openwave-identity-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(root);
 

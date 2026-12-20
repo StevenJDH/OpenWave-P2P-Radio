@@ -52,7 +52,9 @@ internal sealed class OwnAudioBackend : IAudioBackend
     }
 
     public float[]? Receive(out int count) => OwnaudioNet.Receive(out count);
+
     public void ReturnInputBuffer(float[] samples) => OwnaudioNet.ReturnInputBuffer(samples);
+
     public void Send(float[] samples) => OwnaudioNet.Send(samples);
 
     public Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync(CancellationToken ct)
@@ -120,9 +122,9 @@ internal sealed class OwnAudioBackend : IAudioBackend
     private static (string? Input, string? Output) EnumerateWindowsDefaultDeviceIds()
     {
         using var enumerator = NativeAudioEngine.Create();
-        var input = enumerator.EnumerateInputDevices()
+        string? input = enumerator.EnumerateInputDevices()
             .FirstOrDefault(device => device.IsDefaultInput)?.Name;
-        var output = enumerator.EnumerateOutputDevices()
+        string? output = enumerator.EnumerateOutputDevices()
             .FirstOrDefault(device => device.IsDefaultOutput)?.Name;
 
         return (input, output);

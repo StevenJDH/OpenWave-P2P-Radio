@@ -101,7 +101,7 @@ public sealed class CasterStartupOptionsTests
     [Fact]
     public void ExplicitCasterIdentityPathIsPreserved()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"openwave-caster-test-{Guid.NewGuid():N}", "identity.txt");
+        string path = Path.Combine(Path.GetTempPath(), $"openwave-caster-test-{Guid.NewGuid():N}", "identity.txt");
 
         Assert.Equal(Path.GetFullPath(path), StationIdentityStore.ForCaster(path).Path);
         Assert.False(Directory.Exists(Path.GetDirectoryName(path)));

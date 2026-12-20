@@ -32,9 +32,9 @@ internal static class UrlHandlerProcess
             throw new ArgumentException("Invalid OpenWave P2P Radio invitation.", nameof(invitation));
         }
 
-        var executable = Environment.ProcessPath ??
+        string executable = Environment.ProcessPath ??
             throw new InvalidOperationException("The OpenWave P2P Radio executable path is unavailable.");
-        var dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
+        string dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
         var info = new ProcessStartInfo(executable) { UseShellExecute = false };
 
         if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase) &&
@@ -70,9 +70,9 @@ internal static class UrlHandlerProcess
 
     public static IReadOnlyList<string> CreateLaunchForDesktopEntry()
     {
-        var executable = Environment.ProcessPath ??
+        string executable = Environment.ProcessPath ??
             throw new InvalidOperationException("Cannot determine the executable path.");
-        var dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
+        string dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
 
         if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase) &&
             File.Exists(dll))
@@ -85,10 +85,10 @@ internal static class UrlHandlerProcess
 
     public static string WindowsCommand()
     {
-        var executable = Environment.ProcessPath ??
+        string executable = Environment.ProcessPath ??
             throw new InvalidOperationException("Cannot determine the executable path.");
-        var dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
-        var command = "\"" + executable + "\"";
+        string dll = Path.Combine(AppContext.BaseDirectory, DesktopApplicationMetadata.Instance.ManagedAssemblyFileName);
+        string command = "\"" + executable + "\"";
 
         if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase) &&
             File.Exists(dll))

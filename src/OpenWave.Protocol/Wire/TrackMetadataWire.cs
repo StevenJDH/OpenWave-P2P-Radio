@@ -186,9 +186,9 @@ public static class TrackMetadataWire
             var titleLength = BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(32, 2));
             var artistLength = BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(34, 2));
             var albumLength = BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(36, 2));
-            var title = StrictUtf8.GetString(packet.Slice(HeaderSize, titleLength));
-            var artist = StrictUtf8.GetString(packet.Slice(HeaderSize + titleLength, artistLength));
-            var album = StrictUtf8.GetString(packet.Slice(HeaderSize + titleLength + artistLength, albumLength));
+            string title = StrictUtf8.GetString(packet.Slice(HeaderSize, titleLength));
+            string artist = StrictUtf8.GetString(packet.Slice(HeaderSize + titleLength, artistLength));
+            string album = StrictUtf8.GetString(packet.Slice(HeaderSize + titleLength + artistLength, albumLength));
 
             if (title != SanitizeText(title, MaxTitleBytes) ||
                 artist != SanitizeText(artist, MaxArtistBytes) ||

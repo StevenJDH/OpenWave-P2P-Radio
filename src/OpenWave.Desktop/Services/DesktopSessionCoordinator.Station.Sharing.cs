@@ -156,7 +156,7 @@ internal sealed partial class DesktopSessionCoordinator
             return;
         }
 
-        var stationName = GetStationName();
+        string stationName = GetStationName();
 
         _viewModel.Station.ShareSnippet = _shareFormat == ShareFormat.Markdown
             ? StationShareMarkup.Markdown(invitation!, stationName, _shareLinks!, _markdownShareStyle)
@@ -176,7 +176,7 @@ internal sealed partial class DesktopSessionCoordinator
                 return;
             }
 
-            var text = _shareFormat == ShareFormat.Url ? _viewModel.Station.Invitation : _viewModel.Station.ShareSnippet;
+            string? text = _shareFormat == ShareFormat.Url ? _viewModel.Station.Invitation : _viewModel.Station.ShareSnippet;
 
             if (!await _host.CopyShareTextAsync(text))
             {

@@ -87,7 +87,7 @@ public static class DirectoryRegistrationPolicy
             return false;
         }
 
-        var name = host.Trim().TrimEnd('.');
+        string name = host.Trim().TrimEnd('.');
 
         if (IPAddress.TryParse(name, out var ip))
         {
@@ -122,7 +122,7 @@ public static class DirectoryRegistrationPolicy
 
     private static bool IsLocalName(string hostname)
     {
-        var name = hostname.Trim().TrimEnd('.');
+        string name = hostname.Trim().TrimEnd('.');
 
         return name.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
             HasSuffix(name, ".localhost") || HasSuffix(name, ".local") ||

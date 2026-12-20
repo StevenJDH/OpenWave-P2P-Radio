@@ -37,9 +37,9 @@ internal sealed record AdvertisedEndpoint(string Host, int Port)
             return false;
         }
 
-        var input = value.Trim();
+        string input = value.Trim();
         var separator = input.IndexOf(':');
-        var host = separator < 0 ? input : input[..separator];
+        string host = separator < 0 ? input : input[..separator];
         var port = defaultPort;
 
         if (separator >= 0 && !int.TryParse(input.AsSpan(separator + 1),

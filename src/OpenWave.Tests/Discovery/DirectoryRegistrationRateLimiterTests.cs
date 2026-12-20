@@ -52,6 +52,7 @@ public sealed class DirectoryRegistrationRateLimiterTests
         Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitPublisher("a", now));
         Assert.Equal(DirectoryAdmissionRejection.PublisherRate, limiter.AdmitPublisher("a", now));
         Assert.Equal(DirectoryAdmissionRejection.PublisherCapacity, limiter.AdmitPublisher("b", now));
+
         Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitClient("b", now));
         Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitQuery("b", now));
         Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitPublisher("b", now.AddMinutes(1)));

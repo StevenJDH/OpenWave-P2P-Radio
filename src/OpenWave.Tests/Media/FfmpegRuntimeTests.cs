@@ -32,7 +32,7 @@ public sealed class FfmpegRuntimeTests : IDisposable
     [InlineData(nameof(FfmpegPlatform.MacOS), "")]
     public void BundledExecutableTakesPrecedenceOverBothPathCandidates(string platformName, string extension)
     {
-        var bundled = CreateExecutable("FFmpeg", $"openwave-ffmpeg{extension}");
+        string bundled = CreateExecutable("FFmpeg", $"openwave-ffmpeg{extension}");
         var bin = _applicationDirectory.CreateSubdirectory("system bin");
 
         CreateExecutable(bin.Name, $"openwave-ffmpeg{extension}");
@@ -51,9 +51,9 @@ public sealed class FfmpegRuntimeTests : IDisposable
     [InlineData(nameof(FfmpegPlatform.MacOS), "")]
     public void OpenWaveOnPathWinsEvenWhenStandardFfmpegAppearsFirst(string platformName, string extension)
     {
-        var first = CreateExecutable("first", $"ffmpeg{extension}");
-        var second = CreateExecutable("second", $"openwave-ffmpeg{extension}");
-        var path = $"{Path.GetDirectoryName(first)}{Path.PathSeparator}{Path.GetDirectoryName(second)}";
+        string first = CreateExecutable("first", $"ffmpeg{extension}");
+        string second = CreateExecutable("second", $"openwave-ffmpeg{extension}");
+        string path = $"{Path.GetDirectoryName(first)}{Path.PathSeparator}{Path.GetDirectoryName(second)}";
 
         var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
             Enum.Parse<FfmpegPlatform>(platformName), path);
@@ -70,7 +70,7 @@ public sealed class FfmpegRuntimeTests : IDisposable
     {
         // An ordinary executable in an incomplete bundle is not a trusted OpenWave build.
         CreateExecutable("FFmpeg", $"ffmpeg{extension}");
-        var system = CreateExecutable("system bin", $"ffmpeg{extension}");
+        string system = CreateExecutable("system bin", $"ffmpeg{extension}");
 
         var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
             Enum.Parse<FfmpegPlatform>(platformName), Path.GetDirectoryName(system));
@@ -84,9 +84,9 @@ public sealed class FfmpegRuntimeTests : IDisposable
     [InlineData("ffmpeg", true)]
     public void TheFirstMatchingAbsolutePathEntryWins(string name, bool system)
     {
-        var first = CreateExecutable("first bin", name);
-        var second = CreateExecutable("second bin", name);
-        var path = string.Join(Path.PathSeparator, ".", string.Empty, Path.GetDirectoryName(first),
+        string first = CreateExecutable("first bin", name);
+        string second = CreateExecutable("second bin", name);
+        string path = string.Join(Path.PathSeparator, ".", string.Empty, Path.GetDirectoryName(first),
             Path.GetDirectoryName(second));
 
         var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName, FfmpegPlatform.Linux, path);
@@ -99,8 +99,8 @@ public sealed class FfmpegRuntimeTests : IDisposable
     public void BrokenBundleIsNotSilentlyReplacedBySystemFfmpeg()
     {
         var bundle = _applicationDirectory.CreateSubdirectory("FFmpeg");
-        var bundled = Path.Combine(bundle.FullName, "openwave-ffmpeg");
-        var system = CreateExecutable("bin", "ffmpeg");
+        string bundled = Path.Combine(bundle.FullName, "openwave-ffmpeg");
+        string system = CreateExecutable("bin", "ffmpeg");
 
         File.WriteAllText(bundled, string.Empty);
 
@@ -131,8 +131,8 @@ public sealed class FfmpegRuntimeTests : IDisposable
             return;
         }
 
-        var system = CreateExecutable("bin", "ffmpeg");
-        var openWave = CreateExecutable("bin", "openwave-ffmpeg");
+        string system = CreateExecutable("bin", "ffmpeg");
+        string openWave = CreateExecutable("bin", "openwave-ffmpeg");
 
         File.SetUnixFileMode(openWave, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
@@ -148,10 +148,10 @@ public sealed class FfmpegRuntimeTests : IDisposable
     [InlineData(false)]
     public void MacAppPrefersItsHelperAndFallsBackOnlyWhenMissing(bool helperExists)
     {
-        var contents = Path.Combine("OpenWave P2P Radio.app", "Contents");
+        string contents = Path.Combine("OpenWave P2P Radio.app", "Contents");
         var appDirectory = _applicationDirectory.CreateSubdirectory(Path.Combine(contents, "MacOS"));
-        var system = CreateExecutable("bin", "ffmpeg");
-        var expected = helperExists
+        string system = CreateExecutable("bin", "ffmpeg");
+        string expected = helperExists
             ? CreateExecutable(Path.Combine(contents, "Helpers"), "openwave-ffmpeg")
             : system;
 
@@ -198,7 +198,7 @@ public sealed class FfmpegRuntimeTests : IDisposable
 
     private string CreateExecutable(string directory, string name)
     {
-        var file = Path.Combine(_applicationDirectory.CreateSubdirectory(directory).FullName, name);
+        string file = Path.Combine(_applicationDirectory.CreateSubdirectory(directory).FullName, name);
 
         File.WriteAllText(file, "FFmpeg test fixture");
 

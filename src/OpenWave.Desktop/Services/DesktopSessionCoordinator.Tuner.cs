@@ -332,7 +332,7 @@ internal sealed partial class DesktopSessionCoordinator
         {
             // Picking a file does not require locking unrelated session controls.
             var revision = _viewModel.Tuner.LocalSourceRevision;
-            var path = await _host.PickAudioSourceAsync(
+            string? path = await _host.PickAudioSourceAsync(
                 (RecastSourceKind)_viewModel.Tuner.LocalSourceIndex, "Choose an OpenWave local playback source");
 
             if (path is not null && !_closing && _sessionKind == SessionKind.Idle && !_transitioning &&
@@ -369,7 +369,7 @@ internal sealed partial class DesktopSessionCoordinator
             await GuardAsync(async () =>
             {
                 // Capture the path on the dispatcher thread, not inside Task.Run.
-                var path = _viewModel.Tuner.LocalFilePath?.Trim();
+                string? path = _viewModel.Tuner.LocalFilePath?.Trim();
                 var mode = (RecastSourceKind)_viewModel.Tuner.LocalSourceIndex;
                 var playlist = await Task.Run(() => RecastPlaylist.Load(path, mode));
 

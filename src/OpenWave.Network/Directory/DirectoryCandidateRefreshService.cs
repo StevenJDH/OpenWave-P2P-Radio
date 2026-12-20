@@ -76,7 +76,7 @@ public sealed class DirectoryCandidateRefreshService(RadioNode node, DirectoryCl
         deadline.CancelAfter(QueryTimeout);
 
         string? failureHeading = null;
-        var failureDetail = string.Empty;
+        string failureDetail = string.Empty;
 
         try
         {

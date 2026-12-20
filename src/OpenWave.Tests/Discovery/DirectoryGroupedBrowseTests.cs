@@ -132,8 +132,8 @@ public sealed class DirectoryGroupedBrowseTests
     [Fact]
     public void LookupRequiresNonEmptyDistinctCanonicalFingerprints()
     {
-        var first = new string('a', 64);
-        var second = new string('b', 64);
+        string first = new string('a', 64);
+        string second = new string('b', 64);
 
         Assert.True(DirectoryBrowseQuery.TryLookup(Decode($"?stations={first}%2C{second}"), out var stations));
         Assert.Equal(new[] { first, second }, stations);

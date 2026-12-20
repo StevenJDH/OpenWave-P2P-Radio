@@ -35,7 +35,7 @@ public sealed class RelayStartupOptionsTests
     public void OptionsPreserveDefaultsAndSupportBothArgumentForms()
     {
         using var identity = StationIdentity.Create();
-        var invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
 
         Assert.True(RelayStartupOptions.TryParse(
             ["--invite", invite, "--host=relay.example", "--name", "Test relay", "--accept-uplink"],
@@ -59,7 +59,7 @@ public sealed class RelayStartupOptionsTests
     public void MissingOrBlankNameUsesProductName(string? name)
     {
         using var identity = StationIdentity.Create();
-        var invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
 
         string[] args = name is null ? ["--invite", invite] : ["--invite", invite, "--name", name];
         Assert.True(RelayStartupOptions.TryParse(args, out var options));
@@ -70,7 +70,7 @@ public sealed class RelayStartupOptionsTests
     public void AcceptsIncreasedCapacityAndMinimumBandwidth()
     {
         using var identity = StationIdentity.Create();
-        var invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
 
         Assert.True(RelayStartupOptions.TryParse(["--invite", invite, "--max-children", "128",
             "--peer-bytes-per-second", "16384"], out var options));
@@ -89,7 +89,7 @@ public sealed class RelayStartupOptionsTests
     public void OutOfRangeOverridesStillThrow(string name, string value)
     {
         using var identity = StationIdentity.Create();
-        var invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
+        string invite = identity.CreateInvite("127.0.0.1", 43120).ToUri().ToString();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             RelayStartupOptions.TryParse(["--invite", invite, name, value], out _));

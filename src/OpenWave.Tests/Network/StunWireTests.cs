@@ -166,6 +166,7 @@ public sealed class StunWireTests
 
         Assert.False(StunWire.TryDecodeBindingResponse(CreateSuccessfulReply(request, port: 0), transaction, out _));
         Assert.False(StunWire.TryDecodeBindingReply(CreateSuccessfulReply(request), transaction.AsSpan(1), out _));
+
         var error = Convert.FromHexString(BindingError420);
 
         error[21] = 0;

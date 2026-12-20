@@ -80,14 +80,14 @@ public sealed record RelayStartupOptions
 
     private static string NormalizeName(string? name)
     {
-        var value = string.IsNullOrWhiteSpace(name) ? "OpenWave Relay" : name.Trim();
+        string value = string.IsNullOrWhiteSpace(name) ? "OpenWave Relay" : name.Trim();
 
         return value[..Math.Min(value.Length, 80)];
     }
 
     private static string? FindOption(string[] args, string name)
     {
-        var prefix = $"{name}=";
+        string prefix = $"{name}=";
 
         for (var index = 0; index < args.Length; index++)
         {
@@ -107,7 +107,7 @@ public sealed record RelayStartupOptions
 
     private static int ParseNumber(string[] args, string name, int defaultValue, int min, int max)
     {
-        var text = FindOption(args, name);
+        string? text = FindOption(args, name);
 
         if (text is null)
         {

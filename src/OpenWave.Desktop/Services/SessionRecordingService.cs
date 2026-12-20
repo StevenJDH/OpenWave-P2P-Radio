@@ -35,7 +35,7 @@ internal sealed class SessionRecordingService
         RecordingSource source, bool recast, int formatIndex, int qualityIndex)
     {
         var format = AudioRecordingFormats.GetRecordingFormat(formatIndex);
-        var file = Path.Combine(directory,
+        string file = Path.Combine(directory,
             $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{source}{format.Extension}");
         var quality = AudioRecordingFormats.GetRecordingQuality(format, qualityIndex);
         var recorder = AudioRecorder.Start(file, new RecordingInfo(id, name,

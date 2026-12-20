@@ -59,7 +59,7 @@ public static class ApplicationPaths
 
     private static string GetUserDirectory(Environment.SpecialFolder folder, string directoryName)
     {
-        var root = Environment.GetFolderPath(folder);
+        string root = Environment.GetFolderPath(folder);
 
         if (string.IsNullOrWhiteSpace(root))
         {
@@ -71,7 +71,7 @@ public static class ApplicationPaths
 
     private static string GetXdgDirectory(string variable, string fallback)
     {
-        var root = Environment.GetEnvironmentVariable(variable);
+        string? root = Environment.GetEnvironmentVariable(variable);
 
         return string.IsNullOrWhiteSpace(root)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback) : root;

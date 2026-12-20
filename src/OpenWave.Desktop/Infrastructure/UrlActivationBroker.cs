@@ -82,7 +82,7 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
 
                 await writer.WriteLineAsync(url);
 
-                var receipt = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(1));
+                string? receipt = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(1));
 
                 return receipt == "OK";
             }
@@ -116,7 +116,7 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
                     using (var writer = new StreamWriter(server, new UTF8Encoding(false), bufferSize: 1024, leaveOpen: true)
                        { AutoFlush = true })
                     {
-                        var url = await reader.ReadLineAsync(ct);
+                        string? url = await reader.ReadLineAsync(ct);
 
                         if (UrlActivationArguments.TryParseUrl(url, out _))
                         {
@@ -150,7 +150,7 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
 
     private static string CreatePipeName()
     {
-        var identity = Environment.UserName + "|" +
+        string identity = Environment.UserName + "|" +
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
 
