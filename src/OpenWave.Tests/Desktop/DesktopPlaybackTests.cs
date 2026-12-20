@@ -1,0 +1,185 @@
+/*
+ * This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+ * Copyright (C) 2026-2027 Steven Jenkins De Haro.
+ *
+ * OpenWave P2P Radio is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * OpenWave P2P Radio is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+using OpenWave.Media.FFmpeg;
+using OpenWave.Media.Playback;
+using OpenWave.Tests.Media;
+using Xunit;
+using static OpenWave.Tests.Desktop.DesktopSessionFixture;
+
+namespace OpenWave.Tests.Desktop;
+
+public sealed class DesktopPlaybackTests
+{
+    [Fact]
+    public async Task OfflinePlaybackCanRepeatFinishAndRestartWithOnlyOneRuntimeWarning()
+    {
+        await using var session = new DesktopSessionFixture();
+        var shell = session.Shell;
+        var tuner = shell.Tuner;
+
+        tuner.LocalFilePath = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        tuner.RepeatLocal = true;
+        await ExecuteAsync(tuner.PlayLocalCommand);
+        await session.WaitUntilAsync(() => session.Audio.Audible > 24);
+
+        Assert.Equal("OFFLINE RECORDING", shell.PlayingMode);
+        Assert.True(shell.ShowPlayingTrackPanel);
+        Assert.Contains("Opening", shell.PlayingTrackTitle);
+        Assert.False(tuner.Relay.CanCopy);
+        tuner.RepeatLocal = false;
+        tuner.UpdateLocalOptionsCommand.Execute(null);
+        await session.WaitUntilAsync(() => shell.ModeBadgeText == "PLAYBACK FINISHED");
+        await ExecuteAsync(shell.StopCommand);
+        Assert.False(shell.ShowPlayingTrackPanel);
+
+        var frames = session.Audio.Audible;
+
+        await ExecuteAsync(tuner.PlayLocalCommand);
+        await session.WaitUntilAsync(() => session.Audio.Audible > frames);
+        await ExecuteAsync(shell.StopCommand);
+        Assert.Equal(FfmpegRuntime.UsesSystemFfmpeg ? 1 : 0,
+            session.Notifications.Count(item => item.Title == "Using system FFmpeg"));
+    }
+
+    [Fact]
+    public async Task AFailedMonitorCanBeRetriedWithoutInterruptingRecast()
+    {
+        await using var session = new DesktopSessionFixture();
+        var shell = session.Shell;
+        var caster = shell.Caster;
+
+        caster.RecastPath = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        caster.MonitorRecastLocally = false;
+        caster.RepeatRecast = true;
+        await ExecuteAsync(caster.RecastCommand);
+        await session.WaitUntilAsync(() => shell.ShowPlayingTrackPanel);
+        Assert.Empty(session.Audio.Attempts);
+
+        session.Audio.Failures.Enqueue(new IOException("No speakers"));
+        caster.MonitorRecastLocally = true;
+        caster.UpdateRecastMonitorCommand.Execute(null);
+        await session.WaitUntilAsync(() => caster.ShowRecastMonitorError);
+        Assert.Contains("No speakers", caster.RecastMonitorErrorText);
+        Assert.Contains("RECAST", shell.PlayingMode);
+        Assert.True(shell.CanStopSession);
+
+        caster.MonitorRecastLocally = true;
+        caster.UpdateRecastMonitorCommand.Execute(null);
+        await session.WaitUntilAsync(() => session.Audio.Audible > 0);
+        Assert.False(caster.ShowRecastMonitorError);
+        caster.RepeatRecast = false;
+        caster.UpdateRecastOptionsCommand.Execute(null);
+        await session.WaitUntilAsync(() => shell.PlayingMode == "Recast complete");
+        Assert.False(shell.CanStopSession);
+        Assert.True(shell.CanNavTuner);
+    }
+
+    [Fact]
+    public async Task ListeningToAnEmptyFolderRecastResumesWithTheNewTrackAndItsMetadata()
+    {
+        await using var session = new DesktopSessionFixture();
+        await using var listener = new DesktopSessionFixture();
+        var track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        var queue = Directory.CreateDirectory(Path.Combine(session.Root, "incoming")).FullName;
+        var caster = session.Shell.Caster;
+        var tuner = listener.Shell;
+
+        caster.RecastSourceIndex = (int)RecastSourceKind.Folder;
+        caster.RecastPath = queue;
+        caster.RepeatRecast = true;
+        caster.MonitorRecastLocally = true;
+        await ExecuteAsync(caster.RecastCommand);
+        await session.WaitUntilAsync(() => session.Shell.PlayingMode?.Contains("STANDBY", StringComparison.Ordinal) == true);
+        tuner.Tuner.Invitation = session.Shell.Station.Invitation;
+        await ExecuteAsync(tuner.Tuner.JoinCommand);
+        await listener.WaitUntilAsync(() => tuner.ModeBadgeText == "CONNECTED · STANDBY");
+        Assert.True(tuner.ShowPlayingTrackPanel);
+        Assert.False(tuner.ShowPlayingTrackArtist);
+
+        File.Move(track, Path.Combine(queue, Path.GetFileName(track)));
+        await listener.WaitUntilAsync(() => listener.Audio.Audible > 0 && session.Audio.Audible > 0 &&
+            tuner.ShowPlayingTrackPanel && tuner.ModeBadgeText == "CONNECTED · PLAYING" &&
+            tuner.PlayingTrackTitle == session.Shell.PlayingTrackTitle);
+        Assert.Contains("RECAST", tuner.PlayingMode);
+        Assert.Contains("Opening", tuner.PlayingTrackTitle);
+        Assert.Equal(session.Shell.PlayingTrackArtist, tuner.PlayingTrackArtist);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfflinePlaybackCanResumeOrFinishWhileWaitingForPlayableAudio(bool replace)
+    {
+        await using var session = new DesktopSessionFixture();
+        var shell = session.Shell;
+        var tuner = shell.Tuner;
+        var track = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        var folder = Directory.CreateDirectory(Path.Combine(session.Root, "playlist")).FullName;
+        var broken = Path.Combine(folder, "broken.wav");
+
+        await File.WriteAllTextAsync(broken, "Invalid audio", TestContext.Current.CancellationToken);
+        tuner.LocalSourceIndex = (int)RecastSourceKind.Folder;
+        tuner.LocalFilePath = folder;
+        tuner.RepeatLocal = true;
+        await ExecuteAsync(tuner.PlayLocalCommand);
+        await session.WaitUntilAsync(() => shell.ModeBadgeText == "PLAYBACK WAITING");
+        Assert.Equal(0, session.Audio.Played);
+        Assert.False(tuner.Relay.CanCopy);
+
+        if (replace)
+        {
+            File.Move(track, Path.Combine(folder, Path.GetFileName(track)));
+            await session.WaitUntilAsync(() => session.Audio.Audible > 0);
+            Assert.Contains("Opening", shell.PlayingTrackTitle);
+        }
+
+        tuner.RepeatLocal = false;
+        tuner.UpdateLocalOptionsCommand.Execute(null);
+        await session.WaitUntilAsync(() => shell.ModeBadgeText == "PLAYBACK FINISHED");
+        await ExecuteAsync(shell.StopCommand);
+        Assert.False(shell.CanStopSession);
+    }
+
+    [Fact]
+    public async Task PickerErrorsAndAnUnreadablePlaylistCanBeCorrectedBeforeBroadcast()
+    {
+        await using var session = new DesktopSessionFixture();
+        var shell = session.Shell;
+        var caster = shell.Caster;
+
+        session.PickSource = () => throw new IOException("Unable to browse");
+        await ExecuteAsync(caster.BrowseRecastCommand);
+        Assert.Contains("Unable to browse", shell.ConnectionStatus);
+        await ExecuteAsync(shell.Tuner.BrowseLocalCommand);
+        Assert.Contains("Unable to browse", shell.ConnectionStatus);
+
+        caster.RecastSourceIndex = (int)RecastSourceKind.M3uPlaylist;
+        caster.RecastPath = Path.Combine(session.Root, "missing.m3u");
+        await ExecuteAsync(caster.PreviewRecastCommand);
+        Assert.StartsWith("Playlist error:", caster.RecastQueueInfoText);
+
+        session.PickSource = () => Task.FromResult<string?>(session.Root);
+        caster.RecastSourceIndex = (int)RecastSourceKind.Folder;
+        await ExecuteAsync(caster.BrowseRecastCommand);
+        Assert.Equal(session.Root, caster.RecastPath);
+        await ExecuteAsync(caster.PreviewRecastCommand);
+        Assert.Contains("No audio files", caster.RecastQueueInfoText);
+        Assert.Empty(session.Audio.Attempts);
+    }
+}

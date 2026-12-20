@@ -41,7 +41,7 @@ internal sealed class CasterConnectivity(CasterStartupOptions options, RadioNode
     internal Task InitializeStunAsync(string host, CancellationToken ct)
         => RefreshStunAsync(host, reportChange: false, ct);
 
-    internal async Task RunLanAsync(CancellationToken ct)
+    internal async Task RunLanAsync(LanAdvertiser advertise, CancellationToken ct)
     {
         // LAN discovery uses the sender address and the actual local listening port,
         // never the public NAT mapping selected for direct internet invitations.
@@ -49,7 +49,7 @@ internal sealed class CasterConnectivity(CasterStartupOptions options, RadioNode
         {
             try
             {
-                await LanDiscovery.AdvertiseAsync(() => _fallback with
+                await advertise(() => _fallback with
                 {
                     Port = node.Port,
                     AvailableSlots = node.AvailableDownstreamSlots

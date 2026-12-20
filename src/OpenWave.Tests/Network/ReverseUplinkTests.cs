@@ -76,6 +76,77 @@ public sealed class ReverseUplinkTests
             ReverseUplinkKind.Proof, station.StationId, Guid.NewGuid(), Guid.NewGuid(), 0)));
     }
 
+    [Theory]
+    [InlineData(ReverseUplinkKind.Proof, 1)]
+    [InlineData(ReverseUplinkKind.KeepAlive, 0)]
+    [InlineData(ReverseUplinkKind.Close, 0)]
+    public void OriginControlRequiresTheCorrectStationChallengeAndCounter(ReverseUplinkKind kind, int counter)
+    {
+        using var origin = StationIdentity.Create();
+        using var other = StationIdentity.Create();
+        var valid = new ReverseUplinkFrame(kind, origin.StationId, Guid.NewGuid(), Guid.NewGuid(),
+            kind == ReverseUplinkKind.Proof ? 0UL : 1UL);
+        var packet = ReverseUplinkWire.EncodeSigned(valid, origin);
+
+        Assert.Throws<ArgumentException>(() => ReverseUplinkWire.EncodeSigned(valid, other));
+        Assert.Throws<ArgumentException>(() => ReverseUplinkWire.EncodeSigned(valid with { Challenge = Guid.Empty }, origin));
+        Assert.Throws<ArgumentException>(() => ReverseUplinkWire.EncodeSigned(valid with { Counter = (ulong)counter }, origin));
+        Assert.True(ReverseUplinkWire.TryDecode(packet, out var decoded));
+        Assert.Equal(valid, decoded);
+        Assert.False(ReverseUplinkWire.TryDecode(packet.AsSpan(0, ReverseUplinkWire.HeaderSize), out _));
+        packet[ReverseUplinkWire.HeaderSize - 1] = (byte)counter;
+        Assert.False(ReverseUplinkWire.TryDecode(packet, out _));
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task RepeatedProofDoesNotResetTheCounterAndOnlyAFreshCloseEndsTheSession()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var station = StationIdentity.Create();
+        await using var relay = new RadioNode(station.CreateInvite("127.0.0.1", 43120), acceptReverseUplink: true);
+        using var source = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var endpoint = new IPEndPoint(IPAddress.Loopback, relay.Port);
+        var hello = new ReverseUplinkFrame(ReverseUplinkKind.Hello, station.StationId, Guid.NewGuid(), Guid.Empty, 0);
+
+        relay.Start();
+        await source.SendAsync(ReverseUplinkWire.EncodeUnsigned(hello), endpoint, ct);
+        var challenge = await ReceiveControlAsync(source, ct);
+
+        Assert.Equal(ReverseUplinkKind.Challenge, challenge.Kind);
+        Assert.Equal(hello.SessionId, challenge.SessionId);
+        var proof = challenge with { Kind = ReverseUplinkKind.Proof };
+        var ready = challenge with { Kind = ReverseUplinkKind.Ready };
+        var heartbeat = challenge with { Kind = ReverseUplinkKind.KeepAlive, Counter = 1 };
+        var close = heartbeat with { Kind = ReverseUplinkKind.Close };
+
+        await SendAsync(proof);
+        Assert.Equal(ready, await ReceiveControlAsync(source, ct));
+        await SendAsync(heartbeat);
+        Assert.Equal(ready with { Counter = 1 }, await ReceiveControlAsync(source, ct));
+        await SendAsync(proof);
+        Assert.Equal(ready, await ReceiveControlAsync(source, ct));
+
+        // A later acknowledgement confirms that the stale close left the session active.
+        await SendAsync(close);
+        await SendAsync(heartbeat with { Counter = 2 });
+        Assert.Equal(ready with { Counter = 2 }, await ReceiveControlAsync(source, ct));
+        Assert.True(relay.Status.Connected);
+        await SendAsync(close with { Counter = 3 });
+        await WaitUntilAsync(() => !relay.Status.Connected, ct);
+
+        async Task SendAsync(ReverseUplinkFrame frame)
+            => await source.SendAsync(ReverseUplinkWire.EncodeSigned(frame, station), endpoint, ct);
+    }
+
+    private static async Task<ReverseUplinkFrame> ReceiveControlAsync(UdpClient source, CancellationToken ct)
+    {
+        var reply = await source.ReceiveAsync(ct);
+
+        Assert.True(ReverseUplinkWire.TryDecode(reply.Buffer, out var frame));
+
+        return frame;
+    }
+
     [Fact]
     public async Task RepeatedHelloReusesPendingRelayChallenge()
     {

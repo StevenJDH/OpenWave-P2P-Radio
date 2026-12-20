@@ -25,7 +25,7 @@ internal sealed partial class DesktopSessionCoordinator
 {
     private readonly Queue<(StationInvite Invite, bool Ask)> _pendingLinks = new();
     private readonly SemaphoreSlim _linkActivationLock = new(1, 1);
-    private UrlActivationBroker? _urlActivationBroker;
+    private IAsyncDisposable? _urlActivationBroker;
     private ISessionTimer? _urlBrokerElectionTimer;
     private bool _acceptingLinks;
 
@@ -84,7 +84,7 @@ internal sealed partial class DesktopSessionCoordinator
             return;
         }
 
-        _urlActivationBroker = UrlActivationBroker.TryStart(url =>
+        _urlActivationBroker = _host.TryStartUrlReceiver(url =>
             _host.Post(() => ReceiveProtocolUrl(url)));
 
         if (_urlActivationBroker is not null)
@@ -134,7 +134,7 @@ internal sealed partial class DesktopSessionCoordinator
 
             if (action == LinkAction.New)
             {
-                UrlHandlerProcess.StartNewInstance(invite.ToUri().ToString());
+                _host.OpenNewInstance(invite.ToUri().ToString());
 
                 return;
             }

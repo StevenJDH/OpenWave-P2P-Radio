@@ -22,13 +22,13 @@
 using System.Diagnostics;
 using Concentus;
 using OpenWave.Audio.Capture;
+using OpenWave.Audio.Devices;
 using OpenWave.Audio.Microphone;
 using OpenWave.Audio.Playback;
 using OpenWave.Media;
 using Ownaudio.Core;
 using OwnaudioNET;
 using AudioFrame = OpenWave.Protocol.Wire.AudioFrame;
-using NativeAudioEngine = Ownaudio.Safe.AudioEngine;
 
 namespace OpenWave.Audio;
 
@@ -56,16 +56,18 @@ public sealed class AudioEngine : IAsyncDisposable
     private int _captureSampleRate = SampleRate;
     private int _requestedCaptureChannels = 1;
     public bool InputDeviceFallbackUsed { get; private set; }
-    private static readonly SemaphoreSlim WindowsDevicesLock = new(1, 1);
-    private static bool _windowsDeviceIdsLoaded;
-    private static int _windowsDeviceGeneration;
-    private static string? _windowsInputDeviceId;
-    private static string? _windowsOutputDeviceId;
-    private WindowsDefaultOutputWatcher? _defaultOutputWatcher;
+    private readonly IAudioBackend _backend;
+    private IDisposable? _defaultOutputWatcher;
     private AudioConfig? _playbackConfig;
     private int _outputRebindRequested;
     private long _lastDefaultOutputChangeTicks;
     private DateTime _nextOutputRebindUtc;
+
+    public AudioEngine() : this(new OwnAudioBackend())
+    {
+    }
+
+    internal AudioEngine(IAudioBackend backend) => _backend = backend;
 
     public AudioCaptureDiagnostics? CaptureDiagnostics => Volatile.Read(ref _captureDiagnostics);
     public MicrophoneInputLevels? InputLevels => Volatile.Read(ref _inputLevels);
@@ -109,24 +111,7 @@ public sealed class AudioEngine : IAsyncDisposable
     /// Lists recording devices exposed by the active platform audio backend.
     /// </summary>
     public static Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync()
-        => GetInputDevicesAsync(CancellationToken.None);
-
-    private static Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync(CancellationToken ct)
-        => Task.Run<IReadOnlyList<AudioInputDevice>>(() =>
-        {
-            // OwnaudioNet.GetInputDevicesAsync requires an initialized global engine.
-            // Query the underlying native device enumerator without starting a stream
-            // or interrupting the process-wide playback/capture engine.
-            using var enumerator = NativeAudioEngine.Create();
-
-            return enumerator.EnumerateInputDevices()
-                .Where(device => device.MaxInputChannels > 0 && !string.IsNullOrWhiteSpace(device.Name))
-                .Select(device => new AudioInputDevice(device.Name, device.Name,
-                    "RustAudio", device.IsDefaultInput,
-                    device.DefaultSampleRate, device.MaxInputChannels))
-                .DistinctBy(device => device.DeviceId)
-                .ToArray();
-        }, ct);
+        => new OwnAudioBackend().GetInputDevicesAsync(CancellationToken.None);
 
     public async Task StartAsync(bool capture, CancellationToken ct = default,
         string? inputDeviceId = null)
@@ -147,21 +132,15 @@ public sealed class AudioEngine : IAsyncDisposable
         config.OutputRingMilliseconds = 100;
         config.FallbackToDefaultOnDisconnect = true;
 
-        if (OperatingSystem.IsWindows())
+        try
         {
-            // cpal/WASAPI can fail on repeated default-device activation with
-            // RPC_E_CHANGED_MODE. Prefer explicit IDs captured before first start.
-            try
-            {
-                var (input, output) = await GetWindowsDefaultDeviceIdsAsync(ct);
-                config.InputDeviceId = input;
-                config.OutputDeviceId = output;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Do not prevent audio startup when device enumeration is unavailable.
-                Trace.TraceWarning($"Windows audio device selection: {ex.Message}");
-            }
+            var (input, output) = await _backend.GetDefaultDeviceIdsAsync(ct);
+            config.InputDeviceId = input;
+            config.OutputDeviceId = output;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Trace.TraceWarning($"Audio device selection: {ex.Message}");
         }
 
         if (capture)
@@ -175,10 +154,7 @@ public sealed class AudioEngine : IAsyncDisposable
         _playbackConfig = config;
         await StartConfiguredEngineAsync(config, ct);
 
-        if (OperatingSystem.IsWindows())
-        {
-            _defaultOutputWatcher = WindowsDefaultOutputWatcher.TryStart(OnDefaultOutputChanged);
-        }
+        _defaultOutputWatcher = _backend.WatchDefaultOutput(OnDefaultOutputChanged);
     }
 
     private async Task<AudioInputDevice?> ConfigureCaptureInputAsync(AudioConfig config, string? inputDeviceId,
@@ -188,7 +164,7 @@ public sealed class AudioEngine : IAsyncDisposable
         // before starting audio. Enumeration does not open a capture stream.
         try
         {
-            var devices = await GetInputDevicesAsync(ct);
+            var devices = await _backend.GetInputDevicesAsync(ct);
 
             if (!string.IsNullOrWhiteSpace(inputDeviceId))
             {
@@ -261,77 +237,24 @@ public sealed class AudioEngine : IAsyncDisposable
     {
         try
         {
-            await OwnaudioNet.InitializeAsync(config, useMockEngine: false, cancellationToken: ct);
-            OwnaudioNet.Start();
+            await _backend.StartAsync(config, ct);
             _started = true;
         }
         catch
         {
             // Failed candidates must not leave a partially opened global engine
             // behind for the next attempt or a later playback session.
-            await ShutdownEngineAsync();
+            await _backend.StopAsync();
 
             throw;
         }
     }
 
-    private static Task ShutdownEngineAsync()
-    {
-        // Finish releasing the shared engine even when the session has been cancelled.
-        return OwnaudioNet.IsInitialized
-            ? OwnaudioNet.ShutdownAsync(CancellationToken.None)
-            : Task.CompletedTask;
-    }
-
-    private static void InvalidateWindowsDeviceIds()
-    {
-        Interlocked.Increment(ref _windowsDeviceGeneration);
-        Volatile.Write(ref _windowsDeviceIdsLoaded, false);
-    }
-
     private void OnDefaultOutputChanged()
     {
         // Called by Core Audio on a COM callback thread. Never stop/reopen here.
-        InvalidateWindowsDeviceIds();
         Volatile.Write(ref _lastDefaultOutputChangeTicks, Stopwatch.GetTimestamp());
         Interlocked.Exchange(ref _outputRebindRequested, 1);
-    }
-
-    private static async Task<(string? Input, string? Output)> GetWindowsDefaultDeviceIdsAsync(CancellationToken ct)
-    {
-        await WindowsDevicesLock.WaitAsync(ct);
-
-        try
-        {
-            if (!Volatile.Read(ref _windowsDeviceIdsLoaded))
-            {
-                // Capture a generation so a device change during enumeration cannot
-                // accidentally mark stale IDs as valid. Enumerate only when the
-                // native engine is stopped, preserving the WASAPI workaround.
-                var generation = Volatile.Read(ref _windowsDeviceGeneration);
-                var defaults = await Task.Run(() =>
-                {
-                    using var enumerator = NativeAudioEngine.Create();
-                    var input = enumerator.EnumerateInputDevices()
-                        .FirstOrDefault(device => device.IsDefaultInput)?.Name;
-                    var output = enumerator.EnumerateOutputDevices()
-                        .FirstOrDefault(device => device.IsDefaultOutput)?.Name;
-
-                    return (Input: input, Output: output);
-                }, ct);
-
-                _windowsInputDeviceId = defaults.Input;
-                _windowsOutputDeviceId = defaults.Output;
-                Volatile.Write(ref _windowsDeviceIdsLoaded,
-                    generation == Volatile.Read(ref _windowsDeviceGeneration));
-            }
-
-            return (_windowsInputDeviceId, _windowsOutputDeviceId);
-        }
-        finally
-        {
-            WindowsDevicesLock.Release();
-        }
     }
 
     /// <summary>
@@ -339,7 +262,7 @@ public sealed class AudioEngine : IAsyncDisposable
     /// </summary>
     public async Task RefreshPlaybackOutputAsync(CancellationToken ct)
     {
-        if (_playbackConfig is null || !OperatingSystem.IsWindows() ||
+        if (_playbackConfig is null ||
             Volatile.Read(ref _outputRebindRequested) == 0 ||
             DateTime.UtcNow < _nextOutputRebindUtc)
         {
@@ -363,9 +286,9 @@ public sealed class AudioEngine : IAsyncDisposable
         {
             _started = false;
 
-            await ShutdownEngineAsync();
+            await _backend.StopAsync();
 
-            var (input, output) = await GetWindowsDefaultDeviceIdsAsync(ct);
+            var (input, output) = await _backend.GetDefaultDeviceIdsAsync(ct);
 
             if (output is null)
             {
@@ -374,8 +297,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
             _playbackConfig.InputDeviceId = input;
             _playbackConfig.OutputDeviceId = output;
-            await OwnaudioNet.InitializeAsync(_playbackConfig, useMockEngine: false, cancellationToken: ct);
-            OwnaudioNet.Start();
+            await _backend.StartAsync(_playbackConfig, ct);
             _started = true;
             _nextOutputRebindUtc = default;
             Trace.TraceInformation($"Playback switched to Windows output: {output}");
@@ -390,7 +312,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
             try
             {
-                await ShutdownEngineAsync();
+                await _backend.StopAsync();
             }
             catch (Exception cleanupError)
             {
@@ -436,9 +358,9 @@ public sealed class AudioEngine : IAsyncDisposable
             return; // The output is being reopened or recovery is pending.
         }
 
-        var channels = Math.Max(1, OwnaudioNet.Engine?.ActualOutputChannels ?? 2);
+        var channels = _backend.OutputChannels;
 
-        OwnaudioNet.Send(PcmInterleaver.ToInterleavedFloat(mono, channels));
+        _backend.Send(PcmInterleaver.ToInterleavedFloat(mono, channels));
     }
 
     public async Task CaptureAsync(Func<byte[], Task> broadcast, Action<short[]>? record,
@@ -525,7 +447,7 @@ public sealed class AudioEngine : IAsyncDisposable
     private void UpdateCaptureDiagnostics(ClockedCaptureBuffer buffer, double db, float gain)
     {
         var format = Volatile.Read(ref _captureFormat);
-        var physical = Math.Max(1, OwnaudioNet.Engine?.ActualInputChannels ?? 1);
+        var physical = _backend.InputChannels;
 
         Volatile.Write(ref _captureDiagnostics, new AudioCaptureDiagnostics(
             format?.RawSamplesPerSecond ?? 0,
@@ -540,7 +462,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
     private async Task ReadMicrophoneAsync(ClockedCaptureBuffer buffer, CancellationToken ct)
     {
-        var physical = Math.Max(1, OwnaudioNet.Engine?.ActualInputChannels ?? 1);
+        var physical = _backend.InputChannels;
         var layout = new CaptureChannelLayout(_requestedCaptureChannels, physical, _captureSampleRate);
         var meter = new CaptureRateMeter();
         var watch = Stopwatch.StartNew();
@@ -548,7 +470,7 @@ public sealed class AudioEngine : IAsyncDisposable
 
         while (!ct.IsCancellationRequested)
         {
-            var samples = OwnaudioNet.Receive(out var count);
+            var samples = _backend.Receive(out var count);
 
             if (samples is null)
             {
@@ -584,7 +506,7 @@ public sealed class AudioEngine : IAsyncDisposable
             }
             finally
             {
-                OwnaudioNet.ReturnInputBuffer(samples);
+                _backend.ReturnInputBuffer(samples);
             }
         }
     }
@@ -660,15 +582,11 @@ public sealed class AudioEngine : IAsyncDisposable
     {
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                _defaultOutputWatcher?.Dispose();
-            }
-
+            _defaultOutputWatcher?.Dispose();
             _defaultOutputWatcher = null;
             _started = false;
 
-            await ShutdownEngineAsync();
+            await _backend.StopAsync();
         }
         finally
         {

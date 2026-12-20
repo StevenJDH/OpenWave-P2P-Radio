@@ -63,6 +63,68 @@ public sealed class CaptureClockTests
     }
 
     [Fact]
+    public void CaptureWaitsForWarmupAgainAfterAnUnderrunOrReset()
+    {
+        var buffer = new ClockedCaptureBuffer();
+        var frame = new short[960];
+
+        buffer.Push(new float[3 * frame.Length]);
+        Assert.False(buffer.ReadFrame(frame));
+        Assert.Equal(0L, buffer.UnderrunFrames);
+
+        buffer.Push(Enumerable.Repeat(1f, frame.Length).ToArray());
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.True(buffer.ReadFrame(frame));
+        }
+
+        Assert.Equal(short.MaxValue, frame[0]);
+        Assert.False(buffer.ReadFrame(frame));
+        Assert.All(frame, sample => Assert.Equal((short)0, sample));
+        Assert.Equal(1L, buffer.UnderrunFrames);
+
+        buffer.Push(new float[frame.Length]);
+        Assert.False(buffer.ReadFrame(frame));
+        Assert.Equal(2L, buffer.UnderrunFrames);
+        buffer.Reset();
+        Assert.Equal(0d, buffer.BufferedMilliseconds);
+        Assert.False(buffer.ReadFrame(frame));
+        Assert.Equal(2L, buffer.UnderrunFrames);
+    }
+
+    [Fact]
+    public void DriftCompensationDropsOldAudioWhenCaptureFallsBehind()
+    {
+        var buffer = new ClockedCaptureBuffer(compensateClockDrift: true);
+        var frame = new short[960];
+
+        buffer.Push(new float[4_800]);
+        Assert.True(buffer.ReadFrame(frame));
+        Assert.Equal(80d, buffer.BufferedMilliseconds);
+
+        buffer.Push(Enumerable.Repeat(0.5f, 24_000).ToArray());
+        Assert.Equal(200d, buffer.BufferedMilliseconds);
+        Assert.Equal(3_840L + 24_000 - 9_600, buffer.DroppedSamples);
+        Assert.True(buffer.ReadFrame(frame));
+        Assert.All(frame, sample => Assert.Equal((short)16_384, sample));
+    }
+
+    [Fact]
+    public void InvalidRateChangesLeaveTheCaptureClockUnchanged()
+    {
+        var buffer = new ClockedCaptureBuffer(44_100);
+
+        foreach (var rate in new[] { double.NaN, double.PositiveInfinity, 7_999d, 192_001d })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetInputRate(rate));
+            Assert.Equal(44_100d, buffer.InputRate);
+        }
+
+        buffer.SetInputRate(48_000);
+        Assert.Equal(48_000d, buffer.InputRate);
+    }
+
+    [Fact]
     public void QuieterMicSignalIsRaisedWithoutDigitalClipping()
     {
         var leveler = new MicrophoneLeveler();

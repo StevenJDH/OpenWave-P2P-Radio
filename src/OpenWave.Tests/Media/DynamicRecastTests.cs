@@ -16,6 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using OpenWave.Media.Files;
 using OpenWave.Media.Playback;
@@ -90,6 +91,31 @@ public sealed class DynamicRecastTests
     [InlineData(DriveType.Fixed, "overlay", false)]
     public void UncertainMountsUsePolling(DriveType type, string format, bool supported)
         => Assert.Equal(supported, FolderNotificationPolicy.IsNotificationFormat(type, format));
+
+    [Fact]
+    public async Task FolderMonitoringRecoversWhenAnUnavailableDirectoryReturns()
+    {
+        using var root = new TestFolder();
+        var library = Path.Combine(root.Path, "library");
+        var messages = new ConcurrentQueue<string>();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        stop.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var source = new FolderPlaybackSource(library, messages.Enqueue, stop.Token);
+
+        await source.InitialScan.WaitAsync(stop.Token);
+        var before = source.Snapshot;
+
+        Assert.Empty(before.Files);
+        Assert.Contains("Audio folder temporarily unavailable.", messages);
+        Directory.CreateDirectory(library);
+        var track = root.Add(Path.Combine("library", "returned.wav"));
+
+        source.RequestRefresh();
+        await source.WaitForChangeAsync(before, stop.Token);
+        Assert.Equal(track, Assert.Single(source.Snapshot.Files).Track.Path);
+        Assert.Contains("Audio folder available again.", messages);
+    }
 
     [Fact(Timeout = 20000)]
     public async Task WatcherDetectsTemporaryExtensionRenameAndRemoval()

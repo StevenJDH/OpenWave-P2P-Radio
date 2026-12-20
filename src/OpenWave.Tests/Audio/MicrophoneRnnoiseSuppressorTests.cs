@@ -41,6 +41,35 @@ public sealed class MicrophoneRnnoiseSuppressorTests
     }
 
     [Fact]
+    public void ResetAllowsAnotherSessionAndUnavailableSuppressionPreservesTheOriginalFrame()
+    {
+        using var suppressor = new MicrophoneRnnoiseSuppressor();
+        var original = Enumerable.Range(0, AudioEngine.FrameSamples).Select(i => (short)(i - 480)).ToArray();
+        var frame = original.ToArray();
+
+        var available = suppressor.TryProcess(frame, MicrophoneRnnoiseSuppressor.DefaultStrengthPercent);
+
+        if (available)
+        {
+            Assert.Null(suppressor.Error);
+        }
+        else
+        {
+            Assert.False(string.IsNullOrWhiteSpace(suppressor.Error));
+            Assert.Equal(original, frame);
+            Assert.False(suppressor.TryProcess(frame, 100));
+            Assert.Equal(original, frame);
+        }
+
+        suppressor.Reset();
+        Assert.Null(suppressor.Error);
+        var next = original.ToArray();
+
+        Assert.Equal(available, suppressor.TryProcess(next, MicrophoneRnnoiseSuppressor.DefaultStrengthPercent));
+        Assert.Equal(frame, next);
+    }
+
+    [Fact]
     public void WetDryMixSupportsBothExtremesAndIntermediateStrength()
     {
         Assert.Equal((short)1200, MicrophoneRnnoiseSuppressor.MixSample(1200, -1200f, 0));

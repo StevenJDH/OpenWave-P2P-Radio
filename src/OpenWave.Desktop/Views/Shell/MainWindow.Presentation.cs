@@ -77,6 +77,12 @@ public partial class MainWindow
         public void Stop() => timer.Stop();
     }
 
+    IAsyncDisposable? IDesktopSessionHost.TryStartUrlReceiver(Action<string> onInvite)
+        => UrlActivationBroker.TryStart(onInvite);
+
+    void IDesktopSessionHost.OpenNewInstance(string invitation)
+        => UrlHandlerProcess.StartNewInstance(invitation);
+
     void IDesktopSessionHost.ActivateWindow()
     {
         if (WindowState == WindowState.Minimized)

@@ -16,7 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Audio;
 using OpenWave.Audio.Playback;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Desktop.Playback;
@@ -91,7 +90,7 @@ internal sealed partial class DesktopSessionCoordinator
             _directoryCandidateTask = Task.Run(() => RunDirectoryCandidatesAsync(candidates, ct));
         }
 
-        _audio = new AudioEngine();
+        _audio = _createAudioEngine();
 
         try
         {
@@ -374,7 +373,7 @@ internal sealed partial class DesktopSessionCoordinator
                 var mode = (RecastSourceKind)_viewModel.Tuner.LocalSourceIndex;
                 var playlist = await Task.Run(() => RecastPlaylist.Load(path, mode));
 
-                await AudioFileReader.EnsureAvailableAsync(CancellationToken.None);
+                await EnsureFfmpegAvailableAsync();
 
                 if (_closing)
                 {
@@ -388,7 +387,7 @@ internal sealed partial class DesktopSessionCoordinator
 
                 var ct = _session.Token;
 
-                _audio = new AudioEngine();
+                _audio = _createAudioEngine();
                 await _audio.StartAsync(false, ct);
                 _viewModel.PlayingMode = "OFFLINE RECORDING";
                 _viewModel.PlayingDetail = $"{playlist.Count} local audio track(s) queued.";

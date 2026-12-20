@@ -26,7 +26,7 @@ namespace OpenWave.Desktop.Services;
 
 internal sealed partial class DesktopSessionCoordinator
 {
-    private readonly FavoriteStationStore _favoriteStore = new();
+    private readonly FavoriteStationStore _favoriteStore;
     private readonly ObservableCollection<FavoriteStationRowViewModel> _favoriteRows = [];
     private CancellationTokenSource? _favoriteRefreshCancellation;
     private (Guid StationId, string PublicKey)? _activeFavoriteIdentity;
@@ -507,7 +507,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         try
         {
-            await foreach (var announcement in LanDiscovery.ListenAsync(lanScan.Token))
+            await foreach (var announcement in _network.ListenAsync(lanScan.Token))
             {
                 found.Add(announcement);
             }

@@ -16,6 +16,8 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Runtime.Versioning;
+
 namespace OpenWave.Media.FFmpeg;
 
 /// <summary>
@@ -23,11 +25,12 @@ namespace OpenWave.Media.FFmpeg;
 /// </summary>
 public static class FfmpegRuntime
 {
-    /// <summary>
-    /// Prefers the application-local bundle over the development host's FFmpeg.
-    /// </summary>
-    public static string ExecutablePath =>
-        ResolveExecutablePath(AppContext.BaseDirectory, GetCurrentPlatform());
+    // Keep decoding, recording and finalization on the same executable.
+    private static readonly (string Path, bool IsSystem) Selected =
+        Resolve(AppContext.BaseDirectory, GetCurrentPlatform(), Environment.GetEnvironmentVariable("PATH"));
+
+    public static string ExecutablePath => Selected.Path;
+    public static bool UsesSystemFfmpeg => Selected.IsSystem;
 
     private static FfmpegPlatform GetCurrentPlatform()
     {
@@ -49,22 +52,53 @@ public static class FfmpegRuntime
         throw new PlatformNotSupportedException("FFmpeg is supported on Windows, Linux and macOS.");
     }
 
-    internal static string ResolveExecutablePath(string applicationDirectory, FfmpegPlatform platform)
+    internal static (string Path, bool IsSystem) Resolve(
+        string applicationDirectory, FfmpegPlatform platform, string? searchPath)
     {
-        if (platform == FfmpegPlatform.MacOS && GetMacBundleContents(applicationDirectory) is { } contents)
+        var extension = platform == FfmpegPlatform.Windows ? ".exe" : string.Empty;
+        var name = $"openwave-ffmpeg{extension}";
+        var bundled = platform == FfmpegPlatform.MacOS && GetMacBundleContents(applicationDirectory) is { } contents
+            ? Path.Combine(contents, "Helpers", name)
+            : Path.Combine(applicationDirectory, "FFmpeg", name);
+
+        if (File.Exists(bundled))
         {
-            return Path.Combine(contents, "Helpers", "openwave-ffmpeg");
+            return (bundled, false);
         }
 
-        var bundleDirectory = Path.Combine(applicationDirectory, "FFmpeg");
+        // Search all of PATH for the OpenWave build before considering standard FFmpeg.
+        var directories = (searchPath ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(entry => OperatingSystem.IsWindows() ? entry.Trim('"') : entry)
+            .Where(Path.IsPathFullyQualified)
+            .ToArray();
 
-        if (!Directory.Exists(bundleDirectory))
+        if (FindOnPath(name) is { } openWave)
         {
-            return "ffmpeg";
+            return (openWave, false);
         }
 
-        // An incomplete bundle is an error, not a reason to run another FFmpeg version.
-        return Path.Combine(bundleDirectory, platform == FfmpegPlatform.Windows ? "openwave-ffmpeg.exe" : "openwave-ffmpeg");
+        // Keep a fully qualified target when missing so process startup reports the error.
+        return FindOnPath($"ffmpeg{extension}") is { } system ? (system, true) : (bundled, false);
+
+        string? FindOnPath(string fileName) => directories
+            .Select(directory => Path.Combine(directory, fileName))
+            .FirstOrDefault(path => File.Exists(path) && (OperatingSystem.IsWindows() || HasExecutePermission(path)));
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static bool HasExecutePermission(string path)
+    {
+        try
+        {
+            const UnixFileMode execute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+
+            return (File.GetUnixFileMode(path) & execute) != 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A PATH entry can disappear or become inaccessible during the search.
+            return false;
+        }
     }
 
     private static string? GetMacBundleContents(string applicationDirectory)

@@ -69,6 +69,8 @@ internal interface IDesktopSessionHost
     ISessionTimer CreateTimer(TimeSpan interval, SessionDispatchPriority priority, Action tick);
 
     void ApplyStartupWindowMode(string? mode);
+    IAsyncDisposable? TryStartUrlReceiver(Action<string> onInvite);
+    void OpenNewInstance(string invitation);
     void ActivateWindow();
     void ResetWorkspaceScroll();
     void ScrollWorkspaceHome();

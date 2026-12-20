@@ -27,61 +27,138 @@ public sealed class FfmpegRuntimeTests : IDisposable
     private readonly DirectoryInfo _applicationDirectory = Directory.CreateTempSubdirectory("openwave ffmpeg ");
 
     [Theory]
-    [InlineData(nameof(FfmpegPlatform.Windows))]
-    [InlineData(nameof(FfmpegPlatform.Linux))]
-    [InlineData(nameof(FfmpegPlatform.MacOS))]
-    public void MissingBundleUsesDevelopmentHostExecutable(string platformName)
+    [InlineData(nameof(FfmpegPlatform.Windows), ".exe")]
+    [InlineData(nameof(FfmpegPlatform.Linux), "")]
+    [InlineData(nameof(FfmpegPlatform.MacOS), "")]
+    public void BundledExecutableTakesPrecedenceOverBothPathCandidates(string platformName, string extension)
     {
-        Assert.Equal("ffmpeg", FfmpegRuntime.ResolveExecutablePath(_applicationDirectory.FullName, Enum.Parse<FfmpegPlatform>(platformName)));
+        var bundled = CreateExecutable("FFmpeg", $"openwave-ffmpeg{extension}");
+        var bin = _applicationDirectory.CreateSubdirectory("system bin");
+
+        CreateExecutable(bin.Name, $"openwave-ffmpeg{extension}");
+        CreateExecutable(bin.Name, $"ffmpeg{extension}");
+
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
+            Enum.Parse<FfmpegPlatform>(platformName), bin.FullName);
+
+        Assert.Equal(bundled, selected.Path);
+        Assert.False(selected.IsSystem);
     }
 
     [Theory]
-    [InlineData(nameof(FfmpegPlatform.Windows), "openwave-ffmpeg.exe")]
-    [InlineData(nameof(FfmpegPlatform.Linux), "openwave-ffmpeg")]
-    [InlineData(nameof(FfmpegPlatform.MacOS), "openwave-ffmpeg")]
-    public void BundleUsesApplicationRelativeExecutable(string platformName, string executableName)
+    [InlineData(nameof(FfmpegPlatform.Windows), ".exe")]
+    [InlineData(nameof(FfmpegPlatform.Linux), "")]
+    [InlineData(nameof(FfmpegPlatform.MacOS), "")]
+    public void OpenWaveOnPathWinsEvenWhenStandardFfmpegAppearsFirst(string platformName, string extension)
     {
-        var bundle = Directory.CreateDirectory(Path.Combine(_applicationDirectory.FullName, "FFmpeg"));
-        var executable = Path.Combine(bundle.FullName, executableName);
+        var first = CreateExecutable("first", $"ffmpeg{extension}");
+        var second = CreateExecutable("second", $"openwave-ffmpeg{extension}");
+        var path = $"{Path.GetDirectoryName(first)}{Path.PathSeparator}{Path.GetDirectoryName(second)}";
 
-        File.WriteAllText(executable, "test fixture, not an executable");
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
+            Enum.Parse<FfmpegPlatform>(platformName), path);
 
-        Assert.Equal(executable, FfmpegRuntime.ResolveExecutablePath(_applicationDirectory.FullName, Enum.Parse<FfmpegPlatform>(platformName)));
+        Assert.Equal(second, selected.Path);
+        Assert.False(selected.IsSystem);
     }
 
     [Theory]
-    [InlineData(nameof(FfmpegPlatform.Windows), "openwave-ffmpeg.exe")]
-    [InlineData(nameof(FfmpegPlatform.Linux), "openwave-ffmpeg")]
-    [InlineData(nameof(FfmpegPlatform.MacOS), "openwave-ffmpeg")]
-    public void IncompleteBundleDoesNotFallBackToAnotherExecutable(string platformName, string executableName)
+    [InlineData(nameof(FfmpegPlatform.Windows), ".exe")]
+    [InlineData(nameof(FfmpegPlatform.Linux), "")]
+    [InlineData(nameof(FfmpegPlatform.MacOS), "")]
+    public void MissingOpenWaveExecutableUsesStandardFfmpegFromPath(string platformName, string extension)
     {
-        var bundle = Directory.CreateDirectory(Path.Combine(_applicationDirectory.FullName, "FFmpeg"));
-        var executable = Path.Combine(bundle.FullName, executableName);
+        // An ordinary executable in an incomplete bundle is not a trusted OpenWave build.
+        CreateExecutable("FFmpeg", $"ffmpeg{extension}");
+        var system = CreateExecutable("system bin", $"ffmpeg{extension}");
 
-        // An ordinary FFmpeg executable is not the application-local runtime.
-        var ordinaryExecutableName = platformName == nameof(FfmpegPlatform.Windows) ? "ffmpeg.exe" : "ffmpeg";
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
+            Enum.Parse<FfmpegPlatform>(platformName), Path.GetDirectoryName(system));
 
-        File.WriteAllText(Path.Combine(bundle.FullName, ordinaryExecutableName), "test fixture, not an executable");
-        Assert.False(File.Exists(executable));
-        Assert.Equal(executable, FfmpegRuntime.ResolveExecutablePath(_applicationDirectory.FullName, Enum.Parse<FfmpegPlatform>(platformName)));
+        Assert.Equal(system, selected.Path);
+        Assert.True(selected.IsSystem);
+    }
+
+    [Theory]
+    [InlineData("openwave-ffmpeg", false)]
+    [InlineData("ffmpeg", true)]
+    public void TheFirstMatchingAbsolutePathEntryWins(string name, bool system)
+    {
+        var first = CreateExecutable("first bin", name);
+        var second = CreateExecutable("second bin", name);
+        var path = string.Join(Path.PathSeparator, ".", string.Empty, Path.GetDirectoryName(first),
+            Path.GetDirectoryName(second));
+
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName, FfmpegPlatform.Linux, path);
+
+        Assert.Equal(first, selected.Path);
+        Assert.Equal(system, selected.IsSystem);
+    }
+
+    [Fact]
+    public void BrokenBundleIsNotSilentlyReplacedBySystemFfmpeg()
+    {
+        var bundle = _applicationDirectory.CreateSubdirectory("FFmpeg");
+        var bundled = Path.Combine(bundle.FullName, "openwave-ffmpeg");
+        var system = CreateExecutable("bin", "ffmpeg");
+
+        File.WriteAllText(bundled, string.Empty);
+
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
+            FfmpegPlatform.Linux, Path.GetDirectoryName(system));
+
+        Assert.Equal(bundled, selected.Path);
+        Assert.False(selected.IsSystem);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(".")]
+    public void MissingExecutableDoesNotClaimASystemFallback(string? path)
+    {
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName, FfmpegPlatform.Linux, path);
+
+        Assert.Equal(Path.Combine(_applicationDirectory.FullName, "FFmpeg", "openwave-ffmpeg"), selected.Path);
+        Assert.False(selected.IsSystem);
+    }
+
+    [Fact]
+    public void NonExecutablePathEntryIsIgnoredOnUnix()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var system = CreateExecutable("bin", "ffmpeg");
+        var openWave = CreateExecutable("bin", "openwave-ffmpeg");
+
+        File.SetUnixFileMode(openWave, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        var selected = FfmpegRuntime.Resolve(_applicationDirectory.FullName,
+            FfmpegPlatform.Linux, Path.GetDirectoryName(system));
+
+        Assert.Equal(system, selected.Path);
+        Assert.True(selected.IsSystem);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void MacAppBundleUsesHelperWithoutPathFallback(bool helperExists)
+    public void MacAppPrefersItsHelperAndFallsBackOnlyWhenMissing(bool helperExists)
     {
-        var contents = Path.Combine(_applicationDirectory.FullName, "OpenWave P2P Radio.app", "Contents");
-        var appDirectory = Directory.CreateDirectory(Path.Combine(contents, "MacOS"));
-        var helper = Path.Combine(contents, "Helpers", "openwave-ffmpeg");
+        var contents = Path.Combine("OpenWave P2P Radio.app", "Contents");
+        var appDirectory = _applicationDirectory.CreateSubdirectory(Path.Combine(contents, "MacOS"));
+        var system = CreateExecutable("bin", "ffmpeg");
+        var expected = helperExists
+            ? CreateExecutable(Path.Combine(contents, "Helpers"), "openwave-ffmpeg")
+            : system;
 
-        if (helperExists)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(helper)!);
-            File.WriteAllText(helper, "test fixture, not an executable");
-        }
+        var selected = FfmpegRuntime.Resolve(appDirectory.FullName, FfmpegPlatform.MacOS, Path.GetDirectoryName(system));
 
-        Assert.Equal(helper, FfmpegRuntime.ResolveExecutablePath(appDirectory.FullName, FfmpegPlatform.MacOS));
+        Assert.Equal(expected, selected.Path);
+        Assert.Equal(!helperExists, selected.IsSystem);
     }
 
     [Theory]
@@ -93,7 +170,7 @@ public sealed class FfmpegRuntimeTests : IDisposable
         var bundle = Directory.CreateDirectory(Path.Combine(directory.FullName, "FFmpeg"));
 
         Assert.Equal(Path.Combine(bundle.FullName, executableName),
-            FfmpegRuntime.ResolveExecutablePath(directory.FullName, Enum.Parse<FfmpegPlatform>(platformName)));
+            FfmpegRuntime.Resolve(directory.FullName, Enum.Parse<FfmpegPlatform>(platformName), null).Path);
     }
 
     [Fact]
@@ -103,7 +180,7 @@ public sealed class FfmpegRuntimeTests : IDisposable
         var bundle = Directory.CreateDirectory(Path.Combine(directory.FullName, "FFmpeg"));
 
         Assert.Equal(Path.Combine(bundle.FullName, "openwave-ffmpeg"),
-            FfmpegRuntime.ResolveExecutablePath(directory.FullName, FfmpegPlatform.MacOS));
+            FfmpegRuntime.Resolve(directory.FullName, FfmpegPlatform.MacOS, null).Path);
     }
 
     [Fact]
@@ -117,6 +194,20 @@ public sealed class FfmpegRuntimeTests : IDisposable
         Assert.Equal(FfmpegRuntime.ExecutablePath, remux.FileName);
         Assert.False(recording.UseShellExecute);
         Assert.False(remux.UseShellExecute);
+    }
+
+    private string CreateExecutable(string directory, string name)
+    {
+        var file = Path.Combine(_applicationDirectory.CreateSubdirectory(directory).FullName, name);
+
+        File.WriteAllText(file, "FFmpeg test fixture");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        return file;
     }
 
     public void Dispose() => _applicationDirectory.Delete(recursive: true);

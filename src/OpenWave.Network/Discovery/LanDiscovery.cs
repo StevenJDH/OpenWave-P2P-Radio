@@ -26,12 +26,19 @@ using OpenWave.Network.Directory;
 namespace OpenWave.Network.Discovery;
 
 /// <summary>
+/// Publishes the current station announcement while LAN discovery is active.
+/// </summary>
+public delegate Task LanAdvertiser(Func<StationAnnouncement> announcement, CancellationToken ct,
+    Func<bool>? active = null);
+
+/// <summary>
 /// Best-effort IPv4 LAN multicast. Binds multicast membership and outbound announcements
 /// to every active LAN interface, instead of relying on the OS's default route.
 /// Multicast still depends on firewall, Wi-Fi isolation and network configuration.
 /// </summary>
 public static class LanDiscovery
 {
+    private const int MaximumAnnouncementBytes = 1400;
     private static readonly IPAddress Group = IPAddress.Parse("239.42.10.10");
     public const int Port = 43121;
 
@@ -50,31 +57,35 @@ public static class LanDiscovery
         {
             if (active?.Invoke() != false)
             {
-                var station = announcement();
+                var data = EncodeAnnouncement(announcement());
 
-                if (!station.IsValid())
-                {
-                    throw new ArgumentException("Invalid announcement.", nameof(announcement));
-                }
-
-                var data = JsonSerializer.SerializeToUtf8Bytes(station,
-                    NetworkJsonContext.Default.StationAnnouncement);
-
-                // LAN receivers substitute the sender IP and use the signed descriptor name.
-                // Avoid duplicating long names/hosts in the bounded multicast datagram.
-                if (data.Length > 1400 && station.Descriptor is not null)
-                {
-                    data = JsonSerializer.SerializeToUtf8Bytes(station with { Name = "Station", Host = "0.0.0.0" },
-                        NetworkJsonContext.Default.StationAnnouncement);
-                }
-
-                if (data.Length <= 1400)
+                if (data is not null)
                 {
                     await SendOnInterfacesAsync(sender, data, ct);
                 }
             }
         }
         while (await timer.WaitForNextTickAsync(ct));
+    }
+
+    internal static byte[]? EncodeAnnouncement(StationAnnouncement announcement)
+    {
+        if (!announcement.IsValid())
+        {
+            throw new ArgumentException("Invalid announcement.", nameof(announcement));
+        }
+
+        var data = JsonSerializer.SerializeToUtf8Bytes(announcement, NetworkJsonContext.Default.StationAnnouncement);
+
+        // LAN receivers substitute the sender IP and use the signed descriptor name.
+        // Avoid duplicating long names/hosts in the bounded multicast datagram.
+        if (data.Length > MaximumAnnouncementBytes && announcement.Descriptor is not null)
+        {
+            data = JsonSerializer.SerializeToUtf8Bytes(announcement with { Name = "Station", Host = "0.0.0.0" },
+                NetworkJsonContext.Default.StationAnnouncement);
+        }
+
+        return data.Length <= MaximumAnnouncementBytes ? data : null;
     }
 
     private static async Task SendOnInterfacesAsync(UdpClient sender, byte[] data, CancellationToken ct)
@@ -122,28 +133,33 @@ public static class LanDiscovery
 
         while (!ct.IsCancellationRequested)
         {
-            var received = await udp.ReceiveAsync(ct);
+            var station = DecodeAnnouncement(await udp.ReceiveAsync(ct));
 
-            if (received.Buffer.Length > 1400)
+            if (station is not null)
             {
-                continue;
+                yield return station;
             }
+        }
+    }
 
-            StationAnnouncement? station;
+    internal static StationAnnouncement? DecodeAnnouncement(UdpReceiveResult received)
+    {
+        if (received.Buffer.Length > MaximumAnnouncementBytes)
+        {
+            return null;
+        }
 
-            try
-            {
-                station = JsonSerializer.Deserialize(received.Buffer, NetworkJsonContext.Default.StationAnnouncement);
-            }
-            catch (JsonException)
-            {
-                continue;
-            }
+        try
+        {
+            var station = JsonSerializer.Deserialize(received.Buffer, NetworkJsonContext.Default.StationAnnouncement);
 
-            if (station is not null && station.IsValid())
-            {
-                yield return station with { Host = received.RemoteEndPoint.Address.ToString() };
-            }
+            return station is not null && station.IsValid()
+                ? station with { Host = received.RemoteEndPoint.Address.ToString() }
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

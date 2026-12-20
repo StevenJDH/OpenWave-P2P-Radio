@@ -37,6 +37,7 @@ internal sealed partial class CasterLog(ILoggerFactory factory)
     internal void Startup(string message) => Info(_server, LogText.Escape(message));
     internal void Station(string message) => Info(_station, LogText.Escape(message));
     internal void Track(string message) => Info(_audio, LogText.Escape(message));
+    internal void AudioWarning(string message) => Warn(_audio, LogText.Escape(message));
     internal void Network(string message) => Info(_network, LogText.Escape(message));
     internal void Diagnostic(string message) => Detail(_network, LogText.Escape(message));
     internal void DirectoryWarning(string message) => Warn(_directory, LogText.Escape(message));

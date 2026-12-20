@@ -21,7 +21,6 @@ using System.Net.Sockets;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Network.Directory;
 using OpenWave.Network.Discovery;
-using OpenWave.Network.Nodes;
 using OpenWave.Network.Transport;
 
 namespace OpenWave.Desktop.Services;
@@ -32,9 +31,6 @@ internal sealed partial class DesktopSessionCoordinator
     private static readonly TimeSpan StunMappingLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan PortRetryInterval = TimeSpan.FromSeconds(10);
 
-    private readonly bool _persistentStunEnabled =
-        Environment.GetEnvironmentVariable("OPENWAVE_STUN_ADVERTISE") == "1" &&
-        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST"));
     private CasterUdpSocket? _persistentCasterSocket;
     private bool _casterPortUnavailable;
     private CancellationTokenSource? _portMonitorCancellation;
@@ -49,14 +45,14 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void InitializeCasterPortOwnership()
     {
-        if (!_persistentStunEnabled)
+        if (!_network.PersistentStun)
         {
             return;
         }
 
         try
         {
-            _persistentCasterSocket = CasterUdpSocket.Bind(RadioNodeLimits.DefaultCasterPort);
+            _persistentCasterSocket = CasterUdpSocket.Bind(_network.CasterPort);
             ResumeIdleStun();
         }
         catch (SocketException error) when (CasterUdpSocket.IsUnavailable(error))
@@ -85,7 +81,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         ApplyCasterNavigationAvailability();
         ShowNotification("Caster unavailable",
-            $"UDP port {RadioNodeLimits.DefaultCasterPort} is already in use. " +
+            $"UDP port {_network.CasterPort} is already in use. " +
             "Caster is disabled. Tuner remains available.", SessionNotificationKind.Warning);
         _portMonitorCancellation = new CancellationTokenSource();
         _portMonitorTask = MonitorCasterPortAsync(_portMonitorCancellation.Token);
@@ -101,9 +97,9 @@ internal sealed partial class DesktopSessionCoordinator
             {
                 try
                 {
-                    var acquired = CasterUdpSocket.Bind(RadioNodeLimits.DefaultCasterPort);
+                    var acquired = CasterUdpSocket.Bind(_network.CasterPort);
 
-                    if (_persistentStunEnabled)
+                    if (_network.PersistentStun)
                     {
                         _persistentCasterSocket = acquired;
                     }
@@ -120,7 +116,7 @@ internal sealed partial class DesktopSessionCoordinator
                     _casterPortUnavailable = false;
                     ApplyCasterNavigationAvailability();
                     ShowNotification("Caster available",
-                        $"UDP port {RadioNodeLimits.DefaultCasterPort} is available again. " +
+                        $"UDP port {_network.CasterPort} is available again. " +
                         "Caster is enabled when the current session permits it.", SessionNotificationKind.Success);
                     ResumeIdleStun();
                     break;
@@ -150,7 +146,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void SetStunMapping(IPEndPoint mapping)
     {
-        if (!_persistentStunEnabled || _closing)
+        if (!_network.PersistentStun || _closing)
         {
             return;
         }
@@ -212,7 +208,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void ResumeIdleStun()
     {
-        if (_closing || !_persistentStunEnabled || _persistentCasterSocket is null ||
+        if (_closing || !_network.PersistentStun || _persistentCasterSocket is null ||
             _idleStunTask is not null || _node is { IsCaster: true })
         {
             return;
@@ -235,7 +231,7 @@ internal sealed partial class DesktopSessionCoordinator
             try
             {
                 var mapped = await IdleStunProbe.ProbeAsync(socket,
-                    Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST")!, GetStunPort(), ct);
+                    _network.StunHost!, GetStunPort(), ct);
 
                 await _host.InvokeAsync(() =>
                 {
@@ -268,11 +264,9 @@ internal sealed partial class DesktopSessionCoordinator
         while (await timer.WaitForNextTickAsync(ct));
     }
 
-    private static int GetStunPort()
+    private int GetStunPort()
     {
-        var configured = Environment.GetEnvironmentVariable("OPENWAVE_STUN_PORT") ?? RadioNodeLimits.DefaultStunPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        if (!int.TryParse(configured, out var port) || port is < RadioNodeLimits.MinimumPort or > RadioNodeLimits.MaximumPort)
+        if (!_network.TryGetStunPort(out var port))
         {
             throw new ArgumentException("OPENWAVE_STUN_PORT must be between 1 and 65535.");
         }
@@ -303,7 +297,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void StartLiveStunRefresh(CancellationToken ct)
     {
-        if (!_persistentStunEnabled || _persistentCasterSocket is null || _node is null)
+        if (!_network.PersistentStun || _persistentCasterSocket is null || _node is null)
         {
             return;
         }
@@ -319,7 +313,7 @@ internal sealed partial class DesktopSessionCoordinator
                 try
                 {
                     var mapped = await node.ProbePublicEndpointAsync(
-                        Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST")!, GetStunPort(), ct);
+                        _network.StunHost!, GetStunPort(), ct);
 
                     await _host.InvokeAsync(() =>
                     {

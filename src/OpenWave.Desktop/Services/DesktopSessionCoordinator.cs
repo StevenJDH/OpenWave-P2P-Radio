@@ -17,10 +17,13 @@
  */
 
 using OpenWave.Audio;
+using OpenWave.Audio.Capture;
 using OpenWave.Audio.Playback;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Desktop.Models;
 using OpenWave.Desktop.ViewModels;
+using OpenWave.Media.FFmpeg;
+using OpenWave.Media.Files;
 using OpenWave.Network.Directory;
 using OpenWave.Network.Nodes;
 using OpenWave.Persistence;
@@ -38,8 +41,10 @@ internal sealed partial class DesktopSessionCoordinator
     }
 
     private readonly MainWindowViewModel _viewModel;
-    private readonly StationIdentityStore _identityStore = new();
-    private readonly DesktopPreferencesStore _preferencesStore = new();
+    private readonly StationIdentityStore _identityStore;
+    private readonly DesktopPreferencesStore _preferencesStore;
+    private readonly string _recordingsDirectory;
+    private readonly Func<Task<IReadOnlyList<AudioInputDevice>>> _getInputDevices;
     private DesktopPreferences _preferences = new();
     private readonly AdvertisedHostPreference _stationAdvertisedHost = new();
     private SessionKind _sessionKind;
@@ -58,6 +63,8 @@ internal sealed partial class DesktopSessionCoordinator
     private CancellationTokenSource? _session;
     private StationIdentity? _identity;
     private RadioNode? _node;
+    private readonly DesktopSessionNetwork _network;
+    private readonly Func<AudioEngine> _createAudioEngine;
     private AudioEngine? _audio;
     private AdaptiveJitterBuffer? _jitter;
     private readonly SessionRecordingService _recording = new();
@@ -66,13 +73,32 @@ internal sealed partial class DesktopSessionCoordinator
     private readonly List<Task> _background = [];
     private ISessionTimer? _timer;
     private bool _closing;
+    private bool _systemFfmpegWarningShown;
     private WorkspaceViewModel? _lockedView;
     private readonly IDesktopSessionHost _host;
     private DesktopPreferencesLoadWarning? _preferencesLoadWarning;
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
 
     internal DesktopSessionCoordinator(MainWindowViewModel viewModel, IDesktopSessionHost host)
+        : this(viewModel, host, new StationIdentityStore(), new DesktopPreferencesStore(),
+            new FavoriteStationStore(), ApplicationPaths.DesktopRecordingsDirectory, AudioEngine.GetInputDevicesAsync)
     {
+        // Use the current user's stores and audio backend.
+    }
+
+    internal DesktopSessionCoordinator(MainWindowViewModel viewModel, IDesktopSessionHost host,
+        StationIdentityStore identityStore, DesktopPreferencesStore preferencesStore,
+        FavoriteStationStore favoriteStore, string recordingsDirectory,
+        Func<Task<IReadOnlyList<AudioInputDevice>>> getInputDevices,
+        Func<AudioEngine>? createAudioEngine = null, DesktopSessionNetwork? network = null)
+    {
+        _identityStore = identityStore;
+        _preferencesStore = preferencesStore;
+        _favoriteStore = favoriteStore;
+        _recordingsDirectory = recordingsDirectory;
+        _getInputDevices = getInputDevices;
+        _createAudioEngine = createAudioEngine ?? (() => new AudioEngine());
+        _network = network ?? DesktopSessionNetwork.FromEnvironment();
         _viewModel = viewModel;
         _host = host;
         InitializeViewCommands();
@@ -118,7 +144,7 @@ internal sealed partial class DesktopSessionCoordinator
         };
         RefreshStationBrowsePage();
         InitializeFavorites();
-        AudioRecorder.CleanupStaleRecordingMetadataFiles(ApplicationPaths.DesktopRecordingsDirectory);
+        AudioRecorder.CleanupStaleRecordingMetadataFiles(_recordingsDirectory);
         _preferences = _preferencesStore.Load(out _preferencesLoadWarning);
         RestoreRelayPreferences();
         RestoreCasterBroadcastPreferences();
@@ -208,6 +234,25 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void ShowNotification(string title, string message, SessionNotificationKind kind)
         => _host.ShowNotification(title, message, kind);
+
+    private async Task EnsureFfmpegAvailableAsync()
+    {
+        await AudioFileReader.EnsureAvailableAsync(CancellationToken.None);
+        WarnIfUsingSystemFfmpeg();
+    }
+
+    private void WarnIfUsingSystemFfmpeg()
+    {
+        if (_closing || _systemFfmpegWarningShown || !FfmpegRuntime.UsesSystemFfmpeg)
+        {
+            return;
+        }
+
+        _systemFfmpegWarningShown = true;
+        ShowNotification("Using system FFmpeg",
+            "The openwave-ffmpeg build was not found. Format support and audio quality may vary by version.",
+            SessionNotificationKind.Warning);
+    }
 
     internal async Task ShutdownAsync(string startupMode)
     {
@@ -349,7 +394,7 @@ internal sealed partial class DesktopSessionCoordinator
     private AudioRecorder StartRecording(string name, Guid id, RecordingSource source,
         bool recast, int formatIndex, int qualityIndex)
     {
-        var (recorder, description) = SessionRecordingService.Start(name, id, source, recast,
+        var (recorder, description) = SessionRecordingService.Start(_recordingsDirectory, name, id, source, recast,
             formatIndex, qualityIndex);
         _viewModel.ConnectionStatus = description;
 

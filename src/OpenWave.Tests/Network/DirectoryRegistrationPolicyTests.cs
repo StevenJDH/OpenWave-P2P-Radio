@@ -17,6 +17,7 @@
  */
 
 using System.Net;
+using System.Net.Sockets;
 using OpenWave.Network.Directory;
 using Xunit;
 
@@ -28,6 +29,13 @@ public sealed class DirectoryRegistrationPolicyTests
     private static readonly Uri LocalDirectory = new("http://127.0.0.1:5080");
 
     [Theory]
+    [InlineData("::ffff:192.168.1.10")]
+    [InlineData("::")]
+    [InlineData("ff02::1")]
+    [InlineData("100.64.0.0")]
+    [InlineData("100.127.255.255")]
+    [InlineData("192.0.2.1")]
+    [InlineData("192.88.99.1")]
     [InlineData("192.168.1.10")]
     [InlineData("10.0.0.5")]
     [InlineData("172.16.8.5")]
@@ -139,6 +147,34 @@ public sealed class DirectoryRegistrationPolicyTests
             Resolve, CancellationToken.None));
         Assert.True(await DirectoryRegistrationPolicy.CanPublishAsync("192.168.1.20", directory,
             Resolve, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("::ffff:10.1.2.3", true)]
+    [InlineData("fd00::1", true)]
+    [InlineData("2001:4860:4860::8888", false)]
+    [InlineData("8.8.8.8", false)]
+    public async Task PrivateEndpointRequiresEveryDirectoryAddressToBeLocal(string secondAddress, bool expected)
+    {
+        var allowed = await DirectoryRegistrationPolicy.CanPublishAsync("192.168.1.10", PublicDirectory,
+            (_, _) => Task.FromResult(new[] { IPAddress.Loopback, IPAddress.Parse(secondAddress) }),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, allowed);
+    }
+
+    [Fact]
+    public async Task UnknownDirectoryLocalityDoesNotPermitPrivateRegistration()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string host = "10.0.0.1";
+
+        Assert.False(await DirectoryRegistrationPolicy.CanPublishAsync(host, PublicDirectory,
+            (_, _) => Task.FromResult(Array.Empty<IPAddress>()), ct));
+        Assert.False(await DirectoryRegistrationPolicy.CanPublishAsync(host, PublicDirectory,
+            (_, _) => throw new SocketException((int)SocketError.HostNotFound), ct));
+        Assert.False(await DirectoryRegistrationPolicy.CanPublishAsync(host, new Uri("https://8.8.8.8"),
+            (_, _) => throw new InvalidOperationException("A literal address does not require DNS."), ct));
     }
 
     [Fact]

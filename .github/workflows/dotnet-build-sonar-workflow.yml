@@ -46,8 +46,8 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
-    # env:
-    #   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    env:
+      SONAR_ENABLED: ${{ matrix.os == 'ubuntu-latest' && secrets.SONAR_TOKEN != '' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -69,23 +69,26 @@ jobs:
           restore-keys: ${{ runner.os }}-nuget
 
       - name: Cache SonarCloud packages
-        if: matrix.os == 'ubuntu-latest' && env.SONAR_TOKEN != ''
+        if: env.SONAR_ENABLED == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      - name: Install SonarScanner
-        if: matrix.os == 'ubuntu-latest' && env.SONAR_TOKEN != ''
-        run: dotnet tool install --global dotnet-sonarscanner
+      - name: Install SonarScanner and Coverage
+        if: env.SONAR_ENABLED == 'true'
+        run: |
+          dotnet tool install --global dotnet-sonarscanner
+          dotnet tool install --global dotnet-coverage --version 18.12.0
 
       - name: Restore
         run: dotnet restore "${{ env.SOLUTION_FILE }}"
 
       - name: Begin SonarCloud analysis
-        if: matrix.os == 'ubuntu-latest' && env.SONAR_TOKEN != ''
+        if: env.SONAR_ENABLED == 'true'
         env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any.
         shell: bash
         run: |
@@ -95,7 +98,8 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.scanner.scanAll=false \
-            /d:sonar.coverage.exclusions="**/*.*"
+            /d:sonar.exclusions="src/OpenWave.NativeRNNoise/**,src/OpenWave.NativeFFmpeg/**,src/*/Native/**" \
+            /d:sonar.cs.cobertura.reportsPaths="coverage.cobertura.xml"
 
       - name: Build
         run: >
@@ -103,14 +107,50 @@ jobs:
           --configuration Debug
           --no-restore
 
+      - name: Ensure FFmpeg is available for coverage
+        if: env.SONAR_ENABLED == 'true'
+        shell: bash
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+
       - name: Test
+        if: env.SONAR_ENABLED != 'true'
         run: >
-          dotnet test "${{ env.TEST_PROJECT_FILE }}"
+          dotnet test --project "${{ env.TEST_PROJECT_FILE }}"
           --configuration Debug
           --no-build
 
+      - name: Test with coverage
+        if: env.SONAR_ENABLED == 'true'
+        env:
+          OPENWAVE_TEST_REQUIRE_FFMPEG: '1'
+        shell: bash
+        run: |
+          report="$GITHUB_WORKSPACE/coverage.cobertura.xml"
+          rm -f -- "$report"
+          dotnet-coverage collect "dotnet test --project $TEST_PROJECT_FILE --configuration Debug --no-build" \
+            -f cobertura -o "$report"
+
+      - name: Validate Cobertura report
+        if: env.SONAR_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $report = [xml](Get-Content -LiteralPath ./coverage.cobertura.xml -Raw -ErrorAction Stop)
+          $covered = [long]$report.coverage.'lines-covered'
+          $total = [long]$report.coverage.'lines-valid'
+          if ($covered -le 0 -or $covered -gt $total -or
+              !$report.SelectSingleNode('/coverage/packages/package/classes/class/lines/line[@hits > 0]')) {
+            throw 'The Cobertura report contains no usable line coverage.'
+          }
+          Write-Host ('Line coverage {0:P2} ({1}/{2})' -f ($covered / $total), $covered, $total)
+
       - name: End SonarCloud analysis
-        if: matrix.os == 'ubuntu-latest' && env.SONAR_TOKEN != ''
+        if: env.SONAR_ENABLED == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         shell: bash
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 

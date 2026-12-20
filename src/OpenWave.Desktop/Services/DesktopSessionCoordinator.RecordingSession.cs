@@ -94,7 +94,11 @@ internal sealed partial class DesktopSessionCoordinator
         {
             RecordingWorkspace(caster).RecordingEnabled = false;
             ShowRecordingError(caster, error);
+
+            return;
         }
+
+        WarnIfUsingSystemFfmpeg();
     }
 
     private async Task StopSessionRecordingAsync(bool caster, bool unexpectedFailure = false)

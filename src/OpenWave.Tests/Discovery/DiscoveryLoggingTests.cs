@@ -675,6 +675,58 @@ public sealed class DiscoveryLoggingTests
     }
 
     [Fact]
+    public async Task ResponseFailurePreservesTheExceptionWithoutLoggingPrivateDetailsOrSuccess()
+    {
+        using var provider = new CaptureProvider();
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(provider));
+        var log = new DiscoveryLog(factory, new());
+        var context = new DefaultHttpContext();
+        var error = new IOException("private response data");
+
+        context.Request.Method = "GET";
+        context.SetEndpoint(new RouteEndpoint(static _ => Task.CompletedTask, RoutePatternFactory.Parse("/stations/browse"),
+            0, EndpointMetadataCollection.Empty, "GET /stations/browse"));
+
+        var thrown = await Assert.ThrowsAsync<IOException>(() =>
+            DiscoveryRequestLogging.InvokeAsync(context, _ => Task.FromException(error), log));
+
+        Assert.Same(error, thrown);
+        Assert.Contains("Request failed - GET /stations/browse - IOException", provider.Output, StringComparison.Ordinal);
+        Assert.Contains("Response failed", provider.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("private response data", provider.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("HTTP 200", provider.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClientCancellationIsRethrownWithoutReportingAServerFailure()
+    {
+        using var provider = new CaptureProvider();
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(provider));
+        var log = new DiscoveryLog(factory, new());
+        var context = new DefaultHttpContext { RequestAborted = new CancellationToken(canceled: true) };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            DiscoveryRequestLogging.InvokeAsync(context, request => Task.FromCanceled(request.RequestAborted), log));
+
+        Assert.Contains("Response cancelled", provider.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Request failed", provider.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("HTTP 200", provider.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServerErrorLogsTheMatchedRouteAndActualStatus()
+    {
+        using var provider = new CaptureProvider();
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(provider));
+        var log = new DiscoveryLog(factory, new());
+
+        log.Complete(new DirectoryOperationDetails(), "GET /stations/lookup", "HTTP 503", 503, 1);
+
+        Assert.Contains("Server error - GET /stations/lookup - HTTP 503", provider.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Directory queried", provider.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ApplicationLoggersSupplyStructuredHeadingsToTheSharedFormatter()
     {
         using var discovery = new CaptureProvider(DiscoveryLoggingProfile.Profile, useColors: true);

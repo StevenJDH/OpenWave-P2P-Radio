@@ -76,7 +76,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         try
         {
-            await foreach (var station in LanDiscovery.ListenAsync(scan.Token))
+            await foreach (var station in _network.ListenAsync(scan.Token))
             {
                 if (scan.IsCancellationRequested)
                 {

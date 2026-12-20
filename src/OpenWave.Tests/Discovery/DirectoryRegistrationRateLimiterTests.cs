@@ -16,6 +16,8 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using OpenWave.Discovery.Infrastructure.Logging;
+using OpenWave.Discovery.Registration;
 using OpenWave.Discovery.Stations;
 using OpenWave.Network.Directory;
 using OpenWave.Protocol.Identity;
@@ -38,6 +40,21 @@ public sealed class DirectoryRegistrationRateLimiterTests
         Assert.True(directory.MayRegister("b", now));
         Assert.False(directory.MayRegister("c", now));
         Assert.True(directory.MayRegister("a", now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void PublisherSlotsExpireIndependentlyOfClientAndQueryQuotas()
+    {
+        var limits = new DirectoryLimits { PublisherPerMinute = 1, MaxPublishers = 1 };
+        var limiter = new DirectoryRegistrationRateLimiter(limits);
+        var now = DateTimeOffset.UtcNow;
+
+        Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitPublisher("a", now));
+        Assert.Equal(DirectoryAdmissionRejection.PublisherRate, limiter.AdmitPublisher("a", now));
+        Assert.Equal(DirectoryAdmissionRejection.PublisherCapacity, limiter.AdmitPublisher("b", now));
+        Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitClient("b", now));
+        Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitQuery("b", now));
+        Assert.Equal(DirectoryAdmissionRejection.None, limiter.AdmitPublisher("b", now.AddMinutes(1)));
     }
 
     [Fact]

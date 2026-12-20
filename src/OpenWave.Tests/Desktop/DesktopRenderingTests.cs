@@ -1,0 +1,228 @@
+/*
+ * This file is part of OpenWave P2P Radio <https://github.com/StevenJDH/OpenWave-P2P-Radio>.
+ * Copyright (C) 2026-2027 Steven Jenkins De Haro.
+ *
+ * OpenWave P2P Radio is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * OpenWave P2P Radio is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Media.Imaging;
+using OpenWave.Audio.Microphone;
+using OpenWave.Audio.Visualization;
+using OpenWave.Desktop.Controls;
+using OpenWave.Desktop.Infrastructure;
+using OpenWave.Desktop.Views;
+using Xunit;
+
+namespace OpenWave.Tests.Desktop;
+
+[Collection("Desktop rendering")]
+public sealed class DesktopRenderingTests(DesktopRenderingFixture fixture)
+{
+    [Fact]
+    public async Task WorkspaceButtonsUseSessionCommandsAndStationFieldsTrackTheInvitation()
+    {
+        await using var profile = new DesktopSessionFixture();
+        await fixture.Session.Dispatch(() =>
+        {
+            var shell = profile.Shell;
+            var station = new StationView();
+            var caster = new CasterView();
+            var tuner = new TunerView();
+            var favorites = new FavoritesView();
+            var discover = new DiscoverView();
+            var settings = new SettingsView();
+            var about = new AboutView();
+            var window = new Window
+            {
+                DataContext = shell,
+                Width = 1100,
+                Height = 720,
+                Content = new Grid { Children = { station, caster, tuner, favorites, discover, settings, about } }
+            };
+
+            try
+            {
+                window.Show();
+                Assert.Same(shell.Station.SelectMarkdownCommand, station.FindControl<Button>("ShareMarkdownButton")?.Command);
+                Assert.Same(shell.Caster.GoLiveCommand, caster.FindControl<Button>("GoLiveButton")?.Command);
+                Assert.Same(shell.Tuner.JoinCommand, tuner.FindControl<Button>("JoinButton")?.Command);
+                Assert.Same(shell.Favorites.AddCommand, favorites.FindControl<Button>("FavoriteAddButton")?.Command);
+                Assert.Same(shell.Discover.ScanDirectoryCommand, discover.FindControl<Button>("ScanDirectoryButton")?.Command);
+                Assert.Same(shell.Settings.RegisterCommand, settings.FindControl<Button>("RegisterUrlHandlerButton")?.Command);
+                Assert.Same(shell.About.OpenRepositoryCommand, about.FindControl<Button>("AboutRepositoryButton")?.Command);
+
+                var output = station.FindControl<TextBox>("InviteOutput");
+
+                Assert.NotNull(output);
+                Assert.True(output.IsReadOnly);
+                Assert.Equal(shell.Station.Invitation, output.Text);
+                shell.Station.AdvertisedHost = "127.0.0.1:45000";
+                Assert.Contains("45000", output.Text);
+                shell.Station.SelectMarkdownCommand.Execute(null);
+                Assert.False(output.IsVisible);
+                Assert.Equal(shell.Station.ShareSnippet, station.FindControl<TextBox>("ShareSnippetOutput")?.Text);
+            }
+            finally
+            {
+                window.DataContext = null;
+                window.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task PlaybackControlsRespondToAudioAndResetBetweenSessions()
+    {
+        await fixture.Session.Dispatch(() =>
+        {
+            var bands = new float[AudioSpectrumAnalyzer.BandCount];
+            var envelope = new float[AudioSpectrumAnalyzer.WaveformPointCount];
+
+            Array.Fill(envelope, 0.75f);
+            bands[3] = 1f;
+            bands[14] = 0.8f;
+            bands[27] = 0.9f;
+
+            var spectrum = new AudioSpectrumControl();
+            var waveform = new AudioWaveformControl();
+            var pulse = new AudioPulseControl();
+            var sheep = new AudioSheepControl();
+
+            CheckReset(spectrum, () => spectrum.SetLevels(bands), spectrum.Clear);
+            CheckReset(waveform, () => waveform.SetAudio(bands, envelope), waveform.Clear);
+            CheckReset(pulse, () => pulse.SetAudio(bands), pulse.Clear);
+            CheckReset(sheep, () => sheep.SetAudio(bands, envelope), sheep.Clear);
+
+            Assert.Throws<ArgumentException>(() => spectrum.SetLevels([]));
+            Assert.Throws<ArgumentException>(() => waveform.SetAudio(bands, []));
+            Assert.Throws<ArgumentException>(() => waveform.SetAudio([], envelope));
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task MicrophoneMeterClampsThresholdAndClearsPeakAndGateState()
+    {
+        await fixture.Session.Dispatch(() =>
+        {
+            var meter = new AudioMicrophoneLevelControl { GateEnabled = true, GateThresholdDb = -100 };
+
+            Assert.Equal(MicrophoneNoiseGate.MinimumThresholdDb, meter.GateThresholdDb);
+            meter.GateThresholdDb = 0;
+            Assert.Equal(MicrophoneNoiseGate.MaximumThresholdDb, meter.GateThresholdDb);
+            meter.GateThresholdDb = -35;
+            CheckReset(meter, () =>
+            {
+                meter.SetLevels(new MicrophoneInputLevels(0.35f, 0.1f, 1f, 0.5f, true));
+                meter.SetGateDetector(-20, true);
+            }, meter.Clear);
+            Assert.Equal(-35, meter.GateThresholdDb);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task GateDragChangesTheThresholdOnlyInTheGateRowAndStopsOnRelease()
+    {
+        await fixture.Session.Dispatch(() =>
+        {
+            var meter = new AudioMicrophoneLevelControl { GateEnabled = true, GateThresholdDb = -40 };
+            var window = new Window { Width = 306, Height = 100, Content = meter };
+            var changes = new List<int>();
+
+            meter.GateThresholdDragged += changes.Add;
+
+            try
+            {
+                window.Show();
+                var center = meter.Bounds.Width / 2;
+                Point At(double x, double y) => meter.TranslatePoint(new Point(x, y), window)!.Value;
+
+                window.MouseDown(At(center, 10), MouseButton.Left);
+                window.MouseUp(At(center, 10), MouseButton.Left);
+                Assert.Empty(changes);
+
+                window.MouseDown(At(center, 66), MouseButton.Left);
+                Assert.Equal(-30, meter.GateThresholdDb);
+                window.MouseMove(At(1, 10), RawInputModifiers.LeftMouseButton);
+                Assert.Equal(MicrophoneNoiseGate.MinimumThresholdDb, meter.GateThresholdDb);
+                window.MouseUp(At(meter.Bounds.Width - 1, 10), MouseButton.Left);
+                window.MouseMove(At(center, 66));
+
+                Assert.Equal(MicrophoneNoiseGate.MaximumThresholdDb, meter.GateThresholdDb);
+                Assert.Equal(new[] { -30, MicrophoneNoiseGate.MinimumThresholdDb, MicrophoneNoiseGate.MaximumThresholdDb }, changes);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task BundledSharingImagesPreserveTheHostedViewboxes()
+    {
+        await fixture.Session.Dispatch(() =>
+        {
+            foreach (var style in new[] { "", "-st", "-banner", "-banner-st", "-compact", "-compact-st" })
+            {
+                var image = StationSharePreviewImage.Load($"openwave-listen{style}.svg");
+                var compact = style.StartsWith("-compact", StringComparison.Ordinal);
+
+                Assert.NotNull(image.Drawing);
+                Assert.Equal(compact ? new Size(329, 54) : new Size(509, 120), image.Size);
+            }
+
+            var tower = StationSharePreviewImage.Load("openwave-radio-tower.svg");
+
+            Assert.Equal(new Rect(12, 10, 76, 80), tower.Viewbox);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // Compare frames within one renderer so the test needs no OS-specific reference images.
+    private static void CheckReset(Control control, Action update, Action clear)
+    {
+        var size = new Size(640, 200);
+
+        control.Measure(size);
+        control.Arrange(new Rect(size));
+        clear();
+
+        var idle = Capture(control);
+
+        update();
+        Assert.NotEqual(idle, Capture(control));
+        clear();
+        Assert.Equal(idle, Capture(control));
+    }
+
+    private static byte[] Capture(Control control)
+    {
+        using var bitmap = new RenderTargetBitmap(new PixelSize(640, 200));
+
+        using (var context = bitmap.CreateDrawingContext())
+        {
+            control.Render(context);
+        }
+
+        using var output = new MemoryStream();
+
+        bitmap.Save(output, PngBitmapEncoderOptions.Default);
+
+        return output.ToArray();
+    }
+}

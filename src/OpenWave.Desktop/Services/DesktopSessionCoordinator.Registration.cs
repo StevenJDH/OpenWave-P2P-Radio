@@ -170,8 +170,8 @@ internal sealed partial class DesktopSessionCoordinator
         }
     }
 
-    private static StationIdentity LoadRelayRegistrationIdentity()
-        => StationIdentityStore.ForRelay(Environment.GetEnvironmentVariable("OPENWAVE_TUNER_RELAY_IDENTITY_PATH")).LoadOrCreate();
+    private StationIdentity LoadRelayRegistrationIdentity()
+        => StationIdentityStore.ForRelay(_network.RelayIdentityPath).LoadOrCreate();
 
     private DirectoryRegistrationSnapshot CaptureRegistrationSnapshot()
     {

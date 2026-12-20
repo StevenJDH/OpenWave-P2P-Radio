@@ -103,7 +103,7 @@ internal static class Program
         }
     }
 
-    private static async Task RunAsync(RelayStartupOptions options, RelayLog log, CancellationToken ct)
+    internal static async Task RunAsync(RelayStartupOptions options, RelayLog log, CancellationToken ct)
     {
         var invite = options.Invite;
         var directory = CreateDirectory(options.DirectoryUrl);

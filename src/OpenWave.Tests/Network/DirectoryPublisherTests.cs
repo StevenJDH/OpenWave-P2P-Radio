@@ -98,6 +98,47 @@ public sealed class DirectoryPublisherTests
     }
 
     [Fact]
+    public async Task ChangingStationOrRoleCannotReplaceAnExistingLease()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var origin = StationIdentity.Create();
+        using var other = StationIdentity.Create();
+        using var relay = StationIdentity.Create();
+        using var handler = new DirectoryTestHandler();
+        using var http = new HttpClient(handler);
+        using var publisher = new DirectoryPublisher(new DirectoryClient(http, new Uri("http://localhost")), relay);
+        var listing = Listing(origin);
+
+        Assert.True(await publisher.PublishAsync(listing, () => true, ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => publisher.PublishAsync(Listing(other), () => true, ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            publisher.PublishAsync(listing with { Role = "caster" }, () => true, ct));
+        Assert.Equal(1, handler.RegistrationPosts);
+        Assert.Equal(listing, Assert.Single(handler.Directory.ListPage(clock: handler.Now).Items).Announcement);
+        await publisher.WithdrawAsync(ct);
+        Assert.Empty(handler.Directory.ListPage(clock: handler.Now).Items);
+    }
+
+    [Fact]
+    public async Task StoppingDuringTheChallengeDoesNotSubmitALease()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var origin = StationIdentity.Create();
+        using var relay = StationIdentity.Create();
+        using var handler = new DirectoryTestHandler();
+        using var http = new HttpClient(handler);
+        using var publisher = new DirectoryPublisher(new DirectoryClient(http, new Uri("http://localhost")), relay);
+
+        Assert.False(await publisher.PublishAsync(Listing(origin), () => handler.ChallengePosts == 0, ct));
+        await publisher.WithdrawAsync(ct);
+        Assert.Equal(1, handler.ChallengePosts);
+        Assert.Equal(0, handler.RegistrationPosts);
+        Assert.True(await publisher.PublishAsync(Listing(origin), () => true, ct));
+        Assert.Equal(2, handler.ChallengePosts);
+        Assert.Equal(1, handler.RegistrationPosts);
+    }
+
+    [Fact]
     public async Task FailedChallengeDoesNotCreateWithdrawalWork()
     {
         using var origin = StationIdentity.Create();

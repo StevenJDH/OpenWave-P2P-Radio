@@ -16,7 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Persistence.Infrastructure;
 using OpenWave.Recording;
 
 namespace OpenWave.Desktop.Services;
@@ -32,11 +31,11 @@ internal sealed class SessionRecordingService
     public void Publish(AudioRecorder recording) => Volatile.Write(ref _current, recording);
     public AudioRecorder? Detach() => Interlocked.Exchange(ref _current, null);
 
-    internal static (AudioRecorder Recorder, string Description) Start(string name, Guid id, RecordingSource source,
-        bool recast, int formatIndex, int qualityIndex)
+    internal static (AudioRecorder Recorder, string Description) Start(string directory, string name, Guid id,
+        RecordingSource source, bool recast, int formatIndex, int qualityIndex)
     {
         var format = AudioRecordingFormats.GetRecordingFormat(formatIndex);
-        var file = Path.Combine(ApplicationPaths.DesktopRecordingsDirectory,
+        var file = Path.Combine(directory,
             $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{source}{format.Extension}");
         var quality = AudioRecordingFormats.GetRecordingQuality(format, qualityIndex);
         var recorder = AudioRecorder.Start(file, new RecordingInfo(id, name,

@@ -17,7 +17,6 @@
  */
 
 using System.Diagnostics;
-using OpenWave.Audio;
 using OpenWave.Audio.Capture;
 
 namespace OpenWave.Desktop.Services;
@@ -87,7 +86,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         try
         {
-            var devices = await AudioEngine.GetInputDevicesAsync();
+            var devices = await _getInputDevices();
 
             if (!CanConfigureCasterInput)
             {

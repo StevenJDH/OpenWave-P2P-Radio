@@ -72,6 +72,28 @@ public sealed class OriginPacketSignatureTests
         Assert.False(TrackMetadataWire.TryDecode(metadata, verifier, out _));
     }
 
+    [Theory]
+    [InlineData(0xff, false)] // Invalid UTF-8.
+    [InlineData(0x0a, false)] // Control character.
+    [InlineData(0x20, false)] // Leading space.
+    [InlineData(0x58, true)]  // Nonstandard standby title.
+    public void AValidSignatureDoesNotOverrideMetadataTextRules(byte firstByte, bool standby)
+    {
+        using var origin = StationIdentity.Create();
+        using var verifier = AudioWire.CreateVerifier(origin.PublicKey);
+        var packet = TrackMetadataWire.Encode(origin, 1, 1, "Opening", isStandby: standby);
+        const int prefix = 38;
+
+        // Sign the test payload as sent so that the decoder reaches text validation.
+        packet[TrackMetadataWire.HeaderSize] = firstByte;
+        var signature = origin.Sign([.. packet.AsSpan(0, prefix), .. packet.AsSpan(TrackMetadataWire.HeaderSize)]);
+
+        signature.CopyTo(packet, prefix);
+        Assert.True(VerifyWireSignature(verifier, packet, prefix, TrackMetadataWire.HeaderSize));
+        Assert.False(TrackMetadataWire.TryDecode(packet, verifier, out var metadata));
+        Assert.Equal(default, metadata);
+    }
+
     private static bool VerifyWireSignature(ECDsa verifier, byte[] packet,
         int signedPrefixSize, int headerSize)
     {

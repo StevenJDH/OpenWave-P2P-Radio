@@ -20,6 +20,7 @@ using OpenWave.Caster.Configuration;
 using OpenWave.Caster.Infrastructure.Logging;
 using OpenWave.Logging;
 using OpenWave.Media;
+using OpenWave.Media.FFmpeg;
 using OpenWave.Media.Files;
 using OpenWave.Media.Playback;
 using OpenWave.Network.Discovery;
@@ -34,11 +35,18 @@ namespace OpenWave.Caster.Services;
 /// </summary>
 internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
 {
+    internal LanAdvertiser AdvertiseAsync { get; init; } = LanDiscovery.AdvertiseAsync;
+
     internal async Task RunAsync(CancellationToken ct)
     {
         var playlist = RecastPlaylist.LoadForBroadcast(options.Source, options.SourceKind);
 
         await AudioFileReader.EnsureAvailableAsync(ct);
+
+        if (FfmpegRuntime.UsesSystemFfmpeg)
+        {
+            log.AudioWarning("Using system FFmpeg because the openwave-ffmpeg build was not found. Format support and audio quality may vary by version.");
+        }
 
         using var identity = StationIdentityStore.ForCaster(options.IdentityPath).LoadOrCreate();
         using var encoder = new OpusFrameEncoder();
@@ -68,7 +76,12 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = lifetime.Token;
-        var tasks = new List<Task> { StreamAsync(node, encoder, playlist, token), connectivity.RunLanAsync(token), MonitorAsync(node, token) };
+        var tasks = new List<Task>
+        {
+            StreamAsync(node, encoder, playlist, token),
+            connectivity.RunLanAsync(AdvertiseAsync, token),
+            MonitorAsync(node, token)
+        };
 
         if (options.DirectoryUrl is not null)
         {

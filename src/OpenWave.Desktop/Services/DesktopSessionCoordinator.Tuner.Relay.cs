@@ -86,16 +86,16 @@ internal sealed partial class DesktopSessionCoordinator
         var options = GetTunerRelayOptions();
         var node = BindTunerNode(invite, options);
         _tunerRelay = new(node, invite, name, options,
-            () => Volatile.Read(ref _lastAnnouncedAudioMode) == 2);
+            () => Volatile.Read(ref _lastAnnouncedAudioMode) == 2, _network);
 
         return node;
     }
 
-    private static RadioNode BindTunerNode(StationInvite invite, TunerRelayOptions options)
+    private RadioNode BindTunerNode(StationInvite invite, TunerRelayOptions options)
     {
         try
         {
-            return new RadioNode(invite, RadioNodeLimits.DefaultRelayPort, options.MaxPeers, options.PeerBytesPerSecond);
+            return new RadioNode(invite, _network.RelayPort, options.MaxPeers, options.PeerBytesPerSecond);
         }
         catch (SocketException ex) when (CasterUdpSocket.IsUnavailable(ex))
         {

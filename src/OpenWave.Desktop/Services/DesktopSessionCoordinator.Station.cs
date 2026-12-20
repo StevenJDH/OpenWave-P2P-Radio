@@ -19,7 +19,6 @@
 using System.Security.Cryptography;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Network.Discovery;
-using OpenWave.Network.Nodes;
 
 namespace OpenWave.Desktop.Services;
 
@@ -67,12 +66,12 @@ internal sealed partial class DesktopSessionCoordinator
         // if STUN discovered a different external NAT mapping for public registration.
         var lanAnnouncement = station with { Port = localPort };
 
-        RunBackground(() => LanDiscovery.AdvertiseAsync(() => lanAnnouncement with
+        RunBackground(() => _network.AdvertiseAsync(() => lanAnnouncement with
             { AvailableSlots = node.AvailableDownstreamSlots }, ct));
     }
 
-    private static string PrivateEndpointRegistrationMessage()
-        => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENWAVE_REVERSE_UPLINK_HOST"))
+    private string PrivateEndpointRegistrationMessage()
+        => string.IsNullOrWhiteSpace(_network.ReverseUplinkHost)
             ? "Registration skipped: Caster endpoint is not public. Configure a public endpoint or a local directory."
             : "Direct registration skipped: Caster endpoint is not public. Relay registration is managed separately.";
 
@@ -118,7 +117,7 @@ internal sealed partial class DesktopSessionCoordinator
         var value = string.IsNullOrWhiteSpace(_viewModel.Station.AdvertisedHost)
             ? AdvertisedHostPreference.DetectLanHost() : _viewModel.Station.AdvertisedHost;
 
-        if (AdvertisedEndpoint.TryParse(value, RadioNodeLimits.DefaultCasterPort, out var endpoint))
+        if (AdvertisedEndpoint.TryParse(value, _network.CasterPort, out var endpoint))
         {
             return endpoint!;
         }

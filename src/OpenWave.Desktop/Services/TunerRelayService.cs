@@ -36,6 +36,7 @@ internal sealed record RelayEndpoint(string LanHost, string Host, int Port, stri
 /// </summary>
 internal sealed class TunerRelayService
 {
+    private readonly DesktopSessionNetwork _network;
     private readonly RadioNode _node;
     private readonly StationInvite _station;
     private readonly string _name;
@@ -45,8 +46,9 @@ internal sealed class TunerRelayService
     private DateTimeOffset _nextEndpointRefresh;
 
     internal TunerRelayService(RadioNode node, StationInvite station, string name, TunerRelayOptions options,
-        Func<bool> isRecast)
+        Func<bool> isRecast, DesktopSessionNetwork? network = null)
     {
+        _network = network ?? DesktopSessionNetwork.FromEnvironment();
         _node = node;
         _station = station;
 
@@ -91,7 +93,7 @@ internal sealed class TunerRelayService
         {
             try
             {
-                await LanDiscovery.AdvertiseAsync(() => GetAnnouncement(true), ct,
+                await _network.AdvertiseAsync(() => GetAnnouncement(true), ct,
                     () => Ready && !ct.IsCancellationRequested);
             }
             catch (SocketException ex)
@@ -178,17 +180,9 @@ internal sealed class TunerRelayService
 
     private async Task<IPEndPoint?> ProbePublicEndpointAsync(CancellationToken ct)
     {
-        var host = Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST");
+        var host = _network.StunHost;
 
-        if (string.IsNullOrWhiteSpace(host) ||
-            Environment.GetEnvironmentVariable("OPENWAVE_STUN_ADVERTISE") != "1")
-        {
-            return null;
-        }
-
-        var portText = Environment.GetEnvironmentVariable("OPENWAVE_STUN_PORT") ?? RadioNodeLimits.DefaultStunPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        if (!int.TryParse(portText, out var port) || port is < RadioNodeLimits.MinimumPort or > RadioNodeLimits.MaximumPort)
+        if (string.IsNullOrWhiteSpace(host) || !_network.AdvertiseStun || !_network.TryGetStunPort(out var port))
         {
             return null;
         }

@@ -35,22 +35,7 @@ public sealed class StunWireTests
 
         Assert.Equal(20, request.Length);
 
-        var response = new byte[32];
-
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(0, 2), 0x0101);
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(2, 2), 12);
-        request.AsSpan(4, 16).CopyTo(response.AsSpan(4, 16));
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(20, 2), 0x0020);
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(22, 2), 8);
-        response[25] = 1;
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(26, 2), (ushort)(43120 ^ 0x2112));
-
-        var publicIp = IPAddress.Parse("203.0.113.10").GetAddressBytes();
-
-        for (var i = 0; i < 4; i++)
-        {
-            response[28 + i] = (byte)(publicIp[i] ^ request[4 + i]);
-        }
+        var response = CreateSuccessfulReply(request);
 
         Assert.True(StunWire.TryDecodeBindingResponse(response, transaction, out var mapped));
         Assert.Equal("203.0.113.10", mapped!.Address.ToString());
@@ -146,6 +131,47 @@ public sealed class StunWireTests
         Assert.False(StunWire.TryDecodeBindingReply(response, transaction, out _));
     }
 
+    [Theory]
+    [InlineData(23, 12)] // Attribute extends beyond the message.
+    [InlineData(24, 1)]  // Nonzero reserved byte.
+    [InlineData(25, 2)]  // Address family disagrees with the attribute length.
+    [InlineData(21, 1)]  // No XOR-MAPPED-ADDRESS.
+    public void MappingRequiresOneCompleteIpv4Attribute(int offset, byte value)
+    {
+        var request = StunWire.CreateBindingRequest(out var transaction);
+        var response = CreateSuccessfulReply(request);
+
+        response[offset] = value;
+        Assert.False(StunWire.TryDecodeBindingReply(response, transaction, out _));
+    }
+
+    [Theory]
+    [InlineData(FingerprintedSuccess)]
+    [InlineData(BindingError420)]
+    public void DuplicateAddressOrErrorCodeIsRejected(string encoded)
+    {
+        var message = Convert.FromHexString(encoded);
+        var transaction = message.AsSpan(8, 12);
+        var attribute = message.AsSpan(20, 4 + BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(22)));
+        byte[] response = [.. message.AsSpan(0, 20), .. attribute, .. attribute];
+
+        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(2), (ushort)(2 * attribute.Length));
+        Assert.False(StunWire.TryDecodeBindingReply(response, transaction, out _));
+    }
+
+    [Fact]
+    public void BindingRepliesRequireAValidPortTransactionAndErrorCode()
+    {
+        var request = StunWire.CreateBindingRequest(out var transaction);
+
+        Assert.False(StunWire.TryDecodeBindingResponse(CreateSuccessfulReply(request, port: 0), transaction, out _));
+        Assert.False(StunWire.TryDecodeBindingReply(CreateSuccessfulReply(request), transaction.AsSpan(1), out _));
+        var error = Convert.FromHexString(BindingError420);
+
+        error[21] = 0;
+        Assert.False(StunWire.TryDecodeBindingReply(error, error.AsSpan(8, 12), out _));
+    }
+
     [Fact]
     public async Task ProbeRetransmitsTheSameTransactionWhenFirstDatagramIsLost()
     {
@@ -188,15 +214,8 @@ public sealed class StunWireTests
         var probe = node.ProbePublicEndpointAsync("127.0.0.1", serverPort, timeout.Token);
 
         var request = await server.ReceiveAsync(timeout.Token);
-        var response = new byte[28];
+        var response = CreateErrorReply(request.Buffer);
 
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(0, 2), 0x0111);
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(2, 2), 8);
-        request.Buffer.AsSpan(4, 16).CopyTo(response.AsSpan(4, 16));
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(20, 2), 0x0009);
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(22, 2), 4);
-        response[26] = 4;
-        response[27] = 20;
         await server.SendAsync(response, request.RemoteEndPoint, timeout.Token);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
@@ -207,7 +226,16 @@ public sealed class StunWireTests
         Assert.Contains("420", error.Message);
     }
 
-    private static byte[] CreateSuccessfulReply(ReadOnlySpan<byte> request)
+    internal static byte[] CreateErrorReply(ReadOnlySpan<byte> request)
+    {
+        var response = Convert.FromHexString(BindingError420);
+
+        request.Slice(8, 12).CopyTo(response.AsSpan(8, 12));
+
+        return response;
+    }
+
+    internal static byte[] CreateSuccessfulReply(ReadOnlySpan<byte> request, string address = "203.0.113.10", int port = 43120)
     {
         var response = new byte[32];
 
@@ -217,9 +245,9 @@ public sealed class StunWireTests
         BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(20, 2), 0x0020);
         BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(22, 2), 8);
         response[25] = 1;
-        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(26, 2), (ushort)(43120 ^ 0x2112));
+        BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(26, 2), (ushort)(port ^ 0x2112));
 
-        var publicIp = IPAddress.Parse("203.0.113.10").GetAddressBytes();
+        var publicIp = IPAddress.Parse(address).GetAddressBytes();
 
         for (var i = 0; i < 4; i++)
         {

@@ -88,7 +88,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         if (recast)
         {
-            await AudioFileReader.EnsureAvailableAsync(CancellationToken.None);
+            await EnsureFfmpegAvailableAsync();
         }
 
         if (_closing)
@@ -122,7 +122,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         try
         {
-            _node = new RadioNode(_identity, port: RadioNodeLimits.DefaultCasterPort,
+            _node = new RadioNode(_identity, port: _network.CasterPort,
                 maxChildren: GetCasterMaxPeers(),
                 maxOutboundBytesPerSecond: GetCasterPeerBandwidth() * RadioNodeLimits.BytesPerKiB,
                 borrowedSocket: _persistentCasterSocket?.Socket);
@@ -140,7 +140,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         var mappedEndpoint = await ProbeCasterPublicEndpointAsync(ct) ?? CurrentStunMapping();
 
-        _audio = new AudioEngine();
+        _audio = _createAudioEngine();
 
         if (!recast)
         {
@@ -467,19 +467,18 @@ internal sealed partial class DesktopSessionCoordinator
         // Optional STUN mapping discovery on the actual Caster UDP socket.
         // Do not advertise the mapping unless the operator explicitly opts in.
         System.Net.IPEndPoint? mappedEndpoint = null;
-        var stunHost = Environment.GetEnvironmentVariable("OPENWAVE_STUN_HOST");
-        var configuredPort = Environment.GetEnvironmentVariable("OPENWAVE_STUN_PORT") ?? RadioNodeLimits.DefaultStunPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var stunHost = _network.StunHost;
 
         if (!string.IsNullOrWhiteSpace(stunHost))
         {
-            var server = $"{stunHost.Trim()}:{configuredPort}";
-            var advertise = Environment.GetEnvironmentVariable("OPENWAVE_STUN_ADVERTISE") == "1";
+            var server = $"{stunHost.Trim()}:{_network.StunPort}";
+            var advertise = _network.AdvertiseStun;
 
             SetStunIndicator(ConnectivityState.Pending, "Checking mapping", $"STUN server: {server}\nProbing the Caster UDP socket.");
 
             try
             {
-                if (!int.TryParse(configuredPort, out var stunPort) || stunPort is < 1 or > 65535)
+                if (!_network.TryGetStunPort(out var stunPort))
                 {
                     throw new ArgumentException("OPENWAVE_STUN_PORT must be a valid UDP port between 1 and 65535.");
                 }
@@ -536,11 +535,11 @@ internal sealed partial class DesktopSessionCoordinator
     {
         // Reverse uplink is opt-in and independent of STUN/direct listeners.
         // It runs throughout the live/recast session without delaying audio startup.
-        var reverseHost = Environment.GetEnvironmentVariable("OPENWAVE_REVERSE_UPLINK_HOST");
+        var reverseHost = _network.ReverseUplinkHost;
 
         if (!string.IsNullOrWhiteSpace(reverseHost))
         {
-            var configuredReversePort = Environment.GetEnvironmentVariable("OPENWAVE_REVERSE_UPLINK_PORT")
+            var configuredReversePort = _network.ReverseUplinkPort
                 ?? RadioNodeLimits.DefaultRelayPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             if (int.TryParse(configuredReversePort, out var reversePort) &&

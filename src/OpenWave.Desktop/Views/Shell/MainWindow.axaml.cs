@@ -43,9 +43,16 @@ public partial class MainWindow : Window, IDesktopSessionHost
     private WindowState _lastNonMinimizedWindowState;
 
     public MainWindow()
+        : this(static (viewModel, host) => new DesktopSessionCoordinator(viewModel, host))
+    {
+        // Only the application window claims the Caster port and the invitation inbox.
+        Opened += (_, _) => _coordinator.OnOpened();
+    }
+
+    internal MainWindow(Func<MainWindowViewModel, IDesktopSessionHost, DesktopSessionCoordinator> createSession)
     {
         _viewModel = new MainWindowViewModel(OpenAboutUrlAsync);
-        _coordinator = new DesktopSessionCoordinator(_viewModel, this);
+        _coordinator = createSession(_viewModel, this);
         InitializeComponent();
         DataContext = _viewModel;
         InitializeViewControls();
@@ -75,11 +82,7 @@ public partial class MainWindow : Window, IDesktopSessionHost
         }
 
         _coordinator.Initialize();
-        Opened += (_, _) =>
-        {
-            InitializeNotifications();
-            _coordinator.OnOpened();
-        };
+        Opened += (_, _) => InitializeNotifications();
         Closing += OnClosing;
     }
 
