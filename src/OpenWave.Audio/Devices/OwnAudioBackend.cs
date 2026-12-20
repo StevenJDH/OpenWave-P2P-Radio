@@ -30,10 +30,9 @@ namespace OpenWave.Audio.Devices;
 internal sealed class OwnAudioBackend : IAudioBackend
 {
     private static readonly SemaphoreSlim WindowsDevicesLock = new(1, 1);
-    private static bool _windowsDeviceIdsLoaded;
     private static int _windowsDeviceGeneration;
-    private static string? _windowsInputDeviceId;
-    private static string? _windowsOutputDeviceId;
+    private static int _cachedWindowsDeviceGeneration = -1;
+    private static (string? Input, string? Output) _windowsDeviceIds;
 
     public int InputChannels => Math.Max(1, OwnaudioNet.Engine?.ActualInputChannels ?? 1);
     public int OutputChannels => Math.Max(1, OwnaudioNet.Engine?.ActualOutputChannels ?? 2);
@@ -82,57 +81,50 @@ internal sealed class OwnAudioBackend : IAudioBackend
 
         return WindowsDefaultOutputWatcher.TryStart(() =>
         {
-            InvalidateWindowsDeviceIds();
+            Interlocked.Increment(ref _windowsDeviceGeneration);
             changed();
         });
     }
 
-    private static void InvalidateWindowsDeviceIds()
-    {
-        Interlocked.Increment(ref _windowsDeviceGeneration);
-        Volatile.Write(ref _windowsDeviceIdsLoaded, false);
-    }
+    public Task<(string? Input, string? Output)> GetDefaultDeviceIdsAsync(CancellationToken ct)
+        => OperatingSystem.IsWindows()
+            ? GetWindowsDefaultDeviceIdsAsync(ct)
+            : Task.FromResult<(string? Input, string? Output)>(default);
 
-    public async Task<(string? Input, string? Output)> GetDefaultDeviceIdsAsync(CancellationToken ct)
+    private static async Task<(string? Input, string? Output)> GetWindowsDefaultDeviceIdsAsync(CancellationToken ct)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return default;
-        }
-
         await WindowsDevicesLock.WaitAsync(ct);
 
         try
         {
-            if (!Volatile.Read(ref _windowsDeviceIdsLoaded))
+            // Repeated WASAPI default-device activation can fail with RPC_E_CHANGED_MODE.
+            // Cache the generation from before enumeration so a device change during
+            // enumeration forces a refresh on the next lookup.
+            var generation = Volatile.Read(ref _windowsDeviceGeneration);
+
+            if (_cachedWindowsDeviceGeneration != generation)
             {
-                // Repeated WASAPI default-device activation can fail with RPC_E_CHANGED_MODE.
-                // Capture a generation so a device change during enumeration cannot
-                // accidentally mark stale IDs as valid. Enumerate only when the
-                // native engine is stopped, preserving the WASAPI workaround.
-                var generation = Volatile.Read(ref _windowsDeviceGeneration);
-                var defaults = await Task.Run(() =>
-                {
-                    using var enumerator = NativeAudioEngine.Create();
-                    var input = enumerator.EnumerateInputDevices()
-                        .FirstOrDefault(device => device.IsDefaultInput)?.Name;
-                    var output = enumerator.EnumerateOutputDevices()
-                        .FirstOrDefault(device => device.IsDefaultOutput)?.Name;
-
-                    return (Input: input, Output: output);
-                }, ct);
-
-                _windowsInputDeviceId = defaults.Input;
-                _windowsOutputDeviceId = defaults.Output;
-                Volatile.Write(ref _windowsDeviceIdsLoaded,
-                    generation == Volatile.Read(ref _windowsDeviceGeneration));
+                _windowsDeviceIds = await Task.Run(EnumerateWindowsDefaultDeviceIds, ct);
+                _cachedWindowsDeviceGeneration = generation;
             }
 
-            return (_windowsInputDeviceId, _windowsOutputDeviceId);
+            return _windowsDeviceIds;
         }
         finally
         {
             WindowsDevicesLock.Release();
         }
+    }
+
+    // Only enumerate while the shared native engine is stopped.
+    private static (string? Input, string? Output) EnumerateWindowsDefaultDeviceIds()
+    {
+        using var enumerator = NativeAudioEngine.Create();
+        var input = enumerator.EnumerateInputDevices()
+            .FirstOrDefault(device => device.IsDefaultInput)?.Name;
+        var output = enumerator.EnumerateOutputDevices()
+            .FirstOrDefault(device => device.IsDefaultOutput)?.Name;
+
+        return (input, output);
     }
 }
