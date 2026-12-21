@@ -11,6 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
+ *
  * You should have received a copy of the GNU General Public License
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
@@ -24,7 +25,7 @@ namespace OpenWave.Network.Peers;
 /// </summary>
 internal sealed class AggregateOutboundBudget
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly TimeProvider _clock;
     private readonly double _burst;
     private double _tokens;

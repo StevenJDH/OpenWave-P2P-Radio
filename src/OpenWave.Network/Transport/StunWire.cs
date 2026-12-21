@@ -105,13 +105,21 @@ public static class StunWire
             return false;
         }
 
-        IPEndPoint? mapped = null;
-        int? errorCode = null;
-        var seenXorAddress = false;
+        var attribute = messageType == BindingSuccess ? XorMappedAddress : ErrorCodeAttribute;
 
-        // Reuse one four-byte buffer for mapped IPv4 addresses. Stackalloc inside
-        // the attribute loop can grow the stack on malformed or long responses.
-        Span<byte> address = stackalloc byte[4];
+        if (!TryReadBindingAttribute(message, attribute, out var value))
+        {
+            return false;
+        }
+
+        return messageType == BindingSuccess
+            ? TryDecodeMappedAddress(value, out reply)
+            : TryDecodeError(value, out reply);
+    }
+
+    private static bool TryReadBindingAttribute(ReadOnlySpan<byte> message, ushort attribute, out ReadOnlySpan<byte> value)
+    {
+        value = default;
 
         for (var offset = 20; offset < message.Length;)
         {
@@ -129,84 +137,75 @@ public static class StunWire
                 return false;
             }
 
-            var value = message.Slice(offset + 4, length);
-
             if (type == FingerprintAttribute)
             {
                 // FINGERPRINT must be exactly four bytes and the final attribute.
-                if (length != 4 || paddedEnd != message.Length ||
-                    BinaryPrimitives.ReadUInt32BigEndian(value) !=
-                    (ComputeCrc32(message[..offset]) ^ FingerprintXor))
-                {
-                    return false;
-                }
+                return !value.IsEmpty && length == 4 && paddedEnd == message.Length &&
+                    BinaryPrimitives.ReadUInt32BigEndian(message.Slice(offset + 4, length)) ==
+                    (ComputeCrc32(message[..offset]) ^ FingerprintXor);
             }
-            else if (type == XorMappedAddress && messageType == BindingSuccess)
+
+            if (type == attribute)
             {
-                if (seenXorAddress)
+                if (!value.IsEmpty || length == 0)
                 {
                     return false;
                 }
 
-                seenXorAddress = true;
-
-                // IPv6 (20-byte) mappings are not supported by this IPv4 socket.
-                if (length == 8 && value[0] == 0 && value[1] == 1)
-                {
-                    var port = BinaryPrimitives.ReadUInt16BigEndian(value.Slice(2, 2)) ^
-                        (ushort)(MagicCookie >> 16);
-
-                    if (port == 0)
-                    {
-                        return false;
-                    }
-
-                    for (var i = 0; i < 4; i++)
-                    {
-                        address[i] = (byte)(value[4 + i] ^ message[4 + i]);
-                    }
-
-                    mapped = new IPEndPoint(new IPAddress(address), port);
-                }
-                else if (length != 20 || value[1] != 2 || value[0] != 0)
-                {
-                    return false;
-                }
-            }
-            else if (type == ErrorCodeAttribute && messageType == BindingError)
-            {
-                if (errorCode is not null || length < 4)
-                {
-                    return false;
-                }
-
-                var errorClass = value[2] & 0x07;
-                var errorNumber = value[3];
-
-                if (errorClass is < 3 or > 6 || errorNumber > 99)
-                {
-                    return false;
-                }
-
-                errorCode = errorClass * 100 + errorNumber;
+                value = message.Slice(offset + 4, length);
             }
 
             offset = paddedEnd;
         }
 
-        if (messageType == BindingSuccess)
-        {
-            if (mapped is null)
-            {
-                return false;
-            }
-        }
-        else if (errorCode is null)
+        return !value.IsEmpty;
+    }
+
+    private static bool TryDecodeMappedAddress(ReadOnlySpan<byte> value, out StunBindingReply reply)
+    {
+        reply = default;
+
+        // IPv6 (20-byte) mappings are not supported by this IPv4 socket.
+        if (value.Length != 8 || value[0] != 0 || value[1] != 1)
         {
             return false;
         }
 
-        reply = new StunBindingReply(mapped, errorCode);
+        var port = BinaryPrimitives.ReadUInt16BigEndian(value.Slice(2, 2)) ^ (ushort)(MagicCookie >> 16);
+
+        if (port == 0)
+        {
+            return false;
+        }
+
+        // Allocate the IPv4 address buffer outside the attribute loop to avoid
+        // excessive stack usage on malformed or long responses.
+        Span<byte> address = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(address, BinaryPrimitives.ReadUInt32BigEndian(value[4..]) ^ MagicCookie);
+
+        reply = new StunBindingReply(new IPEndPoint(new IPAddress(address), port), null);
+
+        return true;
+    }
+
+    private static bool TryDecodeError(ReadOnlySpan<byte> value, out StunBindingReply reply)
+    {
+        reply = default;
+
+        if (value.Length < 4)
+        {
+            return false;
+        }
+
+        var errorClass = value[2] & 0x07;
+        var errorNumber = value[3];
+
+        if (errorClass is < 3 or > 6 || errorNumber > 99)
+        {
+            return false;
+        }
+
+        reply = new StunBindingReply(null, errorClass * 100 + errorNumber);
 
         return true;
     }

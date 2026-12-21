@@ -354,12 +354,12 @@ static JsonValueKind ScalarKind(YamlScalarNode scalar)
         return JsonValueKind.False;
     }
 
-    if (Regex.IsMatch(value, @"^(?:[-+]?[0-9]+|0x[0-9a-fA-F]+|0o[0-7]+|[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)$"))
+    if (YamlScalarPatterns.Number().IsMatch(value))
     {
         return JsonValueKind.Number;
     }
 
-    if (Regex.IsMatch(value, @"^(?:[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$"))
+    if (YamlScalarPatterns.NonFiniteNumber().IsMatch(value))
     {
         throw new InvalidDataException("Non-finite YAML numbers are not representable in JSON.");
     }
@@ -422,7 +422,22 @@ static string NormalizeNumber(string value)
         whole = "0";
     }
 
-    var fraction = parts.Length == 2 ? "." + (parts[1].Length == 0 ? "0" : parts[1]) : "";
+    var fraction = parts switch
+    {
+        [_, ""] => ".0",
+        [_, var digits] => "." + digits,
+        _ => ""
+    };
 
     return sign + whole + fraction + exponent;
+}
+
+internal static partial class YamlScalarPatterns
+{
+    [GeneratedRegex(@"^(?:0x[0-9a-fA-F]+|0o[0-7]+|[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)$",
+        RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    internal static partial Regex Number();
+
+    [GeneratedRegex(@"^(?:[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    internal static partial Regex NonFiniteNumber();
 }

@@ -16,7 +16,11 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Expirations Untrusted Middleware Rethrown
+
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
@@ -35,7 +39,7 @@ using static OpenWave.Tests.Discovery.DirectoryRegistrationSecurityTests;
 
 namespace OpenWave.Tests.Discovery;
 
-public sealed class DiscoveryLoggingTests
+public sealed partial class DiscoveryLoggingTests
 {
     [Fact]
     public void StartupReportsActualLimitsAndBoundAddresses()
@@ -279,6 +283,10 @@ public sealed class DiscoveryLoggingTests
         Assert.DoesNotContain("Test station", provider.Output, StringComparison.Ordinal);
     }
 
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z INFO \[Registration\]",
+        RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RegistrationLogPrefixRegex();
+
     [Fact]
     public void ConsoleEscapesUntrustedTextAndIndentsContinuationLines()
     {
@@ -298,7 +306,7 @@ public sealed class DiscoveryLoggingTests
 
         string output = writer.ToString();
 
-        Assert.Matches(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z INFO \[Registration\]", output);
+        Assert.Matches(RegistrationLogPrefixRegex(), output);
         Assert.Equal(2, output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains($"{Environment.NewLine}    Station: ", output, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001B', output);

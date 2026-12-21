@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Backoff Uplink
+
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
@@ -68,15 +71,14 @@ public sealed partial class RadioNode : IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly VerificationBudget _verificationBudget = new();
     private readonly SequenceWindow _received = new();
-    private readonly object _sequenceLock = new();
-    private readonly object _stateLock = new();
+    private readonly Lock _sequenceLock = new();
+    private readonly Lock _stateLock = new();
     private readonly ConcurrentDictionary<string, byte> _ownAdvertisedEndpoints = new();
     private TaskCompletionSource<bool>? _pendingAck;
     private IPEndPoint? _pendingEndpoint;
     private Guid _pendingNonce;
     private IPEndPoint? _parent;
     private Guid _parentNonce;
-    private IPEndPoint? _upstream;
     private DateTimeOffset _lastParentSeen;
     private TaskCompletionSource<StunBindingReply>? _stunPending;
     private byte[]? _stunTransaction;
@@ -441,36 +443,7 @@ public sealed partial class RadioNode : IAsyncDisposable
             {
                 var message = await _socket.ReceiveAsync(ct);
 
-                if (TryHandleStunResponse(message))
-                {
-                    continue;
-                }
-
-                if (await TryHandleReverseUplinkAsync(message, ct))
-                {
-                    continue;
-                }
-
-                if (TryHandleStationDescriptor(message))
-                {
-                    continue;
-                }
-
-                if (ControlWire.TryDecode(message.Buffer, out var control))
-                {
-                    if (control.StationId == _stationId)
-                    {
-                        await HandleControlAsync(control, message.RemoteEndPoint, ct);
-                    }
-                }
-                else if (TrackMetadataWire.LooksLike(message.Buffer))
-                {
-                    HandleTrackMetadata(message);
-                }
-                else
-                {
-                    HandleAudio(message);
-                }
+                await HandleDatagramAsync(message, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -498,6 +471,40 @@ public sealed partial class RadioNode : IAsyncDisposable
                 Diagnostic?.Invoke($"Rejected packet: {ex.Message}");
                 Interlocked.Increment(ref _rejectedPackets);
             }
+        }
+    }
+
+    private async ValueTask HandleDatagramAsync(UdpReceiveResult message, CancellationToken ct)
+    {
+        if (TryHandleStunResponse(message))
+        {
+            return;
+        }
+
+        if (await TryHandleReverseUplinkAsync(message, ct))
+        {
+            return;
+        }
+
+        if (TryHandleStationDescriptor(message))
+        {
+            return;
+        }
+
+        if (ControlWire.TryDecode(message.Buffer, out var control))
+        {
+            if (control.StationId == _stationId)
+            {
+                await HandleControlAsync(control, message.RemoteEndPoint, ct);
+            }
+        }
+        else if (TrackMetadataWire.LooksLike(message.Buffer))
+        {
+            HandleTrackMetadata(message);
+        }
+        else
+        {
+            HandleAudio(message);
         }
     }
 
@@ -651,9 +658,7 @@ public sealed partial class RadioNode : IAsyncDisposable
 
         string key = remote.ToString();
 
-        if (control.Kind == ControlKind.Ping &&
-            (!_children.TryGetValue(key, out var known) || control.Nonce == Guid.Empty ||
-             known.Nonce != control.Nonce))
+        if (control.Kind == ControlKind.Ping && !IsCurrentChildSession(key, control.Nonce))
         {
             return;
         }
@@ -679,6 +684,9 @@ public sealed partial class RadioNode : IAsyncDisposable
         await SendControlAsync(remote, accepted ? ControlKind.Accept : ControlKind.Busy, ct, control.Nonce,
             allowReferral: !accepted && control.Kind == ControlKind.Join);
     }
+
+    private bool IsCurrentChildSession(string key, Guid nonce)
+        => _children.TryGetValue(key, out var child) && nonce != Guid.Empty && child.Nonce == nonce;
 
     private bool TryRegisterChild(ControlFrame control, IPEndPoint remote, string key)
     {
@@ -768,7 +776,6 @@ public sealed partial class RadioNode : IAsyncDisposable
             // signed origin epoch is required before the next sequence reset.
             _parent = remote;
             _parentNonce = control.Nonce;
-            _upstream = control.Upstream;
             _depth = (byte)(control.Depth + 1);
             _lastParentSeen = DateTimeOffset.UtcNow;
             _lastAudioSeen = _lastParentSeen;
@@ -1034,7 +1041,6 @@ public sealed partial class RadioNode : IAsyncDisposable
             _parent = null;
             _lastVerifiedAudioSeen = default;
             _parentNonce = Guid.Empty;
-            _upstream = null;
             _depth = byte.MaxValue;
             Interlocked.Increment(ref _failovers);
             Diagnostic?.Invoke($"Upstream {previous} stalled. Searching for alternative peers.");
@@ -1141,7 +1147,7 @@ public sealed partial class RadioNode : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _lifetime.Cancel();
+        await _lifetime.CancelAsync();
 
         var reverseSender = Interlocked.Exchange(ref _reverseOutbound, null);
 

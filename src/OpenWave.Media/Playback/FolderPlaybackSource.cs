@@ -241,7 +241,7 @@ internal sealed class FolderPlaybackSource : IAsyncDisposable
 
         await Task.Delay(Debounce, ct);
 
-        while (_dirty.Wait(0))
+        while (await _dirty.WaitAsync(0, ct))
         {
             // Drain pending notifications after the debounce interval.
         }

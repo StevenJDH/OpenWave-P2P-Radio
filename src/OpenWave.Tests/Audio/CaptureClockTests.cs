@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Underrun
+
 using Xunit;
 using OpenWave.Audio.Capture;
 using OpenWave.Audio.Microphone;

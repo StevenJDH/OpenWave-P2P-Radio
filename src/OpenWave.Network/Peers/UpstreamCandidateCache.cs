@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Cooldown
+
 using System.Net;
 using OpenWave.Network.Nodes;
 
@@ -37,7 +40,7 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
     }
 
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private string? _parent;
 

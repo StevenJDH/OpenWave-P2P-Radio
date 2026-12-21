@@ -37,7 +37,7 @@ internal sealed class UpstreamDnsRecovery(
     private readonly Func<string, int, CancellationToken, Task<IPEndPoint>> _resolve =
         resolver ?? NetworkAddresses.ResolveAsync;
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<(string Host, int Port), Source> _sources = new();
     private long? _lastBatch;
 

@@ -39,7 +39,7 @@ internal sealed class OutboundPeerQueue
     private readonly Action _onSendError;
     private readonly Action<OutboundPeerQueue, SocketException> _onUnhealthy;
     private readonly CancellationTokenSource _stop = new();
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly int _bytesPerSecond;
     private readonly TimeSpan _maxFrameAge;
     private readonly TimeProvider _timeProvider;
@@ -175,6 +175,29 @@ internal sealed class OutboundPeerQueue
         _onDrop();
     }
 
+    private bool TryConsumeBudget(QueuedFrame frame, ref double tokens, ref long lastRefill)
+    {
+        if (_timeProvider.GetElapsedTime(frame.EnqueuedAt) > _maxFrameAge)
+        {
+            return false;
+        }
+
+        var now = _timeProvider.GetTimestamp();
+        var elapsed = _timeProvider.GetElapsedTime(lastRefill, now).TotalSeconds;
+
+        lastRefill = now;
+        tokens = Math.Min(_burstBytes, tokens + elapsed * _bytesPerSecond);
+
+        if (frame.Bytes.Length > tokens || _aggregateBudget?.TryConsume(frame.Bytes.Length) == false)
+        {
+            return false;
+        }
+
+        tokens -= frame.Bytes.Length;
+
+        return true;
+    }
+
     private async Task RunAsync()
     {
         var tokens = (double)_burstBytes;
@@ -185,25 +208,11 @@ internal sealed class OutboundPeerQueue
         {
             await foreach (var frame in _queue.Reader.ReadAllAsync(_stop.Token))
             {
-                if (_timeProvider.GetElapsedTime(frame.EnqueuedAt) > _maxFrameAge)
+                if (!TryConsumeBudget(frame, ref tokens, ref lastRefill))
                 {
                     CountDrop();
                     continue;
                 }
-
-                var now = _timeProvider.GetTimestamp();
-                var elapsed = _timeProvider.GetElapsedTime(lastRefill, now).TotalSeconds;
-
-                lastRefill = now;
-                tokens = Math.Min(_burstBytes, tokens + elapsed * _bytesPerSecond);
-
-                if (frame.Bytes.Length > tokens || _aggregateBudget?.TryConsume(frame.Bytes.Length) == false)
-                {
-                    CountDrop();
-                    continue;
-                }
-
-                tokens -= frame.Bytes.Length;
 
                 try
                 {

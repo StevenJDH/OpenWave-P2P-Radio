@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Backoff
+
 namespace OpenWave.Network.Nodes;
 
 /// <summary>

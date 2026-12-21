@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Datagram
+
 using System.Net;
 using OpenWave.Protocol.Identity;
 using OpenWave.Protocol.Wire;
@@ -43,6 +46,25 @@ public sealed class DatagramValidationTests
     }
 
     [Theory]
+    [InlineData(false, false, 0)]
+    [InlineData(true, false, 1)]
+    [InlineData(true, true, 3)]
+    public void AudioFlagsRoundTripWithTheirSignedValues(bool isRecast, bool isStandby, byte expectedFlags)
+    {
+        using var identity = StationIdentity.Create();
+        using var verifier = AudioWire.CreateVerifier(identity.PublicKey);
+        var packet = AudioWire.Encode(identity, 42, [1], isRecast, sessionEpoch: 17, isStandby: isStandby);
+
+        Assert.Equal(expectedFlags, packet[4]);
+        Assert.True(AudioWire.TryDecode(packet, verifier, out var frame));
+        Assert.Equal(identity.StationId, frame.StationId);
+        Assert.Equal(42u, frame.Sequence);
+        Assert.Equal(17UL, frame.SessionEpoch);
+        Assert.Equal(isRecast, frame.IsRecast);
+        Assert.Equal(isStandby, frame.IsStandby);
+    }
+
+    [Theory]
     [InlineData(3, 0)]  // Unknown frame type.
     [InlineData(4, 2)]  // Standby without RECAST.
     [InlineData(4, 4)]  // Reserved flag.
@@ -55,7 +77,8 @@ public sealed class DatagramValidationTests
         var packet = AudioWire.Encode(identity, 1, [1], false);
 
         packet[offset] = value;
-        Assert.False(AudioWire.TryReadPrefix(packet, out _, out _, out _));
+        Assert.False(AudioWire.TryReadPrefix(packet, out var stationId, out _, out _));
+        Assert.Equal(Guid.Empty, stationId);
         Assert.False(AudioWire.TryDecode(packet, verifier, out var frame));
         Assert.Equal(default, frame);
     }
@@ -90,7 +113,8 @@ public sealed class DatagramValidationTests
         var packet = TrackMetadataWire.Encode(station, 1, 1, "Opening");
 
         packet[offset] = 0;
-        Assert.False(TrackMetadataWire.TryReadPrefix(packet, out _, out _, out _));
+        Assert.False(TrackMetadataWire.TryReadPrefix(packet, out var stationId, out _, out _));
+        Assert.Equal(Guid.Empty, stationId);
     }
 
     [Fact]

@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Datagram
+
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using OpenWave.Protocol.Identity;
@@ -38,6 +41,9 @@ public static class AudioWire
     public const int SamplesPerFrame = 960;
     private const byte WireVersion = 1;
     private const int SignedHeaderSize = 39;
+    private const byte LiveFlags = 0;
+    private const byte RecastFlags = 1;
+    private const byte StandbyFlags = 3;
 
     public static byte[] Encode(StationIdentity identity, uint sequence,
         ReadOnlySpan<byte> payload, bool isRecast, ulong sessionEpoch = 1, bool isStandby = false)
@@ -54,18 +60,14 @@ public static class AudioWire
             throw new ArgumentOutOfRangeException(nameof(sessionEpoch));
         }
 
-        if (isStandby && !isRecast)
-        {
-            throw new ArgumentException("Standby requires RECAST.", nameof(isStandby));
-        }
-
+        var flags = EncodeFlags(isRecast, isStandby);
         var packet = new byte[HeaderSize + payload.Length];
 
         packet[0] = (byte)'O';
         packet[1] = (byte)'W';
         packet[2] = WireVersion;
         packet[3] = 1;
-        packet[4] = (byte)(isStandby ? 3 : isRecast ? 1 : 0);
+        packet[4] = flags;
         identity.StationId.TryWriteBytes(packet.AsSpan(5, 16));
         BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(21, 4), sequence);
         BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(25, 4), unchecked(sequence * SamplesPerFrame));
@@ -77,6 +79,15 @@ public static class AudioWire
         return packet;
     }
 
+    private static byte EncodeFlags(bool isRecast, bool isStandby)
+        => (isRecast, isStandby) switch
+        {
+            (false, false) => LiveFlags,
+            (true, false) => RecastFlags,
+            (true, true) => StandbyFlags,
+            _ => throw new ArgumentException("Standby requires RECAST.", nameof(isStandby))
+        };
+
     /// <summary>
     /// Checks unsigned packet framing before the expensive ECDSA operation.
     /// </summary>
@@ -86,13 +97,13 @@ public static class AudioWire
     public static bool TryReadPrefix(ReadOnlySpan<byte> packet,
         out Guid stationId, out uint sequence, out ulong epoch)
     {
-        stationId = default;
+        stationId = Guid.Empty;
         sequence = 0;
         epoch = 0;
 
         if (packet.Length is <= HeaderSize or > MaxDatagram ||
             packet[0] != 'O' || packet[1] != 'W' || packet[2] != WireVersion || packet[3] != 1 ||
-            packet[4] is not (0 or 1 or 3) ||
+            packet[4] is not (LiveFlags or RecastFlags or StandbyFlags) ||
             BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(29, 2)) != packet.Length - HeaderSize)
         {
             return false;
@@ -115,25 +126,15 @@ public static class AudioWire
     {
         frame = default;
 
-        if (packet.Length is <= HeaderSize or > MaxDatagram ||
-            packet[0] != 'O' || packet[1] != 'W' || packet[2] != WireVersion || packet[3] != 1 ||
-            packet[4] is not (0 or 1 or 3) ||
-            BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(29, 2)) != packet.Length - HeaderSize ||
-            BinaryPrimitives.ReadUInt64BigEndian(packet.Slice(31, 8)) == 0)
+        if (!TryReadPrefix(packet, out var stationId, out var sequence, out var epoch) ||
+            !OriginPacketSignature.Verify(packet, verifier, SignedHeaderSize))
         {
             return false;
         }
 
-        if (!OriginPacketSignature.Verify(packet, verifier, SignedHeaderSize))
-        {
-            return false;
-        }
-
-        frame = new AudioFrame(new Guid(packet.Slice(5, 16)),
-            BinaryPrimitives.ReadUInt32BigEndian(packet.Slice(21, 4)),
+        frame = new AudioFrame(stationId, sequence,
             BinaryPrimitives.ReadUInt32BigEndian(packet.Slice(25, 4)),
-            (packet[4] & 1) != 0, packet[HeaderSize..].ToArray(),
-            BinaryPrimitives.ReadUInt64BigEndian(packet.Slice(31, 8)), packet[4] == 3);
+            packet[4] != LiveFlags, packet[HeaderSize..].ToArray(), epoch, packet[4] == StandbyFlags);
 
         return true;
     }

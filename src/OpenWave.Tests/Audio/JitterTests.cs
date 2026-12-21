@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Prebuffers
+
 using Xunit;
 using OpenWave.Audio.Playback;
 using OpenWave.Protocol.Wire;

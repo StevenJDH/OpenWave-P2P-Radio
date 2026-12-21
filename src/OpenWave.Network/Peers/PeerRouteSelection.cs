@@ -11,6 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
+ * 
  * You should have received a copy of the GNU General Public License
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
@@ -26,8 +27,20 @@ namespace OpenWave.Network.Peers;
 public static class PeerRouteSelection
 {
     private static int Group(StationAnnouncement route, StationAnnouncement? preferred)
-        => preferred is not null && DiscoveredStationGroup.SameEndpoint(route, preferred) ? 0 :
-            route.AvailableSlots > 0 ? 1 : route.AvailableSlots == 0 ? 4 : route.Role == "caster" ? 2 : 3;
+    {
+        if (preferred is not null && DiscoveredStationGroup.SameEndpoint(route, preferred))
+        {
+            return 0;
+        }
+
+        return route.AvailableSlots switch
+        {
+            > 0 => 1,
+            0 => 4,
+            _ when route.Role == "caster" => 2,
+            _ => 3
+        };
+    }
 
     // Exponential-race weighted sampling without replacement. Larger reported capacity
     // improves selection probability without deterministically funneling every client to one relay.

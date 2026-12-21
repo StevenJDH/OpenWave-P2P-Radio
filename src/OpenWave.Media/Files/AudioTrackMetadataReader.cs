@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Ffmetadata
+
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -234,12 +237,7 @@ public static class AudioTrackMetadataReader
                 break;
             }
 
-            if (line.Length == 0 || line[0] is ';' or '#')
-            {
-                continue;
-            }
-
-            var separator = FindDelimiter(line);
+            var separator = FindTagSeparator(line);
 
             if (separator < 0)
             {
@@ -304,8 +302,13 @@ public static class AudioTrackMetadataReader
         }
     }
 
-    private static int FindDelimiter(string line)
+    private static int FindTagSeparator(string line)
     {
+        if (line.Length == 0 || line[0] is ';' or '#')
+        {
+            return -1;
+        }
+
         var escaped = false;
 
         for (var index = 0; index < line.Length; index++)
@@ -331,8 +334,9 @@ public static class AudioTrackMetadataReader
     private static string Unescape(string value)
     {
         var result = new StringBuilder(value.Length);
+        var index = 0;
 
-        for (var index = 0; index < value.Length; index++)
+        while (index < value.Length)
         {
             if (value[index] == '\\' && index + 1 < value.Length)
             {
@@ -340,6 +344,7 @@ public static class AudioTrackMetadataReader
             }
 
             result.Append(value[index]);
+            index++;
         }
 
         return result.ToString();

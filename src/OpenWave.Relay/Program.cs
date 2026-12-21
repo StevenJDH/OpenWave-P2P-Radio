@@ -176,7 +176,7 @@ internal static class Program
         finally
         {
             log.Shutdown();
-            lifetime.Cancel();
+            await lifetime.CancelAsync();
 
             try
             {

@@ -29,7 +29,7 @@ internal sealed class ConnectionRetryPolicy(Func<double>? randomFraction = null)
     private static readonly TimeSpan FastRecovery = RadioNodeLimits.RetryFastRecovery;
     private static readonly TimeSpan FastRetry = RadioNodeLimits.RetryFastInterval;
     private static readonly TimeSpan MaximumRetry = RadioNodeLimits.RetryMaximumInterval;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Func<double> _randomFraction = randomFraction ?? Random.Shared.NextDouble;
     private DateTimeOffset? _outageStarted;
     private DateTimeOffset _nextAttempt = DateTimeOffset.MinValue;

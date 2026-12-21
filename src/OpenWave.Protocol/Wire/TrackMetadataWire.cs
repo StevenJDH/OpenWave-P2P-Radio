@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Datagram
+
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -135,7 +138,7 @@ public static class TrackMetadataWire
     public static bool TryReadPrefix(ReadOnlySpan<byte> packet,
         out Guid stationId, out ulong epoch, out uint sequence)
     {
-        stationId = default;
+        stationId = Guid.Empty;
         epoch = 0;
         sequence = 0;
 

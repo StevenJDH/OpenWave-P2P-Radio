@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Uplink datagram
+
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using OpenWave.Protocol.Identity;
@@ -88,11 +91,7 @@ public static class ReverseUplinkWire
 
     private static byte[] CreateHeader(ReverseUplinkFrame frame)
     {
-        if (frame.StationId == Guid.Empty || frame.SessionId == Guid.Empty ||
-            (frame.Kind != ReverseUplinkKind.Hello && frame.Challenge == Guid.Empty) ||
-            (frame.Kind == ReverseUplinkKind.Hello && (frame.Challenge != Guid.Empty || frame.Counter != 0)) ||
-            (frame.Kind is ReverseUplinkKind.Challenge or ReverseUplinkKind.Proof && frame.Counter != 0) ||
-            (frame.Kind is ReverseUplinkKind.KeepAlive or ReverseUplinkKind.Close && frame.Counter == 0))
+        if (!HasValidFields(frame))
         {
             throw new ArgumentException("Invalid reverse-uplink frame fields.", nameof(frame));
         }
@@ -134,18 +133,33 @@ public static class ReverseUplinkWire
         var challenge = new Guid(bytes.Slice(36, 16));
         var counter = BinaryPrimitives.ReadUInt64BigEndian(bytes.Slice(52, 8));
 
-        if (station == Guid.Empty || session == Guid.Empty ||
-            (kind == ReverseUplinkKind.Hello && (challenge != Guid.Empty || counter != 0)) ||
-            (kind != ReverseUplinkKind.Hello && challenge == Guid.Empty) ||
-            (kind is ReverseUplinkKind.Challenge or ReverseUplinkKind.Proof && counter != 0) ||
-            (kind is ReverseUplinkKind.KeepAlive or ReverseUplinkKind.Close && counter == 0))
+        var decoded = new ReverseUplinkFrame(kind, station, session, challenge, counter);
+
+        if (!HasValidFields(decoded))
         {
             return false;
         }
 
-        frame = new ReverseUplinkFrame(kind, station, session, challenge, counter);
+        frame = decoded;
 
         return true;
+    }
+
+    private static bool HasValidFields(ReverseUplinkFrame frame)
+    {
+        if (frame.StationId == Guid.Empty || frame.SessionId == Guid.Empty)
+        {
+            return false;
+        }
+
+        return frame.Kind switch
+        {
+            ReverseUplinkKind.Hello => frame.Challenge == Guid.Empty && frame.Counter == 0,
+            ReverseUplinkKind.Challenge or ReverseUplinkKind.Proof => frame.Challenge != Guid.Empty && frame.Counter == 0,
+            ReverseUplinkKind.Ready => frame.Challenge != Guid.Empty,
+            ReverseUplinkKind.KeepAlive or ReverseUplinkKind.Close => frame.Challenge != Guid.Empty && frame.Counter != 0,
+            _ => false
+        };
     }
 
     public static bool VerifySignature(ReadOnlySpan<byte> bytes, ECDsa verifier)

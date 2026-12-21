@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Uplink
+
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -347,7 +350,6 @@ public sealed partial class RadioNode
                 _reverseSession = new ReverseSession(remote, frame.SessionId, frame.Challenge);
                 _parent = remote;
                 _parentNonce = Guid.Empty;
-                _upstream = null;
                 _depth = 1;
                 _lastParentSeen = DateTimeOffset.UtcNow;
                 _lastAudioSeen = _lastParentSeen;
@@ -451,7 +453,6 @@ public sealed partial class RadioNode
         _parent = null;
         _lastVerifiedAudioSeen = default;
         _parentNonce = Guid.Empty;
-        _upstream = null;
         _depth = byte.MaxValue;
     }
 }

@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: pkcs
+
 using System.Security.Cryptography;
 
 namespace OpenWave.Protocol.Identity;
@@ -26,7 +29,7 @@ namespace OpenWave.Protocol.Identity;
 public sealed class StationIdentity : IDisposable
 {
     private readonly ECDsa _signer;
-    private readonly object _signingGate = new();
+    private readonly Lock _signingGate = new();
 
     public Guid StationId { get; }
     public string PublicKey { get; }

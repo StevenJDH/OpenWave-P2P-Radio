@@ -27,16 +27,22 @@ using Avalonia.Platform;
 namespace OpenWave.Desktop.Infrastructure;
 
 /// <summary>
-/// Renders the project's three fixed SVG sharing assets with Avalonia's native vector primitives.
+/// Renders the project's bundled SVG sharing assets with Avalonia's native vector primitives.
 /// Only the SVG features used by these assets are supported: groups, paths, rounded rectangles,
 /// circles, solid colors and translate/scale transforms. This is not a general SVG renderer.
 /// </summary>
-internal static class StationSharePreviewImage
+internal static partial class StationSharePreviewImage
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private readonly record struct Paint(string Fill, string Stroke, double Width,
         PenLineCap Cap, PenLineJoin Join);
+
+    [GeneratedRegex(@"[,\s]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex NumberSeparatorRegex();
+
+    [GeneratedRegex(@"(translate|scale)\(([^)]*)\)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TransformRegex();
 
     public static DrawingImage Load(string fileName)
     {
@@ -71,7 +77,7 @@ internal static class StationSharePreviewImage
 
     private static Rect ParseViewBox(string value)
     {
-        var parts = Regex.Split(value.Trim(), @"[,\s]+");
+        var parts = NumberSeparatorRegex().Split(value.Trim());
 
         if (parts.Length != 4)
         {
@@ -236,7 +242,7 @@ internal static class StationSharePreviewImage
         // Our SVG assets use only translate(x,y) and scale(x,y), in that order.
         // SVG applies transformations from right to left, so retain the translation
         // when applying the scale to the geometry.
-        var commands = Regex.Matches(value, @"(translate|scale)\(([^)]*)\)");
+        var commands = TransformRegex().Matches(value);
 
         if (commands.Count == 0)
         {
@@ -247,7 +253,7 @@ internal static class StationSharePreviewImage
 
         foreach (Match command in commands)
         {
-            var args = Regex.Split(command.Groups[2].Value.Trim(), @"[,\s]+")
+            var args = NumberSeparatorRegex().Split(command.Groups[2].Value.Trim())
                 .Select(arg => double.Parse(arg, Invariant)).ToArray();
 
             if (args.Length is < 1 or > 2)
@@ -255,19 +261,19 @@ internal static class StationSharePreviewImage
                 throw new InvalidDataException($"Invalid sharing SVG transform: {value}.");
             }
 
-            var a = args[0];
-            var b = args.Length == 2 ? args[1] :
-                command.Groups[1].Value == "scale" ? a : 0;
-
             if (command.Groups[1].Value == "translate")
             {
-                x += scaleX * a;
-                y += scaleY * b;
+                x += scaleX * args[0];
+
+                if (args.Length == 2)
+                {
+                    y += scaleY * args[1];
+                }
             }
             else
             {
-                scaleX *= a;
-                scaleY *= b;
+                scaleX *= args[0];
+                scaleY *= args[^1];
             }
         }
 
