@@ -17,6 +17,7 @@
  */
 
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using OpenWave.Discovery.Registration;
 using OpenWave.Discovery.Stations;
@@ -31,16 +32,18 @@ internal sealed partial class DiscoveryLog
 {
     internal const string CategoryPrefix = "OpenWave.Discovery.";
 
-    private readonly ILogger _server;
-    private readonly ILogger _limitsLog;
-    private readonly ILogger _security;
-    private readonly ILogger _registration;
-    private readonly ILogger _refresh;
-    private readonly ILogger _challenge;
-    private readonly ILogger _query;
-    private readonly ILogger _health;
-    private readonly ILogger _request;
-    private readonly ILogger _expiration;
+    private static readonly CategoryLogEvents Events = new() { Information = Text };
+
+    private readonly CategoryLogger _server;
+    private readonly CategoryLogger _limitsLog;
+    private readonly CategoryLogger _security;
+    private readonly IdentityLog _registration;
+    private readonly CategoryLogger _refresh;
+    private readonly IdentityLog _challenge;
+    private readonly CategoryLogger _query;
+    private readonly CategoryLogger _health;
+    private readonly CategoryLogger _request;
+    private readonly CategoryLogger _expiration;
     private readonly DirectoryLimits _limits;
     private readonly RejectionLogThrottle _throttle = new();
 
@@ -49,9 +52,9 @@ internal sealed partial class DiscoveryLog
         _server = Category(factory, "Server");
         _limitsLog = Category(factory, "Limits");
         _security = Category(factory, "Security");
-        _registration = Category(factory, "Registration");
+        _registration = new IdentityLog(factory.CreateLogger($"{CategoryPrefix}Registration"));
         _refresh = Category(factory, "Refresh");
-        _challenge = Category(factory, "Challenge");
+        _challenge = new IdentityLog(factory.CreateLogger($"{CategoryPrefix}Challenge"));
         _query = Category(factory, "Query");
         _health = Category(factory, "Health");
         _request = Category(factory, "Request");
@@ -59,37 +62,40 @@ internal sealed partial class DiscoveryLog
         _limits = limits;
     }
 
-    private static ILogger Category(ILoggerFactory factory, string name)
-        => factory.CreateLogger($"{CategoryPrefix}{name}");
+    private static CategoryLogger Category(ILoggerFactory factory, string name) => new(factory.CreateLogger($"{CategoryPrefix}{name}"), Events);
 
     internal void Startup(string environment, IEnumerable<string> addresses, bool trustedProxies)
     {
-        Text(_server, "OpenWave Discovery");
-        Text(_server, $"Environment: {LogText.Escape(environment)}");
+        _server.Startup("OpenWave Discovery");
+        _server.Information($"Environment: {environment}");
 
         foreach (var address in addresses)
         {
-            Text(_server, $"Listening on {LogText.Escape(address)}");
+            _server.Information($"Listening on {address}");
         }
 
-        Text(_security, trustedProxies ? "Trusted proxies: explicitly configured (one hop)" : "Trusted proxies: not configured");
-        Limit(_limitsLog, "Client", _limits.ClientPerMinute, " requests/min");
-        Limit(_limitsLog, "Publisher", _limits.PublisherPerMinute, " mutations/min");
-        Limit(_limitsLog, "Global", _limits.GlobalPerMinute, " requests/min");
-        Limit(_limitsLog, "Query client", _limits.QueryClientPerMinute, " requests/min");
-        Limit(_limitsLog, "Query global", _limits.QueryGlobalPerMinute, " requests/min");
-        Limit(_limitsLog, "Maximum tracked query clients", _limits.MaxQueryClients, string.Empty);
-        Limit(_limitsLog, "Maximum registrations", _limits.MaxEntries, string.Empty);
-        Limit(_limitsLog, "Maximum challenges", _limits.MaxChallenges, string.Empty);
-        Limit(_limitsLog, "Maximum registrations per publisher", _limits.MaxEntriesPerPublisher, string.Empty);
-        Limit(_limitsLog, "Maximum tracked clients", _limits.MaxClients, string.Empty);
-        Limit(_limitsLog, "Maximum tracked publishers", _limits.MaxPublishers, string.Empty);
-        Limit(_server, "Registration lifetime", (int)StationDirectory.Expiry.TotalSeconds, " seconds");
-        Limit(_server, "Challenge lifetime", (int)StationDirectory.ChallengeLifetime.TotalSeconds, " seconds");
-        Text(_server, "Ready", $". Press {LogText.ShutdownShortcut} to shut down.");
+        _security.Information(trustedProxies ? "Trusted proxies: explicitly configured (one hop)" : "Trusted proxies: not configured");
+
+        var limitsLogger = _limitsLog.Logger;
+
+        Limit(limitsLogger, "Client", _limits.ClientPerMinute, " requests/min");
+        Limit(limitsLogger, "Publisher", _limits.PublisherPerMinute, " mutations/min");
+        Limit(limitsLogger, "Global", _limits.GlobalPerMinute, " requests/min");
+        Limit(limitsLogger, "Query client", _limits.QueryClientPerMinute, " requests/min");
+        Limit(limitsLogger, "Query global", _limits.QueryGlobalPerMinute, " requests/min");
+        Limit(limitsLogger, "Maximum tracked query clients", _limits.MaxQueryClients, string.Empty);
+        Limit(limitsLogger, "Maximum registrations", _limits.MaxEntries, string.Empty);
+        Limit(limitsLogger, "Maximum challenges", _limits.MaxChallenges, string.Empty);
+        Limit(limitsLogger, "Maximum registrations per publisher", _limits.MaxEntriesPerPublisher, string.Empty);
+        Limit(limitsLogger, "Maximum tracked clients", _limits.MaxClients, string.Empty);
+        Limit(limitsLogger, "Maximum tracked publishers", _limits.MaxPublishers, string.Empty);
+        Limit(_server.Logger, "Registration lifetime", (int)StationDirectory.Expiry.TotalSeconds, " seconds");
+        Limit(_server.Logger, "Challenge lifetime", (int)StationDirectory.ChallengeLifetime.TotalSeconds, " seconds");
+
+        _server.Ready();
     }
 
-    internal void Shutdown() => Text(_server, "Shutting down", string.Empty);
+    internal void Shutdown() => _server.Shutdown();
 
     internal void Expirations(DirectoryOperationDetails details)
     {
@@ -105,9 +111,8 @@ internal sealed partial class DiscoveryLog
             string reason = item.ClockMovedBackwards ? "Server clock moved backwards" :
                 $"No refresh within {StationDirectory.Expiry.TotalSeconds:0} seconds";
 
-            Expired(_expiration, "Expired", Role(identity), Name(lease), Mode(lease), Metadata(lease), identity.StationId,
-                Publisher(identity), Lease(identity), Endpoint(lease), reason);
-            DebugIdentity(_expiration, identity);
+            Write(_expiration.Logger, LogLevel.Information, new Expired(lease, reason));
+            DebugIdentity(_expiration.Logger, identity);
         }
     }
 
@@ -134,8 +139,7 @@ internal sealed partial class DiscoveryLog
             case DirectoryRegistrationResult.ChallengeIssued:
                 if (details.Identity is { } claim)
                 {
-                    Challenge(_challenge, "Issued", Role(claim), outcome, elapsedMs, claim.StationId, Publisher(claim), Lease(claim));
-                    DebugIdentity(_challenge, claim);
+                    LogChallenge(claim, outcome, elapsedMs);
                 }
 
                 return;
@@ -147,22 +151,52 @@ internal sealed partial class DiscoveryLog
         }
         else if (status is >= 500)
         {
-            ServerError(_request, "Server error", route, outcome, elapsedMs);
+            ServerError(_request.Logger, "Server error", route, outcome, elapsedMs);
         }
-        else if (details.StationPage is { } stationPage)
+        else if (details.StationPage is not null || details.Page is not null)
         {
-            Queried(_query, "Directory queried", outcome, elapsedMs, route, stationPage.PageSize,
-                stationPage.PageNumber > 1, stationPage.Stations.Sum(group => group.Items.Length),
-                stationPage.TotalCount > (long)stationPage.PageNumber * stationPage.PageSize);
-        }
-        else if (details.Page is { } page)
-        {
-            Queried(_query, "Directory queried", outcome, elapsedMs, details.QueryStation ?? "all stations", details.QueryLimit,
-                details.Continuation, page.Items.Length, page.NextCursor is not null);
+            LogQuery(details, route, outcome, elapsedMs);
         }
         else
         {
-            Request(route == "GET /health" ? _health : _request, route, outcome, elapsedMs);
+            var category = route == "GET /health" ? _health : _request;
+
+            Request(category.Logger, route, outcome, elapsedMs);
+        }
+    }
+
+    private void LogChallenge(DirectoryLogIdentity claim, string outcome, double elapsedMs)
+    {
+        if (!_challenge.Logger.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        _challenge.Challenge("Issued", Role(claim), outcome, elapsedMs, claim.StationId, Publisher(claim), Lease(claim));
+        DebugIdentity(_challenge.Logger, claim);
+    }
+
+    private void LogQuery(DirectoryOperationDetails details, string route, string outcome, double elapsedMs)
+    {
+        if (!_query.IsEnabled(LogLevel.Information))
+        {
+            return;
+        }
+
+        if (details.StationPage is { } stationPage)
+        {
+            var query = new Queried(outcome, elapsedMs, route, stationPage.PageSize, stationPage.PageNumber > 1,
+                stationPage.Stations.Sum(group => group.Items.Length),
+                stationPage.TotalCount > (long)stationPage.PageNumber * stationPage.PageSize);
+
+            Write(_query.Logger, LogLevel.Information, query);
+        }
+        else if (details.Page is { } page)
+        {
+            var query = new Queried(outcome, elapsedMs, details.QueryStation ?? "all stations", details.QueryLimit,
+                details.Continuation, page.Items.Length, page.NextCursor is not null);
+
+            Write(_query.Logger, LogLevel.Information, query);
         }
     }
 
@@ -184,38 +218,42 @@ internal sealed partial class DiscoveryLog
                 return;
             }
 
-            Refreshed(_refresh, "Refreshed", Role(identity), outcome, elapsedMs, Name(current), identity.StationId,
-                Lease(identity), Endpoint(current));
-            DebugIdentity(_refresh, identity);
+            Write(_refresh.Logger, LogLevel.Information, new Refreshed(current, outcome, elapsedMs));
+            DebugIdentity(_refresh.Logger, identity);
 
             return;
         }
 
-        FullLease(created ? "Created" : "Refreshed (changed)", current, outcome, elapsedMs, changes);
+        FullLease(created ? DirectoryRegistrationResult.Created : DirectoryRegistrationResult.Refreshed,
+            current, outcome, elapsedMs, changes);
     }
 
     private void Withdrawn(DirectoryOperationDetails details, string outcome, double elapsedMs)
     {
         if (details.Previous is { } previous)
         {
-            FullLease("Withdrawn", previous, outcome, elapsedMs, string.Empty);
+            FullLease(DirectoryRegistrationResult.Withdrawn, previous, outcome, elapsedMs, string.Empty);
         }
         else if (details.Identity is { } identity)
         {
-            AbsentWithdrawal(_registration, "Withdrawn (already absent)", Role(identity), outcome, elapsedMs, identity.StationId,
-                Publisher(identity), Lease(identity));
-            DebugIdentity(_registration, identity);
+            if (_registration.Logger.IsEnabled(LogLevel.Information))
+            {
+                _registration.AbsentWithdrawal("Withdrawn (already absent)", Role(identity), outcome, elapsedMs,
+                    identity.StationId, Publisher(identity), Lease(identity));
+            }
+
+            DebugIdentity(_registration.Logger, identity);
         }
     }
 
     private void FullLease(
-        string operation,
+        DirectoryRegistrationResult operation,
         DirectoryLeaseSnapshot lease,
         string outcome,
         double elapsedMs,
         string changes)
     {
-        if (!_registration.IsEnabled(LogLevel.Information))
+        if (!_registration.Logger.IsEnabled(LogLevel.Information))
         {
             return;
         }
@@ -225,42 +263,42 @@ internal sealed partial class DiscoveryLog
 
         if (lease.Announcement.Descriptor is { } descriptor && descriptor.Name != announcedName)
         {
-            changes += $"\nAdvertised name: {LogText.Quote(announcedName)}";
+            changes = $"{changes}\nAdvertised name: {LogText.Quote(announcedName)}";
         }
 
-        LeaseEvent(_registration, operation, Role(identity), outcome, elapsedMs, Name(lease), Mode(lease), Metadata(lease),
-            identity.StationId, Publisher(identity), Lease(identity), Endpoint(lease), changes);
-        DebugIdentity(_registration, identity);
+        Write(_registration.Logger, LogLevel.Information, new LeaseEvent(lease, operation, outcome, elapsedMs, changes));
+        DebugIdentity(_registration.Logger, identity);
     }
 
     internal static string Changes(DirectoryLeaseSnapshot previous, DirectoryLeaseSnapshot current)
     {
-        var lines = new List<string>(5);
+        StringBuilder? lines = null;
 
-        AddChange(lines, "Endpoint", Endpoint(previous), Endpoint(current));
-        AddChange(lines, "Station name", Name(previous), Name(current));
-        AddChange(lines, "Broadcast mode (advertised)", Mode(previous), Mode(current));
-        AddChange(lines, "Metadata", Metadata(previous), Metadata(current));
+        AddChange("Endpoint", Endpoint(previous), Endpoint(current));
+        AddChange("Station name", Name(previous), Name(current));
+        AddChange("Broadcast mode (advertised)", Mode(previous), Mode(current));
+        AddChange("Metadata", Metadata(previous), Metadata(current));
 
         if (HasDifferentAdvertisedName(previous) || HasDifferentAdvertisedName(current))
         {
-            AddChange(lines, "Advertised name", LogText.Quote(previous.Announcement.Name),
+            AddChange("Advertised name", LogText.Quote(previous.Announcement.Name),
                 LogText.Quote(current.Announcement.Name));
         }
 
-        return string.Concat(lines);
+        return lines?.ToString() ?? string.Empty;
+
+        void AddChange(string field, string before, string after)
+        {
+            if (!string.Equals(before, after, StringComparison.Ordinal))
+            {
+                lines ??= new StringBuilder();
+                lines.Append($"\n{field} changed: {before} -> {after}");
+            }
+        }
     }
 
     private static bool HasDifferentAdvertisedName(DirectoryLeaseSnapshot lease)
         => lease.Announcement.Descriptor is { } descriptor && descriptor.Name != lease.Announcement.Name;
-
-    private static void AddChange(List<string> lines, string field, string previous, string current)
-    {
-        if (!string.Equals(previous, current, StringComparison.Ordinal))
-        {
-            lines.Add($"\n{field} changed: {previous} -> {current}");
-        }
-    }
 
     private void Reject(DirectoryOperationDetails details, string route, string outcome, int status, double elapsedMs)
     {
@@ -278,12 +316,18 @@ internal sealed partial class DiscoveryLog
             409 => "Challenge expired, invalidated or replayed",
             _ => AdmissionReason(details.Rejection)
         };
-        string identityText = details.Identity is { } identity
-            ? $"\n{(details.Authenticated ? "Authenticated" : "Claimed")} identity: {Role(identity)} - Station ID: {identity.StationId:D} - Publisher: {Publisher(identity)} - Lease: {Lease(identity)}"
-            : string.Empty;
+
+        string identityText = string.Empty;
+
+        if (details.Identity is { } identity)
+        {
+            string label = details.Authenticated ? "Authenticated" : "Claimed";
+            identityText = $"\n{label} identity: {Role(identity)} - Station ID: {identity.StationId:D} - Publisher: {Publisher(identity)} - Lease: {Lease(identity)}";
+        }
+
         string repeated = suppressed > 0 ? $"\nSimilar rejections suppressed since previous log: {suppressed}" : string.Empty;
 
-        Rejected(_security, level, "Rejected", route, outcome, elapsedMs, reason, identityText, repeated);
+        Write(_security.Logger, level, new Rejected(route, outcome, elapsedMs, reason, identityText, repeated));
     }
 
     private string AdmissionReason(DirectoryAdmissionRejection reason) => reason switch
@@ -303,102 +347,54 @@ internal sealed partial class DiscoveryLog
         _ => "Admission limit reached"
     };
 
-    internal void Failed(string route, Exception exception)
-        => Failure(_request, "Request failed", route, exception.GetType().Name);
+    internal void Failed(string route, Exception exception) => Failure(_request.Logger, "Request failed", route, exception.GetType().Name);
 
     private static string Role(DirectoryLogIdentity identity) => identity.Role.ToUpperInvariant();
+
     private static string Publisher(DirectoryLogIdentity identity) => identity.PublisherFingerprint[..16];
+
     private static string Lease(DirectoryLogIdentity identity) => identity.EndpointId.ToString("N")[..8];
-    private static string Name(DirectoryLeaseSnapshot lease)
-        => LogText.Quote(lease.Announcement.Descriptor?.Name ?? lease.Announcement.Name);
+
+    private static string Name(DirectoryLeaseSnapshot lease) => LogText.Quote(lease.Announcement.Descriptor?.Name ?? lease.Announcement.Name);
+
     private static string Mode(DirectoryLeaseSnapshot lease) => lease.Announcement.IsRecast ? "RECAST" : "LIVE";
+
     private static string Metadata(DirectoryLeaseSnapshot lease) => lease.Announcement.Descriptor is null ? "Unverified" : "Verified origin name";
+
     private static string Endpoint(DirectoryLeaseSnapshot lease)
         => $"{LogText.Escape(lease.Announcement.Host)}:{lease.Announcement.Port.ToString(CultureInfo.InvariantCulture)}";
 
     private static void DebugIdentity(ILogger logger, DirectoryLogIdentity identity)
         => Identity(logger, identity.StationId, identity.PublisherFingerprint, identity.EndpointId);
 
-    private static void Text(ILogger logger, string message) => Text(logger, string.Empty, message);
-
-    [LoggerMessage(100, LogLevel.Information, "{EventHeading}{Message}")]
+    [LoggerMessage(LogEventIds.Information, LogLevel.Information, "{EventHeading}{Message}")]
     private static partial void Text(ILogger logger, string eventHeading, string message);
 
-    [LoggerMessage(101, LogLevel.Information, "{Name}: {Value}{Unit}")]
+    [LoggerMessage(LogEventIds.Field, LogLevel.Information, "{Name}: {Value}{Unit}")]
     private static partial void Limit(ILogger logger, string name, int value, string unit);
 
-    [LoggerMessage(102, LogLevel.Debug, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\nStation ID: {StationId}\nClaimed publisher: {Publisher} - Lease: {Lease}")]
-    private static partial void Challenge(
-        ILogger logger,
-        string eventHeading,
-        string role,
-        string outcome,
-        double elapsedMs,
-        Guid stationId,
-        string publisher,
-        string lease);
-
-    [LoggerMessage(103, LogLevel.Information, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\nStation: {StationName} - {Mode} - Metadata: {Metadata}\nStation ID: {StationId}\nPublisher: {Publisher} - Lease: {Lease}\nAdvertised endpoint: {Endpoint}{Changes}")]
-    private static partial void LeaseEvent(ILogger logger, string eventHeading, string role, string outcome, double elapsedMs,
-        string stationName, string mode, string metadata, Guid stationId, string publisher, string lease, string endpoint, string changes);
-
-    [LoggerMessage(104, LogLevel.Information, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\n{StationName} - Station ID: {StationId} - Lease: {Lease} - {Endpoint}")]
-    private static partial void Refreshed(ILogger logger, string eventHeading, string role, string outcome, double elapsedMs, string stationName,
-        Guid stationId, string lease, string endpoint);
-
-    [LoggerMessage(105, LogLevel.Information, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\nStation ID: {StationId}\nPublisher: {Publisher} - Lease: {Lease}")]
-    private static partial void AbsentWithdrawal(
-        ILogger logger,
-        string eventHeading,
-        string role,
-        string outcome,
-        double elapsedMs,
-        Guid stationId,
-        string publisher,
-        string lease);
-
-    [LoggerMessage(106, LogLevel.Information, "{EventHeading} - {Role}\nStation: {StationName} - {Mode} - Metadata: {Metadata}\nStation ID: {StationId}\nPublisher: {Publisher} - Lease: {Lease}\nAdvertised endpoint: {Endpoint}\nReason: {Reason}")]
-    private static partial void Expired(ILogger logger, string eventHeading, string role, string stationName, string mode, string metadata,
-        Guid stationId, string publisher, string lease, string endpoint, string reason);
-
-    [LoggerMessage(107, LogLevel.Information, "{EventHeading} - {Outcome} - {ElapsedMs:F2} ms\nScope: {Scope} - Limit: {Limit} - Continuation: {Continuation}\nListings returned: {Count} - More results: {More}")]
-    private static partial void Queried(
-        ILogger logger,
-        string eventHeading,
-        string outcome,
-        double elapsedMs,
-        string scope,
-        int limit,
-        bool continuation,
-        int count,
-        bool more);
-
-    [LoggerMessage(EventId = 108, Message = "{EventHeading} - {Route} - {Outcome} - {ElapsedMs:F2} ms\nReason: {Reason}{Identity}{Repeated}")]
-    private static partial void Rejected(
-        ILogger logger,
-        LogLevel level,
-        string eventHeading,
-        string route,
-        string outcome,
-        double elapsedMs,
-        string reason,
-        string identity,
-        string repeated);
-
-    [LoggerMessage(109, LogLevel.Debug, "{EventHeading} - {Outcome} - {ElapsedMs:F2} ms")]
+    [LoggerMessage(LogEventIds.RequestCompleted, LogLevel.Debug, "{EventHeading} - {Outcome} - {ElapsedMs:F2} ms")]
     private static partial void Request(ILogger logger, string eventHeading, string outcome, double elapsedMs);
 
-    [LoggerMessage(110, LogLevel.Error, "{EventHeading} - {Route} - {ErrorType}")]
+    [LoggerMessage(LogEventIds.RequestFailed, LogLevel.Error, "{EventHeading} - {Route} - {ErrorType}")]
     private static partial void Failure(ILogger logger, string eventHeading, string route, string errorType);
 
-    [LoggerMessage(112, LogLevel.Error, "{EventHeading} - {Route} - {Outcome} - {ElapsedMs:F2} ms")]
-    private static partial void ServerError(
-        ILogger logger,
-        string eventHeading,
-        string route,
-        string outcome,
-        double elapsedMs);
+    [LoggerMessage(LogEventIds.ServerError, LogLevel.Error, "{EventHeading} - {Route} - {Outcome} - {ElapsedMs:F2} ms")]
+    private static partial void ServerError(ILogger logger, string eventHeading, string route, string outcome, double elapsedMs);
 
-    [LoggerMessage(111, LogLevel.Debug, "Identity detail (ownership only if authenticated above)\nStation ID: {StationId}\nPublisher fingerprint: {PublisherFingerprint} - Endpoint ID: {EndpointId}")]
+    [LoggerMessage(LogEventIds.IdentityDetail, LogLevel.Debug, "Identity detail (ownership only if authenticated above)\nStation ID: {StationId}\nPublisher fingerprint: {PublisherFingerprint} - Endpoint ID: {EndpointId}")]
     private static partial void Identity(ILogger logger, Guid stationId, string publisherFingerprint, Guid endpointId);
+
+    private sealed partial class IdentityLog(ILogger logger)
+    {
+        internal ILogger Logger => logger;
+
+        [LoggerMessage(LogEventIds.ChallengeIssued, LogLevel.Debug, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\nStation ID: {StationId}\nClaimed publisher: {Publisher} - Lease: {Lease}")]
+        internal partial void Challenge(string eventHeading, string role, string outcome, double elapsedMs,
+            Guid stationId, string publisher, string lease);
+
+        [LoggerMessage(LogEventIds.RegistrationWithdrawn, LogLevel.Information, "{EventHeading} - {Role} - {Outcome} - {ElapsedMs:F2} ms\nStation ID: {StationId}\nPublisher: {Publisher} - Lease: {Lease}")]
+        internal partial void AbsentWithdrawal(string eventHeading, string role, string outcome, double elapsedMs,
+            Guid stationId, string publisher, string lease);
+    }
 }

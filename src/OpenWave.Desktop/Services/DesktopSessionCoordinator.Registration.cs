@@ -227,8 +227,8 @@ internal sealed partial class DesktopSessionCoordinator
     {
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_session!.Token);
         var candidates = new DirectoryCandidateRefreshService(_node!, directory, announcement.ToInvite(),
-            (heading, detail) => System.Diagnostics.Trace.TraceWarning(heading + detail),
-            (heading, detail) => System.Diagnostics.Trace.TraceInformation(heading + detail));
+            (heading, detail) => System.Diagnostics.Trace.TraceWarning($"{heading}{detail}"),
+            (heading, detail) => System.Diagnostics.Trace.TraceInformation($"{heading}{detail}"));
 
         _casterCandidateCancellation = cancellation;
         _directoryCandidateTask = Task.Run(() => RunDirectoryCandidatesAsync(candidates, cancellation.Token));

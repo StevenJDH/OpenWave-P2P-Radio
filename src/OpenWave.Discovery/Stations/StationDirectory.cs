@@ -16,7 +16,8 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Discovery.Infrastructure.Logging;
+using OpenWave.Discovery.Infrastructure;
+using OpenWave.Discovery.Registration;
 using OpenWave.Network.Directory;
 using OpenWave.Network.Nodes;
 using OpenWave.Network.Peers;
@@ -135,11 +136,7 @@ public sealed partial class StationDirectory
     private void Expire(string key, Entry entry, DateTimeOffset now, DirectoryOperationDetails? details)
     {
         Remove(key);
-
-        if (details is not null)
-        {
-            details.AddExpiration(Snapshot(entry), now < entry.Seen);
-        }
+        details?.AddExpiration(Snapshot(entry), now < entry.Seen);
     }
 
     private void RemoveExpiredLease(string key, DateTimeOffset now, DirectoryOperationDetails? details)
@@ -167,7 +164,8 @@ public sealed partial class StationDirectory
 
         if (!_byStation.TryGetValue(station, out var group))
         {
-            _byStation.Add(station, group = new(StringComparer.Ordinal));
+            group = new(StringComparer.Ordinal);
+            _byStation.Add(station, group);
         }
 
         group[key] = entry;

@@ -271,9 +271,11 @@ public sealed class DesktopWindowTests(DesktopRenderingFixture fixture)
 
             await fixture.Session.Dispatch<bool>(async () =>
             {
-                var window = new MainWindow((model, host) => new DesktopSessionCoordinator(model, host,
+                var storage = new DesktopSessionCoordinator.SessionStorage(
                     new StationIdentityStore(Path.Combine(root.FullName, "identity.txt")), preferences,
-                    new FavoriteStationStore(Path.Combine(root.FullName, "favorites.json")), root.FullName,
+                    new FavoriteStationStore(Path.Combine(root.FullName, "favorites.json")), root.FullName);
+
+                var window = new MainWindow((model, host) => new DesktopSessionCoordinator(model, host, storage,
                     () => Task.FromResult<IReadOnlyList<AudioInputDevice>>([])));
                 var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 

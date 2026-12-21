@@ -118,7 +118,7 @@ internal sealed class CasterConnectivity(CasterStartupOptions options, RadioNode
 
             if (await publisher.PublishAsync(station, () => !ct.IsCancellationRequested, ct) && published != true)
             {
-                log.Directory("Registered direct endpoint", $" {station.Host}:{station.Port}, with a refresh every 12 seconds.");
+                log.Publication(publisher.LastOperationStatusCode, station.Host, station.Port);
             }
 
             return true;
@@ -161,7 +161,7 @@ internal sealed class CasterConnectivity(CasterStartupOptions options, RadioNode
             }
             else
             {
-                log.Diagnostic("Observed STUN mapping", $": {mapping}, but direct reachability is not verified.");
+                log.ObservedMapping(mapping);
             }
         }
         catch (Exception error) when (error is SocketException or TimeoutException or ArgumentException or InvalidOperationException)
@@ -176,7 +176,7 @@ internal sealed class CasterConnectivity(CasterStartupOptions options, RadioNode
 
         if (reportChange && (prior.Host != next.Host || prior.Port != next.Port))
         {
-            log.Station("Updated station invite", $": {next.ToInvite().ToUri()}");
+            log.UpdatedInvite(next.ToInvite().ToUri());
         }
     }
 }

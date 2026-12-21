@@ -76,25 +76,11 @@ internal sealed class TrustedDiscoveryProxies
         {
             if (entry.Contains('/'))
             {
-                if (!System.Net.IPNetwork.TryParse(entry, out var network) ||
-                    network.PrefixLength == 0 ||
-                    (network.BaseAddress.IsIPv4MappedToIPv6 && network.PrefixLength <= 96))
-                {
-                    throw InvalidConfiguration();
-                }
-
-                result.AddNetwork(network);
+                result.AddNetwork(entry);
             }
             else
             {
-                if (!IPAddress.TryParse(entry, out var address) ||
-                    address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) ||
-                    address.Equals(IPAddress.None) || address.Equals(IPAddress.IPv6None))
-                {
-                    throw InvalidConfiguration();
-                }
-
-                result.AddAddress(address);
+                result.AddAddress(entry);
             }
         }
 
@@ -105,8 +91,15 @@ internal sealed class TrustedDiscoveryProxies
         $"{SettingName} must contain 1-{MaxEntries} comma- or semicolon-separated " +
         "IP addresses or CIDR ranges, excluding empty entries and catch-all ranges.");
 
-    private void AddAddress(IPAddress address)
+    private void AddAddress(string entry)
     {
+        if (!IPAddress.TryParse(entry, out var address) ||
+            address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) ||
+            address.Equals(IPAddress.None) || address.Equals(IPAddress.IPv6None))
+        {
+            throw InvalidConfiguration();
+        }
+
         if (!_addresses.Contains(address))
         {
             _addresses.Add(address);
@@ -124,8 +117,15 @@ internal sealed class TrustedDiscoveryProxies
         }
     }
 
-    private void AddNetwork(System.Net.IPNetwork network)
+    private void AddNetwork(string entry)
     {
+        if (!System.Net.IPNetwork.TryParse(entry, out var network) ||
+            network.PrefixLength == 0 ||
+            (network.BaseAddress.IsIPv4MappedToIPv6 && network.PrefixLength <= 96))
+        {
+            throw InvalidConfiguration();
+        }
+
         if (!_networks.Contains(network))
         {
             _networks.Add(network);

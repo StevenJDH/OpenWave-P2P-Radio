@@ -45,4 +45,4 @@ builder.Configuration.AddOpenWaveLoggingDefaults();
 builder.Logging.AddOpenWaveConsole(DiscoveryLoggingProfile.Profile);
 
 var app = DiscoveryApplication.Build(builder, TrustedDiscoveryProxies.FromEnvironment(), DirectoryLimits.FromEnvironment());
-app.Run();
+await app.RunAsync();

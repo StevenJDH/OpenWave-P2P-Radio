@@ -22,6 +22,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenWave.Discovery.Infrastructure;
 using OpenWave.Discovery.Infrastructure.Logging;
 using OpenWave.Discovery.Registration;
 using OpenWave.Discovery.Stations;
@@ -75,7 +76,8 @@ public sealed class DiscoveryLoggingTests
         var now = DateTimeOffset.UtcNow;
         var listing = Listing(origin) with { Name = "Relay alias" };
         var challenge = Challenge(directory, owner, now);
-        var created = Submit(directory, log, listing, owner, relay, challenge, now, out var reply);
+        var registration = DirectoryRegistrationSignatures.Sign(listing, owner, relay, challenge);
+        var created = Submit(directory, log, registration, now, out var reply);
 
         Assert.Equal(DirectoryRegistrationResult.Created, created.Result);
         Assert.True(created.Authenticated);
@@ -91,7 +93,8 @@ public sealed class DiscoveryLoggingTests
 
         provider.Clear();
 
-        var refreshed = Submit(directory, log, listing, owner, relay, reply!.NextChallenge!, now.AddSeconds(12), out reply);
+        var refresh = DirectoryRegistrationSignatures.Sign(listing, owner, relay, reply!.NextChallenge!);
+        var refreshed = Submit(directory, log, refresh, now.AddSeconds(12), out reply);
 
         Assert.Equal(DirectoryRegistrationResult.Refreshed, refreshed.Result);
         Assert.Contains("INFO [Refresh] Refreshed - RELAY - HTTP 200", provider.Output, StringComparison.Ordinal);
@@ -102,7 +105,8 @@ public sealed class DiscoveryLoggingTests
         provider.Clear();
 
         var changed = listing with { Port = 43210, IsRecast = true };
-        var updated = Submit(directory, log, changed, owner, relay, reply!.NextChallenge!, now.AddSeconds(24), out reply);
+        var update = DirectoryRegistrationSignatures.Sign(changed, owner, relay, reply!.NextChallenge!);
+        var updated = Submit(directory, log, update, now.AddSeconds(24), out reply);
 
         Assert.Equal(DirectoryRegistrationResult.Refreshed, updated.Result);
         Assert.Equal(listing, updated.Previous!.Announcement);
@@ -113,7 +117,8 @@ public sealed class DiscoveryLoggingTests
         provider.Clear();
 
         // The signed withdrawal's submitted endpoint is not the stored endpoint being removed.
-        var withdrawn = Submit(directory, log, listing, owner, relay, reply!.NextChallenge!, now.AddSeconds(25), out _, true);
+        var withdrawal = DirectoryRegistrationSignatures.Sign(listing, owner, relay, reply!.NextChallenge!, true);
+        var withdrawn = Submit(directory, log, withdrawal, now.AddSeconds(25), out _);
 
         Assert.Equal(DirectoryRegistrationResult.Withdrawn, withdrawn.Result);
         Assert.Equal(changed, withdrawn.Previous!.Announcement);
@@ -122,11 +127,9 @@ public sealed class DiscoveryLoggingTests
     }
 
     private static DirectoryOperationDetails Submit(StationDirectory directory, DiscoveryLog log,
-        StationAnnouncement listing, DirectoryRegistrationOwner owner, StationIdentity publisher,
-        DirectoryChallenge challenge, DateTimeOffset now, out DirectoryRegistrationReply? reply, bool withdraw = false)
+        SignedStationRegistration signed, DateTimeOffset now, out DirectoryRegistrationReply? reply)
     {
         var details = new DirectoryOperationDetails();
-        var signed = DirectoryRegistrationSignatures.Sign(listing, owner, publisher, challenge, withdraw);
         var result = directory.Register(signed, out reply, now, details);
 
         details.Result = result;
@@ -157,7 +160,9 @@ public sealed class DiscoveryLoggingTests
         var owner = Owner(origin, relay);
         var listing = Listing(origin);
 
-        Submit(directory, log, listing, owner, relay, Challenge(directory, owner, now), now, out _);
+        var signed = DirectoryRegistrationSignatures.Sign(listing, owner, relay, Challenge(directory, owner, now));
+
+        Submit(directory, log, signed, now, out _);
         provider.Clear();
 
         var expired = new DirectoryOperationDetails();
@@ -287,7 +292,7 @@ public sealed class DiscoveryLoggingTests
 
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
         var entry = new LogEntry<string>(LogLevel.Information, "OpenWave.Discovery.Registration", new EventId(1),
-            "Created - CASTER - HTTP 201\nStation: " + name, null, static (state, _) => state);
+            $"Created - CASTER - HTTP 201\nStation: {name}", null, static (state, _) => state);
 
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: false).Write(in entry, null, writer);
 
@@ -295,7 +300,7 @@ public sealed class DiscoveryLoggingTests
 
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z INFO \[Registration\]", output);
         Assert.Equal(2, output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Contains(Environment.NewLine + "    Station: ", output, StringComparison.Ordinal);
+        Assert.Contains($"{Environment.NewLine}    Station: ", output, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001B', output);
         Assert.DoesNotContain('\u202E', output);
     }
@@ -312,22 +317,22 @@ public sealed class DiscoveryLoggingTests
         using var colored = new StringWriter(CultureInfo.InvariantCulture);
         using var plain = new StringWriter(CultureInfo.InvariantCulture);
         var entry = new LogEntry<string>(level, "OpenWave.Discovery.Registration", new EventId(1),
-            "Event - CASTER\nStation: " + LogText.Quote("Name\u001B[31m"), null,
+            $"Event - CASTER\nStation: {LogText.Quote("Name\u001B[31m")}", null,
             static (state, _) => state);
 
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: true).Write(in entry, null, colored);
         new OpenWaveConsoleFormatter(DiscoveryLoggingProfile.Profile, useColors: false).Write(in entry, null, plain);
 
-        string start = "\u001B[" + color.ToString(CultureInfo.InvariantCulture) + "m";
+        string start = string.Create(CultureInfo.InvariantCulture, $"\u001B[{color}m");
         const string reset = "\u001B[39m";
         string category = level == LogLevel.Debug ? "\u001B[94m" : "\u001B[36m";
 
-        Assert.Contains(start + label + reset + " " + category + "[Registration]" + reset + " Event - CASTER",
+        Assert.Contains($"{start}{label}{reset} {category}[Registration]{reset} Event - CASTER",
             colored.ToString(), StringComparison.Ordinal);
         Assert.Equal(4, colored.ToString().Count(character => character == '\u001B'));
-        Assert.Contains(label + " [Registration] Event - CASTER", plain.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"{label} [Registration] Event - CASTER", plain.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain('\u001B', plain.ToString());
-        Assert.Contains(Environment.NewLine + "    Station: ", colored.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"{Environment.NewLine}    Station: ", colored.ToString(), StringComparison.Ordinal);
         Assert.Contains("\\u001B[31m", colored.ToString(), StringComparison.Ordinal);
     }
 
@@ -357,8 +362,8 @@ public sealed class DiscoveryLoggingTests
     {
         using var colored = new StringWriter(CultureInfo.InvariantCulture);
         using var plain = new StringWriter(CultureInfo.InvariantCulture);
-        string message = heading + " - detail\nStation: " + LogText.Quote("Created\u001B[31m");
-        var entry = HeadingEntry(prefix + category, heading, message);
+        string message = $"{heading} - detail\nStation: {LogText.Quote("Created\u001B[31m")}";
+        var entry = HeadingEntry($"{prefix}{category}", heading, message);
 
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: true).Write(in entry, null, colored);
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: false).Write(in entry, null, plain);
@@ -368,7 +373,7 @@ public sealed class DiscoveryLoggingTests
         Assert.Contains($"\u001B[{categoryColor}m[{category}]\u001B[39m \u001B[95m{heading}\u001B[39m - detail",
             output, StringComparison.Ordinal);
         Assert.Equal(6, output.Count(character => character == '\u001B'));
-        Assert.Contains(Environment.NewLine + "    Station: \"Created\\u001B[31m\"", output, StringComparison.Ordinal);
+        Assert.Contains($"{Environment.NewLine}    Station: \"Created\\u001B[31m\"", output, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001B', plain.ToString());
         Assert.Contains($"INFO [{category}] {heading} - detail", plain.ToString(), StringComparison.Ordinal);
     }
@@ -380,8 +385,8 @@ public sealed class DiscoveryLoggingTests
     public void TrueColorUsesSoftMagentaForAllApplications(string prefix, string category, string heading)
     {
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
-        var entry = HeadingEntry(prefix + category, heading,
-            heading + " - detail\nStation: " + LogText.Quote("Name\u001B[31m"));
+        var entry = HeadingEntry($"{prefix}{category}", heading,
+            $"{heading} - detail\nStation: {LogText.Quote("Name\u001B[31m")}");
 
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: true, useTrueColor: true).Write(
             in entry,
@@ -393,7 +398,7 @@ public sealed class DiscoveryLoggingTests
         Assert.Contains($"\u001B[38;2;240;140;250m{heading}\u001B[39m - detail", output, StringComparison.Ordinal);
         Assert.DoesNotContain("\u001B[95m", output, StringComparison.Ordinal);
         Assert.Equal(6, output.Count(character => character == '\u001B'));
-        Assert.Contains(Environment.NewLine + "    Station: \"Name\\u001B[31m\"", output, StringComparison.Ordinal);
+        Assert.Contains($"{Environment.NewLine}    Station: \"Name\\u001B[31m\"", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -463,7 +468,7 @@ public sealed class DiscoveryLoggingTests
         foreach (var (level, severityColor) in severities)
         {
             using var writer = new StringWriter(CultureInfo.InvariantCulture);
-            var entry = new LogEntry<string>(level, prefix + category, new EventId(1),
+            var entry = new LogEntry<string>(level, $"{prefix}{category}", new EventId(1),
                 "Example event", null, static (state, _) => state);
 
             new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: true).Write(in entry, null, writer);
@@ -583,7 +588,7 @@ public sealed class DiscoveryLoggingTests
             static (state, _) => state);
 
         new OpenWaveConsoleFormatter(ProfileForPrefix(prefix), useColors: false).Write(in entry, null, writer);
-        Assert.Contains("INFO " + expected + " Test", writer.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"INFO {expected} Test", writer.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -748,8 +753,8 @@ public sealed class DiscoveryLoggingTests
         using var caster = new CaptureProvider(OpenWave.Caster.Infrastructure.Logging.CasterLoggingProfile.Profile, useColors: true);
         using var casterFactory = LoggerFactory.Create(builder => builder.AddProvider(caster));
 
-        new OpenWave.Caster.Infrastructure.Logging.CasterLog(casterFactory).Track("Track", " 1/2: Example");
-        Assert.Contains("\u001B[95mTrack\u001B[39m 1/2: Example", caster.Output, StringComparison.Ordinal);
+        new OpenWave.Caster.Infrastructure.Logging.CasterLog(casterFactory).TrackStarted(1, 2, "Example", null);
+        Assert.Contains("\u001B[95mTrack\u001B[39m 1/2: \"Example\"", caster.Output, StringComparison.Ordinal);
     }
 
     private sealed class CaptureProvider(

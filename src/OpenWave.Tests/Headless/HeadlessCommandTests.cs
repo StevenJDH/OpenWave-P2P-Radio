@@ -20,7 +20,7 @@ using System.Diagnostics;
 using OpenWave.Protocol.Identity;
 using Xunit;
 
-namespace OpenWave.Tests;
+namespace OpenWave.Tests.Headless;
 
 public sealed class HeadlessCommandTests
 {

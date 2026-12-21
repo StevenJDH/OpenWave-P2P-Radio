@@ -20,6 +20,7 @@ using OpenWave.Discovery.Infrastructure;
 using OpenWave.Discovery.Infrastructure.Logging;
 using OpenWave.Discovery.Queries;
 using OpenWave.Discovery.Registration;
+using OpenWave.Discovery.Services;
 using OpenWave.Discovery.Stations;
 using OpenWave.Network.Directory;
 

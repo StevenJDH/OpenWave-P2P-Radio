@@ -18,7 +18,6 @@
 
 using OpenWave.Caster.Configuration;
 using OpenWave.Caster.Infrastructure.Logging;
-using OpenWave.Logging;
 using OpenWave.Media;
 using OpenWave.Media.FFmpeg;
 using OpenWave.Media.Files;
@@ -60,6 +59,7 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
         {
             Descriptor = node.PublishStationDescriptor(options.StationName)
         };
+
         var connectivity = new CasterConnectivity(options, node, station, log);
 
         if (options.StunHost is not null)
@@ -67,12 +67,11 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
             await connectivity.InitializeStunAsync(options.StunHost, ct);
         }
 
-        log.Station($"Station: {LogText.Quote(station.Name)} ({station.StationId:D})");
-        log.Network($"Listening UDP port: {node.Port}, downstream limit: {options.MaxChildren}, and " +
-            $"per-peer limit: {options.PerPeerBytesPerSecond} bytes/s");
-        log.Station($"Station invite: {connectivity.CurrentAdvertisement.ToInvite().ToUri()}");
-        log.Track($"Playlist: {playlist.Count} track(s), with shuffle: {options.Shuffle}. Repeat: {options.Repeat}");
-        log.Startup("Ready", $". Press {LogText.ShutdownShortcut} to shut down.");
+        log.StationDetails(station.Name, station.StationId);
+        log.NetworkLimits(node.Port, options.MaxChildren, options.PerPeerBytesPerSecond);
+        log.Invite(connectivity.CurrentAdvertisement.ToInvite().ToUri());
+        log.PlaylistDetails(playlist.Count, options.Shuffle, options.Repeat);
+        log.Ready();
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = lifetime.Token;
@@ -109,7 +108,7 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
         }
         finally
         {
-            lifetime.Cancel();
+            await lifetime.CancelAsync();
 
             try
             {
@@ -120,7 +119,7 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
                 // Expected cancellation during Caster shutdown.
             }
 
-            log.Startup("Shutting down", string.Empty);
+            log.Shutdown();
         }
     }
 
@@ -129,13 +128,12 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
             new RecastPlaybackCallbacks(async (_, info, position, total, token) =>
             {
                 await node.BroadcastTrackMetadataAsync(info.Title, info.Artist, token, info.Album);
-                log.Track("Track", $" {position}/{total}: {LogText.Quote(info.Title)}" +
-                    (info.Artist is null ? string.Empty : $" - {LogText.Quote(info.Artist)}"));
+                log.TrackStarted(position, total, info.Title, info.Artist);
             }, (samples, token) => node.BroadcastAsync(encoder.Encode(samples), true, token),
             StandbyStarted: async (reason, token) =>
             {
                 await node.BroadcastTrackMetadataAsync(TrackMetadataWire.StandbyTitle, null, token, isStandby: true);
-                log.Track("Standby", $" — {reason}");
+                log.StandbyStarted(reason);
             },
             StandbyFrameReady: (samples, token) => node.BroadcastAsync(encoder.Encode(samples), true, token, isStandby: true),
             Diagnostic: message => log.Track(message)), ct);
@@ -146,12 +144,7 @@ internal sealed class CasterSession(CasterStartupOptions options, CasterLog log)
 
         while (await timer.WaitForNextTickAsync(ct))
         {
-            var status = node.Status;
-
-            log.Status($"Downstream peers: {status.Children}, available slots: {status.AvailableDownstreamSlots}, " +
-                $"aggregate drops: {status.AggregateDroppedPackets}, originated frames: {status.OriginatedPackets}, " +
-                $"outbound dropped: {status.OutboundDroppedPackets}, send errors: {status.OutboundSendErrors}, and " +
-                $"reverse uplink: {(options.UplinkHost is null ? "disabled" : node.ReverseUplinkConnected ? "connected" : "connecting/retrying")}");
+            log.Counters(node.Status, options.UplinkHost is not null, node.ReverseUplinkConnected);
         }
     }
 }

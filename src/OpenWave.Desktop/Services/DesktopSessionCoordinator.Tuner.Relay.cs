@@ -16,6 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Globalization;
 using System.Net.Sockets;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Desktop.ViewModels;
@@ -177,7 +178,7 @@ internal sealed partial class DesktopSessionCoordinator
         var endpoint = service.Endpoint;
 
         relay.Status = new RelayStatusPresentation(true, ready, children, service.MaxPeers, node.Port,
-            FormattableString.Invariant($"{endpoint.Host}:{endpoint.Port}"),
+            string.Create(CultureInfo.InvariantCulture, $"{endpoint.Host}:{endpoint.Port}"),
             endpoint.Description + GetPortFallbackDetail(node.Port));
     }
 

@@ -16,7 +16,8 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Discovery.Infrastructure.Logging;
+using OpenWave.Discovery.Infrastructure;
+using OpenWave.Discovery.Registration;
 using OpenWave.Network.Directory;
 
 namespace OpenWave.Discovery.Stations;

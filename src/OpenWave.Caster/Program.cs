@@ -89,7 +89,7 @@ internal static class Program
 
         try
         {
-            log.Startup($"{metadata.Product} {metadata.Version} - RECAST");
+            log.Startup(metadata.Product, metadata.Version);
             await new CasterSession(options, log).RunAsync(stop.Token);
 
             return 0;

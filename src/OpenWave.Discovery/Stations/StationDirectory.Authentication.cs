@@ -17,7 +17,7 @@
  */
 
 using System.Security.Cryptography;
-using OpenWave.Discovery.Infrastructure.Logging;
+using OpenWave.Discovery.Infrastructure;
 using OpenWave.Discovery.Registration;
 using OpenWave.Network.Directory;
 using OpenWave.Protocol;
@@ -35,7 +35,7 @@ public sealed partial class StationDirectory
         DateTimeOffset Issued);
     private readonly Dictionary<string, PendingChallenge> _challenges = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _challengesByOwner = new(StringComparer.Ordinal);
-    private readonly object _registrationLock = new();
+    private readonly Lock _registrationLock = new();
     private readonly Guid _instance = Guid.NewGuid();
     private readonly DirectoryLimits _limits;
     private readonly DirectoryRegistrationRateLimiter _rateLimiter;
@@ -221,7 +221,8 @@ public sealed partial class StationDirectory
 
         if (!_challengesByOwner.TryGetValue(key, out var tokens))
         {
-            _challengesByOwner.Add(key, tokens = new(StringComparer.Ordinal));
+            tokens = new(StringComparer.Ordinal);
+            _challengesByOwner.Add(key, tokens);
         }
 
         tokens.Add(nonce);

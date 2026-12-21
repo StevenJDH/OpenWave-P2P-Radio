@@ -96,7 +96,9 @@ internal sealed class DesktopSessionFixture : IDesktopSessionHost, IAsyncDisposa
             AdvertiseAsync = (_, ct, _) => Task.Delay(Timeout.Infinite, ct),
             ListenAsync = ListenAsync
         };
-        _coordinator = new DesktopSessionCoordinator(Shell, this, identity, _store, Favorites, Recordings,
+        var storage = new DesktopSessionCoordinator.SessionStorage(identity, _store, Favorites, Recordings);
+
+        _coordinator = new DesktopSessionCoordinator(Shell, this, storage,
             () => DeviceError is { } error
                 ? Task.FromException<IReadOnlyList<AudioInputDevice>>(error)
                 : Task.FromResult(Devices), () => new AudioEngine(Audio), Network);

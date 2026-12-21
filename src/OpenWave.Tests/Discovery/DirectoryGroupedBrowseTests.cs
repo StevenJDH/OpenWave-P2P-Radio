@@ -42,9 +42,9 @@ public sealed class DirectoryGroupedBrowseTests
         using var classical = StationIdentity.Create();
         using var relay = StationIdentity.Create();
 
-        Register(directory, jazz, jazz, "caster", "Jazz", "jazz.example.net", 43120, now, 1);
-        Register(directory, jazz, relay, "relay", "Jazz Updated", "relay.example.net", 43122, now, 2);
-        Register(directory, classical, classical, "caster", "Classical", "classical.example.net", 43120, now, 1);
+        Register(directory, jazz, jazz, new Route("caster", "jazz.example.net", 43120), "Jazz", now, 1);
+        Register(directory, jazz, relay, new Route("relay", "relay.example.net", 43122), "Jazz Updated", now, 2);
+        Register(directory, classical, classical, new Route("caster", "classical.example.net", 43120), "Classical", now, 1);
 
         var first = directory.Browse(string.Empty, 1, 1, now, null, TestContext.Current.CancellationToken)!;
 
@@ -81,18 +81,18 @@ public sealed class DirectoryGroupedBrowseTests
         using var origin = StationIdentity.Create();
         using var relay = StationIdentity.Create();
 
-        Register(directory, origin, origin, "caster", "Large station", "origin.example.net", 43120, now, 1);
+        Register(directory, origin, origin, new Route("caster", "origin.example.net", 43120), "Large station", now, 1);
 
         for (var index = 0; index < 40; index++)
         {
-            Register(directory, origin, relay, "relay", "Large station", $"route{index}.example.net", 43122, now, 2);
+            Register(directory, origin, relay, new Route("relay", $"route{index}.example.net", 43122), "Large station", now, 2);
         }
 
         for (var index = 0; index < 50; index++)
         {
             using var station = StationIdentity.Create();
 
-            Register(directory, station, station, "caster", $"Station {index:D2}", "other.example.net", 43120, now, 1);
+            Register(directory, station, station, new Route("caster", "other.example.net", 43120), $"Station {index:D2}", now, 1);
         }
 
         var page = directory.Browse(string.Empty, 1, 50, now, null, TestContext.Current.CancellationToken)!;
@@ -206,7 +206,7 @@ public sealed class DirectoryGroupedBrowseTests
         using var identity = StationIdentity.Create();
         var now = DateTimeOffset.UtcNow;
 
-        Register(directory, identity, identity, "caster", "Station", "station.example.net", 43120, now, 1);
+        Register(directory, identity, identity, new Route("caster", "station.example.net", 43120), "Station", now, 1);
 
         using var cancellation = new CancellationTokenSource();
 
@@ -246,12 +246,16 @@ public sealed class DirectoryGroupedBrowseTests
         Assert.Equal(second.StationId, StationBrowseFilter.GetPage(catalog.Stations, null, 1, 10).Stations[0].StationId);
     }
 
+    private sealed record Route(string Role, string Host, int Port);
+
     private static void Register(StationDirectory directory, StationIdentity station, StationIdentity publisher,
-        string role, string name, string host, int port, DateTimeOffset now, ulong revision)
+        Route route, string name, DateTimeOffset now, ulong revision)
     {
-        var owner = Owner(station, publisher, role);
-        var announcement = new StationAnnouncement(station.StationId, name, host, port, station.PublicKey, false, role)
-        { Descriptor = StationDescriptor.Sign(station, name, revision) };
+        var owner = Owner(station, publisher, route.Role);
+        var announcement = new StationAnnouncement(station.StationId, name, route.Host, route.Port, station.PublicKey, false, route.Role)
+        {
+            Descriptor = StationDescriptor.Sign(station, name, revision)
+        };
         var signed = DirectoryRegistrationSignatures.Sign(announcement, owner, publisher, Challenge(directory, owner, now));
 
         Assert.Equal(DirectoryRegistrationResult.Created, directory.Register(signed, out _, now));

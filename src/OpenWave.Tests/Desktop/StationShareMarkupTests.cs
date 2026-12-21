@@ -24,12 +24,8 @@ namespace OpenWave.Tests.Desktop;
 
 public sealed class StationShareMarkupTests
 {
-    private static readonly StationShareLinks Links = StationShareLinks.Create(
-        "https://github.com/StevenJDH/OpenWave-P2P-Radio", "listen/",
-        "site/assets/openwave-radio-tower.svg", "site/assets/openwave-listen.svg",
-        "site/assets/openwave-listen-st.svg", "site/assets/openwave-listen-banner.svg",
-        "site/assets/openwave-listen-banner-st.svg", "site/assets/openwave-listen-compact.svg",
-        "site/assets/openwave-listen-compact-st.svg", "main");
+    private static readonly StationShareLinks Links = StationShareLinks.FromAssembly(
+        typeof(StationShareLinks).Assembly, "https://github.com/StevenJDH/OpenWave-P2P-Radio");
 
     [Fact]
     public void SharingUsesExplicitRepositoryUrl()
@@ -156,8 +152,6 @@ public sealed class StationShareMarkupTests
 
     [Fact]
     public void InvalidRepoUrlIsRejected()
-        => Assert.Throws<ArgumentException>(() => StationShareLinks.Create(
-            "http://example.test/owner/repo", "listen/", "site/logo.png", "site/button.svg",
-            "site/button-2.svg", "site/banner.svg", "site/banner-2.svg", "site/compact.svg",
-            "site/compact-2.svg", "main"));
+        => Assert.Throws<ArgumentException>(() => StationShareLinks.FromAssembly(
+            typeof(StationShareLinks).Assembly, "http://example.test/owner/repo"));
 }

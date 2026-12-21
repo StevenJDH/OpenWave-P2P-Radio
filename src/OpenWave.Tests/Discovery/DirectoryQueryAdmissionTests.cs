@@ -20,11 +20,11 @@ using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
-using Xunit;
-using OpenWave.Discovery.Infrastructure.Logging;
+using OpenWave.Discovery.Infrastructure;
 using OpenWave.Discovery.Queries;
 using OpenWave.Discovery.Registration;
 using OpenWave.Discovery.Stations;
+using Xunit;
 
 namespace OpenWave.Tests.Discovery;
 

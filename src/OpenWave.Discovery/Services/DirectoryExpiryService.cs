@@ -17,9 +17,11 @@
  */
 
 using Microsoft.Extensions.Hosting;
+using OpenWave.Discovery.Infrastructure;
+using OpenWave.Discovery.Infrastructure.Logging;
 using OpenWave.Discovery.Stations;
 
-namespace OpenWave.Discovery.Infrastructure.Logging;
+namespace OpenWave.Discovery.Services;
 
 /// <summary>
 /// Observe lease expiration even while the directory has no HTTP traffic.

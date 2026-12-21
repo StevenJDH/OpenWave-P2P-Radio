@@ -28,6 +28,7 @@ using OpenWave.Network.Nodes;
 using OpenWave.Persistence;
 using OpenWave.Protocol.Wire;
 using OpenWave.Tests.Discovery;
+using OpenWave.Tests.Headless;
 using OpenWave.Tests.Media;
 using OpenWave.Tests.Network;
 using Xunit;

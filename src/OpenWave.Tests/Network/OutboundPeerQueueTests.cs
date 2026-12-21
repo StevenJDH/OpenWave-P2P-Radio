@@ -141,7 +141,7 @@ public sealed class OutboundPeerQueueTests
         var unhealthy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var queue = new OutboundPeerQueue((_, _) =>
             ValueTask.FromException(new SocketException((int)SocketError.NetworkUnreachable)),
-            onUnhealthy: (_, _) => unhealthy.TrySetResult());
+            callbacks: new OutboundPeerQueue.Callbacks(OnUnhealthy: (_, _) => unhealthy.TrySetResult()));
 
         try
         {

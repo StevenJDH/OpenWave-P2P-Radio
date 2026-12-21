@@ -27,6 +27,7 @@ using OpenWave.Media.Playback;
 using OpenWave.Network.Nodes;
 using OpenWave.Protocol.Identity;
 using OpenWave.Tests.Discovery;
+using OpenWave.Tests.Headless;
 using OpenWave.Tests.Network;
 using Xunit;
 using static OpenWave.Tests.Discovery.DirectoryRegistrationSecurityTests;

@@ -16,18 +16,12 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using OpenWave.Discovery.Registration;
 using OpenWave.Discovery.Stations;
 using OpenWave.Network.Directory;
 using OpenWave.Network.Discovery;
 
-namespace OpenWave.Discovery.Infrastructure.Logging;
-
-internal enum DirectoryAdmissionRejection
-{
-    None, ClientRate, GlobalRate, ClientCapacity, PublisherRate, PublisherCapacity,
-    ChallengeCapacity, EntryCapacity, PublisherEntryCapacity,
-    QueryClientRate, QueryGlobalRate, QueryClientCapacity, BrowseConcurrency
-}
+namespace OpenWave.Discovery.Infrastructure;
 
 // Request-local observations contain only public, validated identities and immutable lease snapshots.
 // Capture them under the same lock as the mutation, but never perform logging under that lock.

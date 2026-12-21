@@ -17,6 +17,7 @@
  */
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Sockets;
 using OpenWave.Network.Discovery;
 using OpenWave.Network.Nodes;
@@ -102,7 +103,7 @@ public sealed class DirectoryCandidateRefreshService(RadioNode node, DirectoryCl
                 node.RememberUpstreamHostname(candidate.Host, candidate.Port);
             }
 
-            diagnostic?.Invoke("Directory candidate lookup completed", FormattableString.Invariant($" - {candidates.Count} listings"));
+            diagnostic?.Invoke("Directory candidate lookup completed", string.Create(CultureInfo.InvariantCulture, $" - {candidates.Count} listings"));
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
@@ -120,7 +121,7 @@ public sealed class DirectoryCandidateRefreshService(RadioNode node, DirectoryCl
 
         if (failureHeading is not null)
         {
-            warning?.Invoke(failureHeading, FormattableString.Invariant($"{failureDetail} - retry in about {delay.TotalSeconds:0.#} seconds"));
+            warning?.Invoke(failureHeading, string.Create(CultureInfo.InvariantCulture, $"{failureDetail} - retry in about {delay.TotalSeconds:0.#} seconds"));
         }
     }
 

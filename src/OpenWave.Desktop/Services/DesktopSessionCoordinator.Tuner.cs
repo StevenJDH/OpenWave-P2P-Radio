@@ -73,8 +73,8 @@ internal sealed partial class DesktopSessionCoordinator
 
         var directory = useDirectoryCandidates ? CreateDirectoryClient(discoveredDirectory) : null;
         var candidates = directory is null ? null : new DirectoryCandidateRefreshService(_node, directory, invite,
-            (heading, detail) => ReportDirectoryCandidateWarning(heading + detail, ct),
-            (heading, detail) => System.Diagnostics.Trace.TraceInformation(heading + detail));
+            (heading, detail) => ReportDirectoryCandidateWarning($"{heading}{detail}", ct),
+            (heading, detail) => System.Diagnostics.Trace.TraceInformation($"{heading}{detail}"));
 
         if (candidates is not null)
         {

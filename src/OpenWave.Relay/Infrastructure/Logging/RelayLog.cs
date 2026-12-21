@@ -33,54 +33,65 @@ namespace OpenWave.Relay.Infrastructure.Logging;
 internal sealed partial class RelayLog(ILoggerFactory factory)
 {
     internal const string CategoryPrefix = "OpenWave.Relay.";
-    private readonly ILogger _server = factory.CreateLogger($"{CategoryPrefix}Server");
-    private readonly ILogger _station = factory.CreateLogger($"{CategoryPrefix}Station");
-    private readonly ILogger _network = factory.CreateLogger($"{CategoryPrefix}Network");
-    private readonly ILogger _limits = factory.CreateLogger($"{CategoryPrefix}Limits");
-    private readonly ILogger _directory = factory.CreateLogger($"{CategoryPrefix}Directory");
-    private readonly ILogger _refresh = factory.CreateLogger($"{CategoryPrefix}Refresh");
-    private readonly ILogger _candidates = factory.CreateLogger($"{CategoryPrefix}Candidates");
-    private readonly ILogger _audio = factory.CreateLogger($"{CategoryPrefix}Audio");
-    private readonly ILogger _status = factory.CreateLogger($"{CategoryPrefix}Status");
-    private readonly ILogger _upstream = factory.CreateLogger($"{CategoryPrefix}Upstream");
+
+    private static readonly CategoryLogEvents Events = new()
+    {
+        Information = Text,
+        Debug = Detail,
+        Warning = Warning,
+        ErrorMessage = Error
+    };
+
+    private readonly CategoryLogger _server = Category(factory, "Server");
+    private readonly CategoryLogger _station = Category(factory, "Station");
+    private readonly CategoryLogger _network = Category(factory, "Network");
+    private readonly CategoryLogger _limits = Category(factory, "Limits");
+    private readonly CategoryLogger _directory = Category(factory, "Directory");
+    private readonly CategoryLogger _refresh = Category(factory, "Refresh");
+    private readonly CategoryLogger _candidates = Category(factory, "Candidates");
+    private readonly CategoryLogger _audio = Category(factory, "Audio");
+    private readonly StatusLog _status = new(factory.CreateLogger($"{CategoryPrefix}Status"));
+    private readonly CategoryLogger _upstream = Category(factory, "Upstream");
+
+    private static CategoryLogger Category(ILoggerFactory factory, string name) => new(factory.CreateLogger($"{CategoryPrefix}{name}"), Events);
 
     internal void Startup(RelayStartupOptions options, int boundPort, Uri? directory)
     {
-        Text(_server, "OpenWave Relay");
-        Text(_server, $"Operating mode: {(options.AcceptUplink ? "Reverse uplink" : "Upstream connection")}");
-        Field(_station, "Station ID", options.Invite.StationId.ToString("D"));
-        Field(_station, "Fallback name", LogText.Quote(options.StationName));
-        Text(_station, "Origin metadata: Awaiting signed descriptor");
+        _server.Startup("OpenWave Relay");
+        _server.Information($"Operating mode: {(options.AcceptUplink ? "Reverse uplink" : "Upstream connection")}");
+        Field(_station.Logger, "Station ID", options.Invite.StationId.ToString("D"));
+        Field(_station.Logger, "Fallback name", LogText.Quote(options.StationName));
+        _station.Information("Origin metadata: Awaiting signed descriptor");
 
         if (options.AcceptUplink)
         {
-            Text(_network, "Awaiting signed Caster uplink", string.Empty);
+            _network.Information("Awaiting signed Caster uplink", string.Empty);
         }
         else
         {
-            Field(_network, "Upstream endpoint", Endpoint(options.Invite.Host, options.Invite.Port));
+            Field(_network.Logger, "Upstream endpoint", Endpoint(options.Invite.Host, options.Invite.Port));
         }
 
-        Field(_network, "Listening UDP port", boundPort.ToString(CultureInfo.InvariantCulture));
-        Field(_network, "Advertised endpoint", Endpoint(options.Host, boundPort));
-        Text(_network, "LAN advertisement: Enabled (requires verified audio)");
-        Field(_limits, "Maximum downstream peers", options.MaxChildren.ToString(CultureInfo.InvariantCulture));
-        Field(_limits, "Per-peer bandwidth",
-            FormattableString.Invariant($"{options.PerPeerBytesPerSecond} bytes/s ({options.PerPeerBytesPerSecond / 1024d:0.##} KiB/s)"));
+        Field(_network.Logger, "Listening UDP port", boundPort.ToString(CultureInfo.InvariantCulture));
+        Field(_network.Logger, "Advertised endpoint", Endpoint(options.Host, boundPort));
+        _network.Information("LAN advertisement: Enabled (requires verified audio)");
+        Field(_limits.Logger, "Maximum downstream peers", options.MaxChildren.ToString(CultureInfo.InvariantCulture));
+        Field(_limits.Logger, "Per-peer bandwidth",
+            string.Create(CultureInfo.InvariantCulture, $"{options.PerPeerBytesPerSecond} bytes/s ({options.PerPeerBytesPerSecond / 1024d:0.##} KiB/s)"));
         DirectoryStartup(options, directory);
-        Text(_audio, "Signed packet forwarding - No transcoding");
-        Text(_audio, "No audio device required");
+        _audio.Information("Signed packet forwarding - No transcoding");
+        _audio.Information("No audio device required");
     }
 
     private void DirectoryStartup(RelayStartupOptions options, Uri? directory)
     {
         if (directory is null && !string.IsNullOrWhiteSpace(options.DirectoryUrl))
         {
-            Warning(_directory, "Invalid directory URL", " - registration disabled");
+            _directory.Warning("Invalid directory URL", " - registration disabled");
         }
 
-        Field(_directory, "Registration", directory is null ? "Disabled" : "Enabled");
-        Field(_directory, "Upstream candidate discovery", directory is not null && !options.AcceptUplink ? "Enabled" : "Disabled");
+        Field(_directory.Logger, "Registration", directory is null ? "Disabled" : "Enabled");
+        Field(_directory.Logger, "Upstream candidate discovery", directory is not null && !options.AcceptUplink ? "Enabled" : "Disabled");
 
         if (directory is null)
         {
@@ -88,63 +99,54 @@ internal sealed partial class RelayLog(ILoggerFactory factory)
         }
 
         // DirectoryClient uses absolute routes. Do not expose credentials, query strings or fragments.
-        Field(_directory, "URL", LogText.Escape(directory.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)));
-        Field(
-            _directory,
-            "Refresh interval",
-            FormattableString.Invariant($"{RelayAdvertisementService.RegistrationInterval.TotalSeconds:0} seconds"));
+        Field(_directory.Logger, "URL", LogText.Escape(directory.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)));
+        Field(_directory.Logger, "Refresh interval",
+            string.Create(CultureInfo.InvariantCulture, $"{RelayAdvertisementService.RegistrationInterval.TotalSeconds:0} seconds"));
 
         if (!options.AcceptUplink)
         {
-            Field(_directory, "Candidate lookup intervals", FormattableString.Invariant(
+            Field(_directory.Logger, "Candidate lookup intervals", string.Create(CultureInfo.InvariantCulture,
                 $"{DirectoryCandidateRefreshService.HealthyInterval.TotalSeconds:0} seconds healthy / {DirectoryCandidateRefreshService.SearchingInterval.TotalSeconds:0} seconds searching (jittered)"));
         }
 
-        Text(_directory, "Registration pending verified audio", string.Empty);
+        _directory.Information("Registration pending verified audio", string.Empty);
     }
 
     internal void Ready(string invite)
     {
         // The relay invitation is deliberately shareable. The private publisher key is never printed.
-        Field(_station, "Relay invite", LogText.Escape(invite));
-        Text(_server, "Ready", $". Press {LogText.ShutdownShortcut} to shut down.");
+        StationInvite(_station.Logger, LogText.Escape(invite));
+        _server.Ready();
     }
 
-    internal void Shutdown() => Text(_server, "Shutting down", string.Empty);
-    internal void Failure(Exception error)
-    {
-        Error(_server, LogText.Escape($"{error.GetType().Name}: {error.Message}"));
+    internal void Shutdown() => _server.Shutdown();
 
-        if (_server.IsEnabled(LogLevel.Debug))
-        {
-            Detail(_server, LogText.Escape(error.ToString()));
-        }
-    }
+    internal void Failure(Exception error) => _server.Failure(error);
 
-    internal void Diagnostic(string message) => Detail(_network, LogText.Escape(message));
-    internal void NetworkWarning(string message) => Warning(_network, LogText.Escape(message));
-    internal void DirectoryWarning(string message) => Warning(_directory, LogText.Escape(message));
-    internal void DirectoryWarning(string eventHeading, string detail)
-        => Warning(_directory, eventHeading, LogText.Escape(detail));
-    internal void CandidateWarning(string eventHeading, string detail)
-        => Warning(_candidates, eventHeading, LogText.Escape(detail));
-    internal void CandidateDiagnostic(string eventHeading, string detail)
-        => Detail(_candidates, eventHeading, LogText.Escape(detail));
-    internal void IdentityLoaded(string fingerprint) => Field(_directory, "Publisher fingerprint", fingerprint[..16]);
+    internal void Diagnostic(string message) => _network.Debug(message);
+
+    internal void NetworkWarning(string message) => _network.Warning(message);
+
+    internal void DirectoryWarning(string message) => _directory.Warning(message);
+
+    internal void DirectoryWarning(string eventHeading, string detail) => _directory.Warning(eventHeading, detail);
+
+    internal void CandidateWarning(string eventHeading, string detail) => _candidates.Warning(eventHeading, detail);
+
+    internal void CandidateDiagnostic(string eventHeading, string detail) => _candidates.Debug(eventHeading, detail);
+
+    internal void IdentityLoaded(string fingerprint) => Field(_directory.Logger, "Publisher fingerprint", fingerprint[..16]);
 
     internal void Publication(HttpStatusCode? code, StationAnnouncement announcement, string publisherFingerprint)
     {
         if (code == HttpStatusCode.Created)
         {
-            Created(_directory, "Registration created", announcement.StationId, LogText.Quote(announcement.Descriptor?.Name ?? announcement.Name),
+            Created(_directory.Logger, "Registration created", announcement.StationId, LogText.Quote(announcement.Descriptor?.Name ?? announcement.Name),
                 publisherFingerprint[..16], Endpoint(announcement.Host, announcement.Port));
         }
         else if (code == HttpStatusCode.OK)
         {
-            Refreshed(
-                _refresh,
-                "Registration refreshed",
-                LogText.Quote(announcement.Descriptor?.Name ?? announcement.Name),
+            Refreshed(_refresh.Logger, "Registration refreshed", LogText.Quote(announcement.Descriptor?.Name ?? announcement.Name),
                 Endpoint(announcement.Host, announcement.Port));
         }
     }
@@ -153,12 +155,11 @@ internal sealed partial class RelayLog(ILoggerFactory factory)
     {
         if (code == HttpStatusCode.NoContent)
         {
-            Text(_directory, "Registration withdrawn", " - HTTP 204");
+            Withdrawn(_directory.Logger, "Registration withdrawn");
         }
     }
 
-    internal void InitialConnectionUnavailable()
-        => Warning(_upstream, "No reachable upstream", " - automatic reconnection attempts remain active");
+    internal void InitialConnectionUnavailable() => _upstream.Warning("No reachable upstream", " - automatic reconnection attempts remain active");
 
     internal void ParentChanged(string? previous, string? current, bool reverseUplink)
     {
@@ -171,77 +172,76 @@ internal sealed partial class RelayLog(ILoggerFactory factory)
                 operation = "Connected - authenticated reverse uplink from";
             }
 
-            Connected(_upstream, operation, LogText.Escape(current));
+            Connected(_upstream.Logger, operation, LogText.Escape(current));
         }
         else if (previous is not null)
         {
-            Lost(
-                _upstream,
-                "Connection lost",
-                LogText.Escape(previous),
+            Lost(_upstream.Logger, "Connection lost", LogText.Escape(previous),
                 reverseUplink ? "Awaiting signed Caster uplink" : "Automatic reconnection attempts remain active");
         }
     }
 
     internal void VerifiedAudio(string name, bool recast, bool verifiedName, bool resumed)
-        => AudioReceived(_station, resumed ? "Verified audio received" : "Station metadata or mode changed",
+        => AudioReceived(_station.Logger, resumed ? "Verified audio received" : "Station metadata or mode changed",
             LogText.Quote(name), recast ? "RECAST" : "LIVE", verifiedName ? "Verified origin name" : "Unverified fallback name");
 
-    internal void AudioStale() => Warning(_station, "Verified audio unavailable", " - advertisement pauses");
+    internal void AudioStale() => _station.Warning("Verified audio unavailable", " - advertisement pauses");
 
-    internal void Counters(PeerStatus status)
-        => Status(_status, LogText.Escape(status.Parent ?? "searching"), status.Children, status.AudioPackets,
-            status.RejectedPackets, status.Failovers, status.OutboundDroppedPackets, status.OutboundSendErrors);
+    internal void Counters(PeerStatus status) => _status.Counters(status);
 
-    private static string Endpoint(string host, int port)
-        => $"{LogText.Escape(host)}:{port.ToString(CultureInfo.InvariantCulture)}";
+    private static string Endpoint(string host, int port) => $"{LogText.Escape(host)}:{port.ToString(CultureInfo.InvariantCulture)}";
 
-    private static void Text(ILogger logger, string message) => Text(logger, string.Empty, message);
-
-    [LoggerMessage(200, LogLevel.Information, "{EventHeading}{Message}")]
+    [LoggerMessage(LogEventIds.Information, LogLevel.Information, "{EventHeading}{Message}")]
     private static partial void Text(ILogger logger, string eventHeading, string message);
 
-    [LoggerMessage(201, LogLevel.Information, "{Name}: {Value}")]
+    [LoggerMessage(LogEventIds.Field, LogLevel.Information, "{Name}: {Value}")]
     private static partial void Field(ILogger logger, string name, string value);
-    private static void Detail(ILogger logger, string message) => Detail(logger, string.Empty, message);
 
-    [LoggerMessage(202, LogLevel.Debug, "{EventHeading}{Message}")]
+    [LoggerMessage(LogEventIds.Debug, LogLevel.Debug, "{EventHeading}{Message}")]
     private static partial void Detail(ILogger logger, string eventHeading, string message);
-    private static void Warning(ILogger logger, string message) => Warning(logger, string.Empty, message);
 
-    [LoggerMessage(203, LogLevel.Warning, "{EventHeading}{Message}")]
+    [LoggerMessage(LogEventIds.Warning, LogLevel.Warning, "{EventHeading}{Message}")]
     private static partial void Warning(ILogger logger, string eventHeading, string message);
 
-    [LoggerMessage(204, LogLevel.Error, "{Message}")]
+    [LoggerMessage(LogEventIds.Error, LogLevel.Error, "{Message}")]
     private static partial void Error(ILogger logger, string message);
 
-    [LoggerMessage(205, LogLevel.Information, "{EventHeading} - HTTP 201\nStation: {StationName} - Station ID: {StationId}\nPublisher: {Publisher} - Endpoint: {Endpoint}")]
-    private static partial void Created(
-        ILogger logger,
-        string eventHeading,
-        Guid stationId,
-        string stationName,
-        string publisher,
-        string endpoint);
+    [LoggerMessage(LogEventIds.StationInvite, LogLevel.Information, "Relay invite: {Invite}")]
+    private static partial void StationInvite(ILogger logger, string invite);
 
-    [LoggerMessage(206, LogLevel.Information, "{EventHeading} - HTTP 200\n{StationName} - Endpoint: {Endpoint}")]
+    [LoggerMessage(LogEventIds.RegistrationCreated, LogLevel.Information, "{EventHeading} - HTTP 201\nStation: {StationName} - Station ID: {StationId}\nPublisher: {Publisher} - Endpoint: {Endpoint}")]
+    private static partial void Created(ILogger logger, string eventHeading, Guid stationId, string stationName, string publisher, string endpoint);
+
+    [LoggerMessage(LogEventIds.RegistrationRefreshed, LogLevel.Information, "{EventHeading} - HTTP 200\n{StationName} - Endpoint: {Endpoint}")]
     private static partial void Refreshed(ILogger logger, string eventHeading, string stationName, string endpoint);
 
-    [LoggerMessage(207, LogLevel.Information, "{EventHeading} {Parent}")]
+    [LoggerMessage(LogEventIds.RegistrationWithdrawn, LogLevel.Information, "{EventHeading} - HTTP 204")]
+    private static partial void Withdrawn(ILogger logger, string eventHeading);
+
+    [LoggerMessage(LogEventIds.UpstreamConnected, LogLevel.Information, "{EventHeading} {Parent}")]
     private static partial void Connected(ILogger logger, string eventHeading, string parent);
 
-    [LoggerMessage(208, LogLevel.Warning, "{EventHeading}\nPrevious parent: {Parent} - {NextAction}")]
+    [LoggerMessage(LogEventIds.UpstreamLost, LogLevel.Warning, "{EventHeading}\nPrevious parent: {Parent} - {NextAction}")]
     private static partial void Lost(ILogger logger, string eventHeading, string parent, string nextAction);
 
-    [LoggerMessage(209, LogLevel.Information, "{EventHeading}\nStation: {StationName} - {Mode} - Metadata: {Metadata}")]
-    private static partial void AudioReceived(
-        ILogger logger,
-        string eventHeading,
-        string stationName,
-        string mode,
-        string metadata);
+    [LoggerMessage(LogEventIds.AudioReceived, LogLevel.Information, "{EventHeading}\nStation: {StationName} - {Mode} - Metadata: {Metadata}")]
+    private static partial void AudioReceived(ILogger logger, string eventHeading, string stationName, string mode, string metadata);
 
-    [LoggerMessage(210, LogLevel.Information, "Parent={Parent}, children={Children}, frames={Frames}, rejected={Rejected}, failovers={Failovers}, outboundDropped={OutboundDropped}, outboundErrors={OutboundErrors}")]
-    private static partial void Status(ILogger logger, string parent, int children, long frames, long rejected,
-        long failovers, long outboundDropped, long outboundErrors);
+    private sealed partial class StatusLog(ILogger logger)
+    {
+        internal void Counters(PeerStatus status)
+        {
+            if (!logger.IsEnabled(LogLevel.Information))
+            {
+                return;
+            }
+
+            Status(LogText.Escape(status.Parent ?? "searching"), status.Children, status.AudioPackets,
+                status.RejectedPackets, status.Failovers, status.OutboundDroppedPackets, status.OutboundSendErrors);
+        }
+
+        [LoggerMessage(LogEventIds.Status, LogLevel.Information, "Parent={Parent}, children={Children}, frames={Frames}, rejected={Rejected}, failovers={Failovers}, outboundDropped={OutboundDropped}, outboundErrors={OutboundErrors}")]
+        private partial void Status(string parent, int children, long frames, long rejected,
+            long failovers, long outboundDropped, long outboundErrors);
+    }
 }

@@ -23,6 +23,7 @@ using OpenWave.Protocol.Identity;
 using OpenWave.Relay.Configuration;
 using OpenWave.Relay.Infrastructure.Logging;
 using OpenWave.Tests.Discovery;
+using OpenWave.Tests.Headless;
 using Xunit;
 using RelayProgram = OpenWave.Relay.Program;
 

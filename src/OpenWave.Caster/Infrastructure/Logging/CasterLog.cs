@@ -16,8 +16,11 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Net;
 using Microsoft.Extensions.Logging;
 using OpenWave.Logging;
+using OpenWave.Network.Directory;
+using OpenWave.Network.Nodes;
 
 namespace OpenWave.Caster.Infrastructure.Logging;
 
@@ -27,59 +30,149 @@ namespace OpenWave.Caster.Infrastructure.Logging;
 internal sealed partial class CasterLog(ILoggerFactory factory)
 {
     internal const string CategoryPrefix = "OpenWave.Caster.";
-    private readonly ILogger _server = factory.CreateLogger($"{CategoryPrefix}Server");
-    private readonly ILogger _station = factory.CreateLogger($"{CategoryPrefix}Station");
-    private readonly ILogger _audio = factory.CreateLogger($"{CategoryPrefix}Audio");
-    private readonly ILogger _network = factory.CreateLogger($"{CategoryPrefix}Network");
-    private readonly ILogger _directory = factory.CreateLogger($"{CategoryPrefix}Directory");
-    private readonly ILogger _status = factory.CreateLogger($"{CategoryPrefix}Status");
 
-    internal void Startup(string message) => Info(_server, LogText.Escape(message));
-    internal void Station(string message) => Info(_station, LogText.Escape(message));
-    internal void Track(string message) => Info(_audio, LogText.Escape(message));
-    internal void AudioWarning(string message) => Warn(_audio, LogText.Escape(message));
-    internal void Network(string message) => Info(_network, LogText.Escape(message));
-    internal void Diagnostic(string message) => Detail(_network, LogText.Escape(message));
-    internal void DirectoryWarning(string message) => Warn(_directory, LogText.Escape(message));
-    internal void Startup(string eventHeading, string detail) => Info(_server, eventHeading, LogText.Escape(detail));
-    internal void Station(string eventHeading, string detail) => Info(_station, eventHeading, LogText.Escape(detail));
-    internal void Track(string eventHeading, string detail) => Info(_audio, eventHeading, LogText.Escape(detail));
-    internal void NetworkWarning(
-        string eventHeading,
-        string detail) => Warn(_network, eventHeading, LogText.Escape(detail));
-    internal void Diagnostic(
-        string eventHeading,
-        string detail) => Detail(_network, eventHeading, LogText.Escape(detail));
-    internal void Directory(
-        string eventHeading,
-        string detail) => Info(_directory, eventHeading, LogText.Escape(detail));
-    internal void DirectoryWarning(
-        string eventHeading,
-        string detail) => Warn(_directory, eventHeading, LogText.Escape(detail));
-    internal void Status(string message) => Info(_status, LogText.Escape(message));
-    internal void Failure(Exception error)
+    private const string RegistrationMessage = "{EventHeading} {Endpoint}, with a refresh every {RefreshSeconds:0} seconds.";
+
+    private readonly CategoryLogger _server = new(factory.CreateLogger($"{CategoryPrefix}Server"));
+    private readonly CategoryLogger _station = new(factory.CreateLogger($"{CategoryPrefix}Station"));
+    private readonly CategoryLogger _audio = new(factory.CreateLogger($"{CategoryPrefix}Audio"));
+    private readonly CategoryLogger _network = new(factory.CreateLogger($"{CategoryPrefix}Network"));
+    private readonly CategoryLogger _directory = new(factory.CreateLogger($"{CategoryPrefix}Directory"));
+    private readonly StatusLog _status = new(factory.CreateLogger($"{CategoryPrefix}Status"));
+
+    internal void Startup(string product, Version version) => Started(_server.Logger, LogText.Escape(product), version);
+
+    internal void Ready() => _server.Ready();
+
+    internal void Shutdown() => _server.Shutdown();
+
+    internal void Track(string message) => _audio.Information(message);
+
+    internal void AudioWarning(string message) => _audio.Warning(message);
+
+    internal void NetworkWarning(string eventHeading, string detail) => _network.Warning(eventHeading, detail);
+
+    internal void Diagnostic(string message) => _network.Debug(message);
+
+    internal void Diagnostic(string eventHeading, string detail) => _network.Debug(eventHeading, detail);
+
+    internal void DirectoryWarning(string message) => _directory.Warning(message);
+
+    internal void DirectoryWarning(string eventHeading, string detail) => _directory.Warning(eventHeading, detail);
+
+    internal void Failure(Exception error) => _server.Failure(error);
+
+    internal void StationDetails(string name, Guid stationId) => Station(_station.Logger, LogText.Quote(name), stationId);
+
+    internal void NetworkLimits(int port, int maxChildren, int peerBytesPerSecond) => Network(_network.Logger, port, maxChildren, peerBytesPerSecond);
+
+    internal void Invite(Uri invite) => StationInvite(_station.Logger, LogText.Escape(invite.ToString()));
+
+    internal void UpdatedInvite(Uri invite) => UpdatedStationInvite(_station.Logger, "Updated station invite", LogText.Escape(invite.ToString()));
+
+    internal void PlaylistDetails(int count, bool shuffle, bool repeat) => Playlist(_audio.Logger, count, shuffle, repeat);
+
+    internal void TrackStarted(int position, int total, string title, string? artist)
     {
-        Error(_server, LogText.Escape($"{error.GetType().Name}: {error.Message}"));
-
-        if (_server.IsEnabled(LogLevel.Debug))
+        if (!_audio.IsEnabled(LogLevel.Information))
         {
-            Detail(_server, LogText.Escape(error.ToString()));
+            return;
+        }
+
+        string separator = artist is null ? string.Empty : " - ";
+        string artistName = artist is null ? string.Empty : LogText.Quote(artist);
+
+        Playing(_audio.Logger, "Track", position, total, LogText.Quote(title), separator, artistName);
+    }
+
+    internal void StandbyStarted(string reason) => Standby(_audio.Logger, "Standby", LogText.Escape(reason));
+
+    internal void ObservedMapping(IPEndPoint mapping)
+    {
+        if (_network.IsEnabled(LogLevel.Debug))
+        {
+            StunMapping(_network.Logger, "Observed STUN mapping", mapping.ToString());
         }
     }
 
-    private static void Info(ILogger logger, string message) => Info(logger, string.Empty, message);
+    internal void Publication(HttpStatusCode? code, string host, int port)
+    {
+        if (!_directory.IsEnabled(LogLevel.Information))
+        {
+            return;
+        }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{EventHeading}{Message}")]
-    private static partial void Info(ILogger logger, string eventHeading, string message);
-    private static void Warn(ILogger logger, string message) => Warn(logger, string.Empty, message);
+        const string heading = "Registered direct endpoint";
+        string endpoint = $"{LogText.Escape(host)}:{port}";
+        double seconds = RelayAdvertisementService.RegistrationInterval.TotalSeconds;
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{EventHeading}{Message}")]
-    private static partial void Warn(ILogger logger, string eventHeading, string message);
-    private static void Detail(ILogger logger, string message) => Detail(logger, string.Empty, message);
+        if (code == HttpStatusCode.OK)
+        {
+            Refreshed(_directory.Logger, heading, endpoint, seconds);
+        }
+        else
+        {
+            Created(_directory.Logger, heading, endpoint, seconds);
+        }
+    }
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "{EventHeading}{Message}")]
-    private static partial void Detail(ILogger logger, string eventHeading, string message);
+    internal void Counters(PeerStatus status, bool uplinkEnabled, bool connected) => _status.Counters(status, uplinkEnabled, connected);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "{Message}")]
-    private static partial void Error(ILogger logger, string message);
+    [LoggerMessage(LogEventIds.Startup, LogLevel.Information, "{Product} {Version} - RECAST")]
+    private static partial void Started(ILogger logger, string product, Version version);
+
+    [LoggerMessage(LogEventIds.Station, LogLevel.Information, "Station: {StationName} ({StationId:D})")]
+    private static partial void Station(ILogger logger, string stationName, Guid stationId);
+
+    [LoggerMessage(LogEventIds.Network, LogLevel.Information, "Listening UDP port: {Port}, downstream limit: {MaxChildren}, and per-peer limit: {PeerBytesPerSecond} bytes/s")]
+    private static partial void Network(ILogger logger, int port, int maxChildren, int peerBytesPerSecond);
+
+    [LoggerMessage(LogEventIds.StationInvite, LogLevel.Information, "Station invite: {Invite}")]
+    private static partial void StationInvite(ILogger logger, string invite);
+
+    [LoggerMessage(LogEventIds.UpdatedStationInvite, LogLevel.Information, "{EventHeading}: {Invite}")]
+    private static partial void UpdatedStationInvite(ILogger logger, string eventHeading, string invite);
+
+    [LoggerMessage(LogEventIds.Playlist, LogLevel.Information, "Playlist: {Count} track(s), with shuffle: {Shuffle}. Repeat: {Repeat}")]
+    private static partial void Playlist(ILogger logger, int count, bool shuffle, bool repeat);
+
+    [LoggerMessage(LogEventIds.Track, LogLevel.Information, "{EventHeading} {Position}/{Total}: {Title}{Separator}{Artist}")]
+    private static partial void Playing(ILogger logger, string eventHeading, int position, int total, string title, string separator, string artist);
+
+    [LoggerMessage(LogEventIds.Standby, LogLevel.Information, "{EventHeading} — {Reason}")]
+    private static partial void Standby(ILogger logger, string eventHeading, string reason);
+
+    [LoggerMessage(LogEventIds.StunMapping, LogLevel.Debug, "{EventHeading}: {Mapping}, but direct reachability is not verified.")]
+    private static partial void StunMapping(ILogger logger, string eventHeading, string mapping);
+
+    [LoggerMessage(LogEventIds.RegistrationCreated, LogLevel.Information, RegistrationMessage)]
+    private static partial void Created(ILogger logger, string eventHeading, string endpoint, double refreshSeconds);
+
+    [LoggerMessage(LogEventIds.RegistrationRefreshed, LogLevel.Information, RegistrationMessage)]
+    private static partial void Refreshed(ILogger logger, string eventHeading, string endpoint, double refreshSeconds);
+
+    private sealed partial class StatusLog(ILogger logger)
+    {
+        internal void Counters(PeerStatus status, bool uplinkEnabled, bool connected)
+        {
+            if (!logger.IsEnabled(LogLevel.Information))
+            {
+                return;
+            }
+
+            string uplink = "disabled";
+
+            if (uplinkEnabled)
+            {
+                uplink = connected ? "connected" : "connecting/retrying";
+            }
+
+            Status(status.Children, status.AvailableDownstreamSlots, status.AggregateDroppedPackets,
+                status.OriginatedPackets, status.OutboundDroppedPackets, status.OutboundSendErrors, uplink);
+        }
+
+        [LoggerMessage(LogEventIds.Status, LogLevel.Information, "Downstream peers: {Children}, available slots: {AvailableSlots}, aggregate drops: {AggregateDrops}, originated frames: {OriginatedFrames}, outbound dropped: {OutboundDropped}, send errors: {OutboundErrors}, and reverse uplink: {ReverseUplink}")]
+        private partial void Status(int children, int availableSlots, long aggregateDrops, long originatedFrames,
+            long outboundDropped, long outboundErrors, string reverseUplink);
+    }
 }

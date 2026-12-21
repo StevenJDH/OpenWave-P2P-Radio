@@ -66,7 +66,7 @@ public sealed class RelayLoggingTests
             provider.Output,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Upstream candidate discovery: " + (directoryEnabled && !reverse ? "Enabled" : "Disabled"),
+            $"Upstream candidate discovery: {(directoryEnabled && !reverse ? "Enabled" : "Disabled")}",
             provider.Output,
             StringComparison.Ordinal);
         Assert.DoesNotContain("secret", provider.Output, StringComparison.Ordinal);
@@ -140,7 +140,7 @@ public sealed class RelayLoggingTests
             ? "Connected - authenticated reverse uplink from 127.0.0.1:43120"
             : "Connected to 127.0.0.1:43120";
 
-        Assert.Contains("INFO [Upstream] " + connectionMessage + Environment.NewLine,
+        Assert.Contains($"INFO [Upstream] {connectionMessage}{Environment.NewLine}",
             provider.Output, StringComparison.Ordinal);
         Assert.Contains("INFO [Station] Verified audio received", provider.Output, StringComparison.Ordinal);
 
@@ -161,7 +161,7 @@ public sealed class RelayLoggingTests
         monitor.Observe(waiting, false, listing);
         Assert.Equal(lost, provider.Output);
         monitor.Observe(connected, true, listing);
-        Assert.Contains("INFO [Upstream] " + connectionMessage + Environment.NewLine,
+        Assert.Contains($"INFO [Upstream] {connectionMessage}{Environment.NewLine}",
             provider.Output[lost.Length..], StringComparison.Ordinal);
     }
 
@@ -172,7 +172,7 @@ public sealed class RelayLoggingTests
         using var factory = LoggerFactory.Create(builder => builder.AddProvider(provider));
 
         new RelayLog(factory).ParentChanged("127.0.0.1:43120", "192.168.1.20:43122", false);
-        Assert.Contains("INFO [Upstream] Parent changed to 192.168.1.20:43122" + Environment.NewLine,
+        Assert.Contains($"INFO [Upstream] Parent changed to 192.168.1.20:43122{Environment.NewLine}",
             provider.Output, StringComparison.Ordinal);
         Assert.Single(provider.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
     }

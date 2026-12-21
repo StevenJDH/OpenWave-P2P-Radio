@@ -215,16 +215,14 @@ public sealed class AudioEngine : IAsyncDisposable
                 await StartConfiguredEngineAsync(config, ct);
                 _captureSampleRate = format.SampleRate;
                 _requestedCaptureChannels = format.Channels;
-                Trace.TraceInformation($"Microphone capture opened: {format.Channels}ch " +
-                    $"{format.SampleRate}Hz F32, but Opus remains 1ch {SampleRate}Hz.");
+                Trace.TraceInformation($"Microphone capture opened: {format.Channels}ch {format.SampleRate}Hz F32, but Opus remains 1ch {SampleRate}Hz.");
 
                 return;
             }
             catch (Exception ex) when (AudioCaptureFormatSelection.IsUnsupportedFormatError(ex))
             {
                 lastFormatError = ex;
-                Trace.TraceWarning($"Microphone capture format {format.Channels}ch " +
-                    $"{format.SampleRate}Hz was rejected: {ex.Message}");
+                Trace.TraceWarning($"Microphone capture format {format.Channels}ch {format.SampleRate}Hz was rejected: {ex.Message}");
             }
         }
 
@@ -449,15 +447,18 @@ public sealed class AudioEngine : IAsyncDisposable
         var format = Volatile.Read(ref _captureFormat);
         var physical = _backend.InputChannels;
 
-        Volatile.Write(ref _captureDiagnostics, new AudioCaptureDiagnostics(
-            format?.RawSamplesPerSecond ?? 0,
-            format?.SourceRateHz ?? _captureSampleRate,
-            format?.BufferChannels ?? 1,
-            physical,
-            db, gain,
-            buffer.UnderrunFrames,
-            buffer.DroppedSamples,
-            buffer.BufferedMilliseconds));
+        Volatile.Write(ref _captureDiagnostics, new AudioCaptureDiagnostics
+        {
+            RawSamplesPerSecond = format?.RawSamplesPerSecond ?? 0,
+            SourceRateHz = format?.SourceRateHz ?? _captureSampleRate,
+            BufferChannels = format?.BufferChannels ?? 1,
+            DeviceChannels = physical,
+            InputRmsDb = db,
+            MicrophoneGain = gain,
+            UnderrunFrames = buffer.UnderrunFrames,
+            DroppedSamples = buffer.DroppedSamples,
+            BufferedMilliseconds = buffer.BufferedMilliseconds
+        });
     }
 
     private async Task ReadMicrophoneAsync(ClockedCaptureBuffer buffer, CancellationToken ct)

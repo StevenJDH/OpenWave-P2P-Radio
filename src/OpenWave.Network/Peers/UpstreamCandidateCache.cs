@@ -28,8 +28,13 @@ namespace OpenWave.Network.Peers;
 /// </summary>
 internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
 {
-    private sealed record Entry(IPEndPoint Endpoint, int Priority, long Seen, bool Retained,
-        long? CooldownStarted = null, TimeSpan Cooldown = default, bool DirectoryRanked = false, int? AvailableSlots = null);
+    private sealed record Entry(IPEndPoint Endpoint, int Priority, long Seen, bool Retained)
+    {
+        public long? CooldownStarted { get; init; }
+        public TimeSpan Cooldown { get; init; }
+        public bool DirectoryRanked { get; init; }
+        public int? AvailableSlots { get; init; }
+    }
 
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
     private readonly object _gate = new();
@@ -115,7 +120,11 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
             return false;
         }
 
-        _entries.Add(key, new(endpoint, priority, now, retain, DirectoryRanked: directoryRanked, AvailableSlots: availableSlots));
+        _entries.Add(key, new Entry(endpoint, priority, now, retain)
+        {
+            DirectoryRanked = directoryRanked,
+            AvailableSlots = availableSlots
+        });
 
         return true;
     }

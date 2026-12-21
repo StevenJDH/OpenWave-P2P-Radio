@@ -52,13 +52,14 @@ internal sealed class OutboundPeerQueue
 
     private readonly record struct QueuedFrame(ReadOnlyMemory<byte> Bytes, long EnqueuedAt);
 
+    internal readonly record struct Callbacks(Action? OnDrop = null, Action? OnSendError = null,
+        Action<OutboundPeerQueue, SocketException>? OnUnhealthy = null);
+
     public OutboundPeerQueue(
         Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> send,
         int bytesPerSecond = DefaultBytesPerSecond,
         int queueCapacity = DefaultQueueCapacity,
-        Action? onDrop = null,
-        Action? onSendError = null,
-        Action<OutboundPeerQueue, SocketException>? onUnhealthy = null,
+        Callbacks callbacks = default,
         TimeSpan? maxFrameAge = null,
         TimeProvider? timeProvider = null,
         AggregateOutboundBudget? aggregateBudget = null)
@@ -78,15 +79,15 @@ internal sealed class OutboundPeerQueue
         _timeProvider = timeProvider ?? TimeProvider.System;
         _aggregateBudget = aggregateBudget;
         _burstBytes = checked(bytesPerSecond * RadioNodeLimits.OutboundBurstSeconds);
-        _onDrop = onDrop ?? (() =>
+        _onDrop = callbacks.OnDrop ?? (() =>
         {
             // No drop callback was supplied.
         });
-        _onSendError = onSendError ?? (() =>
+        _onSendError = callbacks.OnSendError ?? (() =>
         {
             // No send-error callback was supplied.
         });
-        _onUnhealthy = onUnhealthy ?? ((_, _) =>
+        _onUnhealthy = callbacks.OnUnhealthy ?? ((_, _) =>
         {
             // No unhealthy-peer callback was supplied.
         });

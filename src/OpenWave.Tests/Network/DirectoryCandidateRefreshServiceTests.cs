@@ -39,7 +39,7 @@ public sealed class DirectoryCandidateRefreshServiceTests
         using var http = new HttpClient(handler);
         var warnings = new List<string>();
         var service = new DirectoryCandidateRefreshService(node,
-            new DirectoryClient(http, new Uri("http://localhost")), invite, (heading, detail) => warnings.Add(heading + detail));
+            new DirectoryClient(http, new Uri("http://localhost")), invite, (heading, detail) => warnings.Add($"{heading}{detail}"));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         await service.RefreshInitialAsync(stop.Token);
@@ -72,7 +72,7 @@ public sealed class DirectoryCandidateRefreshServiceTests
         using var http = new HttpClient(handler);
         var warnings = new List<string>();
         var service = new DirectoryCandidateRefreshService(node,
-            new DirectoryClient(http, new Uri("http://localhost")), invite, (heading, detail) => warnings.Add(heading + detail));
+            new DirectoryClient(http, new Uri("http://localhost")), invite, (heading, detail) => warnings.Add($"{heading}{detail}"));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var worker = service.RunAsync(stop.Token);
 

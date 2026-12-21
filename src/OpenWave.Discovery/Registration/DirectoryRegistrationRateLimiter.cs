@@ -16,8 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Discovery.Infrastructure.Logging;
-
 namespace OpenWave.Discovery.Registration;
 
 /// <summary>
@@ -82,11 +80,11 @@ internal sealed class DirectoryRegistrationRateLimiter(DirectoryLimits limits)
     private readonly record struct Bucket(DateTimeOffset Started, int Count);
     private readonly Dictionary<string, Bucket> _clients = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Bucket> _publishers = new(StringComparer.Ordinal);
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private Bucket _global;
     private DateTimeOffset _lastCleanup;
     // Query traffic must never consume registration quota or tracked-client slots.
-    private readonly object _queryGate = new();
+    private readonly Lock _queryGate = new();
     private readonly Dictionary<string, Bucket> _queryClients = new(StringComparer.Ordinal);
     private Bucket _queryGlobal;
     private DateTimeOffset _lastQueryCleanup;

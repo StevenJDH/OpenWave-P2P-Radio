@@ -16,21 +16,26 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Underrun
+
 namespace OpenWave.Audio.Capture;
 
 /// <summary>
 /// All rates are measured at the application-facing capture boundary.
 /// </summary>
-public sealed record AudioCaptureDiagnostics(
-    double RawSamplesPerSecond,
-    double SourceRateHz,
-    int BufferChannels,
-    int DeviceChannels,
-    double InputRmsDb,
-    float MicrophoneGain,
-    long UnderrunFrames,
-    long DroppedSamples,
-    double BufferedMilliseconds);
+public sealed record AudioCaptureDiagnostics
+{
+    public required double RawSamplesPerSecond { get; init; }
+    public required double SourceRateHz { get; init; }
+    public required int BufferChannels { get; init; }
+    public required int DeviceChannels { get; init; }
+    public required double InputRmsDb { get; init; }
+    public required float MicrophoneGain { get; init; }
+    public required long UnderrunFrames { get; init; }
+    public required long DroppedSamples { get; init; }
+    public required double BufferedMilliseconds { get; init; }
+}
 
 public sealed record CaptureFormatSnapshot(
     double RawSamplesPerSecond,

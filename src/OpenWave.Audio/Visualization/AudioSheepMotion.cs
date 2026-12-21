@@ -144,20 +144,22 @@ public sealed class AudioSheepMotion
                       + (MathF.Max(0f, -MathF.Sin((_frame * 0.22f) - 0.7f)) * (4f + _midrange * 12f + _bass * 4f));
         var tuftSwing = (MathF.Sin(_frame * 0.35f) * ((2.5f * Math.Clamp(_activity * 2f, 0f, 1f)) + (_treble * 7f))) - (_headAngle * 0.25f);
 
-        Pose = new SheepScenePose(
-            Bounce: bounce,
-            HeadSway: headSway,
-            HeadDip: headDip,
-            KneeBend: kneeBend,
-            LegSway: _bodyLean,
-            TuftSwing: tuftSwing,
-            CloudOffset: _cloudOffset,
-            BodySway: _bodyLean,
-            FastPace: _framesSinceBeat < 14,
-            Airborne: airborne,
-            HeadAngle: _headAngle,
-            EarFlap: _earFlap,
-            Squash: _squash);
+        Pose = new SheepScenePose
+        {
+            Bounce = bounce,
+            HeadSway = headSway,
+            HeadDip = headDip,
+            KneeBend = kneeBend,
+            LegSway = _bodyLean,
+            TuftSwing = tuftSwing,
+            CloudOffset = _cloudOffset,
+            BodySway = _bodyLean,
+            FastPace = _framesSinceBeat < 14,
+            Airborne = airborne,
+            HeadAngle = _headAngle,
+            EarFlap = _earFlap,
+            Squash = _squash
+        };
     }
 
     /// <summary>
@@ -207,17 +209,19 @@ public sealed class AudioSheepMotion
 /// <summary>
 /// Offsets in illustration coordinates for the current audio-driven pose.
 /// </summary>
-public readonly record struct SheepScenePose(
-    float Bounce,
-    float HeadSway,
-    float HeadDip,
-    float KneeBend,
-    float LegSway,
-    float TuftSwing,
-    float CloudOffset,
-    float BodySway,
-    bool FastPace,
-    bool Airborne,
-    float HeadAngle = 0f,
-    float EarFlap = 0f,
-    float Squash = 0f);
+public readonly record struct SheepScenePose
+{
+    public required float Bounce { get; init; }
+    public required float HeadSway { get; init; }
+    public required float HeadDip { get; init; }
+    public required float KneeBend { get; init; }
+    public required float LegSway { get; init; }
+    public required float TuftSwing { get; init; }
+    public required float CloudOffset { get; init; }
+    public required float BodySway { get; init; }
+    public required bool FastPace { get; init; }
+    public required bool Airborne { get; init; }
+    public float HeadAngle { get; init; }
+    public float EarFlap { get; init; }
+    public float Squash { get; init; }
+}

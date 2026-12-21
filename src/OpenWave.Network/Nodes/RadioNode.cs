@@ -174,7 +174,7 @@ public sealed partial class RadioNode : IAsyncDisposable
         int maxOutboundBytesPerSecond = RadioNodeLimits.DefaultPeerBytesPerSecond,
         UdpClient? borrowedSocket = null)
         : this(identity.StationId, identity.PublicKey, port, maxChildren, maxOutboundBytesPerSecond,
-            acceptReverseUplink: false, borrowedSocket, isCaster: true)
+            borrowedSocket, isCaster: true)
     {
         _identity = identity;
         _originEpoch = ((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() << 16) |
@@ -186,12 +186,14 @@ public sealed partial class RadioNode : IAsyncDisposable
         int maxOutboundBytesPerSecond = RadioNodeLimits.DefaultPeerBytesPerSecond,
         bool acceptReverseUplink = false)
         : this(invite.StationId, invite.PublicKey, port, maxChildren, maxOutboundBytesPerSecond,
-            acceptReverseUplink, borrowedSocket: null, isCaster: false)
+            borrowedSocket: null, isCaster: false)
     {
         if (!invite.IsValid())
         {
             throw new ArgumentException("Invalid invitation.", nameof(invite));
         }
+
+        _acceptReverseUplink = acceptReverseUplink;
     }
 
     internal RadioNode(StationInvite invite, UpstreamDnsRecovery dnsRecovery) : this(invite)
@@ -200,13 +202,12 @@ public sealed partial class RadioNode : IAsyncDisposable
     }
 
     private RadioNode(Guid stationId, string publicKey, int port, int maxChildren,
-        int maxOutboundBytesPerSecond, bool acceptReverseUplink, UdpClient? borrowedSocket, bool isCaster)
+        int maxOutboundBytesPerSecond, UdpClient? borrowedSocket, bool isCaster)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxChildren);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChildren, RadioNodeLimits.MaximumDownstreamPeers);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxOutboundBytesPerSecond, RadioNodeLimits.MinimumPeerBytesPerSecond);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxOutboundBytesPerSecond, RadioNodeLimits.MaximumPeerBytesPerSecond);
-        _acceptReverseUplink = acceptReverseUplink;
         _stationId = stationId;
         _stationPublicKey = publicKey;
         _maxChildren = maxChildren;
@@ -544,9 +545,7 @@ public sealed partial class RadioNode : IAsyncDisposable
         }
 
         _lastUnreachableNotice = now;
-        Diagnostic?.Invoke(
-            "UDP peer unreachable. Check that the broadcaster is still running, " +
-            "the invite host/port is correct, and firewall/NAT permits UDP traffic.");
+        Diagnostic?.Invoke("UDP peer unreachable. Check that the broadcaster is still running, the invite host/port is correct, and firewall/NAT permits UDP traffic.");
     }
 
     private void HandleAudio(UdpReceiveResult message)
@@ -710,16 +709,7 @@ public sealed partial class RadioNode : IAsyncDisposable
                 break;
             }
 
-            var sender = new OutboundPeerQueue(
-                async (packet, token) =>
-                {
-                    await _socket.SendAsync(packet, remote, token);
-                },
-                bytesPerSecond: _maxOutboundBytesPerSecond,
-                aggregateBudget: _aggregateBudget,
-                onDrop: () => Interlocked.Increment(ref _outboundDroppedPackets),
-                onSendError: () => Interlocked.Increment(ref _outboundSendErrors),
-                onUnhealthy: (queue, error) => RemoveUnhealthyChild(key, queue, error));
+            var sender = CreateOutboundQueue(remote, (queue, error) => RemoveUnhealthyChild(key, queue, error));
 
             if (_children.TryAdd(key, new ChildState(remote, control.Nonce, sender)))
             {
@@ -729,6 +719,19 @@ public sealed partial class RadioNode : IAsyncDisposable
             sender.Stop(); // A concurrent JOIN already registered this endpoint.
         }
     }
+
+    private OutboundPeerQueue CreateOutboundQueue(IPEndPoint remote, Action<OutboundPeerQueue, SocketException> onUnhealthy)
+        => new(
+            async (packet, token) =>
+            {
+                await _socket.SendAsync(packet, remote, token);
+            },
+            bytesPerSecond: _maxOutboundBytesPerSecond,
+            aggregateBudget: _aggregateBudget,
+            callbacks: new OutboundPeerQueue.Callbacks(
+                OnDrop: () => Interlocked.Increment(ref _outboundDroppedPackets),
+                OnSendError: () => Interlocked.Increment(ref _outboundSendErrors),
+                OnUnhealthy: onUnhealthy));
 
     private bool AllowJoin(string address)
     {

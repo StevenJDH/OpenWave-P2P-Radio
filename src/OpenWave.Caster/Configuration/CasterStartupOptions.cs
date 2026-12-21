@@ -16,6 +16,9 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Uplink
+
 using System.Globalization;
 using OpenWave.Media.Playback;
 using OpenWave.Network.Nodes;
@@ -125,8 +128,16 @@ public sealed record CasterStartupOptions
             throw new ArgumentException($"Unknown option: {name}.");
         }
 
-        string? value = equal >= 0 ? args[index][(equal + 1)..] :
-            index + 1 < args.Length ? args[++index] : null;
+        string? value = null;
+
+        if (equal >= 0)
+        {
+            value = args[index][(equal + 1)..];
+        }
+        else if (index + 1 < args.Length)
+        {
+            value = args[++index];
+        }
 
         if (string.IsNullOrWhiteSpace(value) || (equal < 0 && value.StartsWith("--", StringComparison.Ordinal)))
         {

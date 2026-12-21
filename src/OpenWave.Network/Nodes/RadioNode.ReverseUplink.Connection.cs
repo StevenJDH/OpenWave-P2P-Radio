@@ -123,20 +123,11 @@ public sealed partial class RadioNode
     }
 
     private OutboundPeerQueue CreateReverseSender(IPEndPoint server)
-        => new(
-            async (packet, token) =>
-            {
-                await _socket.SendAsync(packet, server, token);
-            },
-            bytesPerSecond: _maxOutboundBytesPerSecond,
-            aggregateBudget: _aggregateBudget,
-            onDrop: () => Interlocked.Increment(ref _outboundDroppedPackets),
-            onSendError: () => Interlocked.Increment(ref _outboundSendErrors),
-            onUnhealthy: (queue, error) =>
-            {
-                Interlocked.CompareExchange(ref _reverseOutbound, null, queue);
-                Diagnostic?.Invoke($"Reverse uplink UDP send error: {error.SocketErrorCode}.");
-            });
+        => CreateOutboundQueue(server, (queue, error) =>
+        {
+            Interlocked.CompareExchange(ref _reverseOutbound, null, queue);
+            Diagnostic?.Invoke($"Reverse uplink UDP send error: {error.SocketErrorCode}.");
+        });
 
     private async Task MaintainReverseSessionAsync(IPEndPoint server, Guid sessionId,
         Guid challenge, OutboundPeerQueue sender, CancellationToken ct)

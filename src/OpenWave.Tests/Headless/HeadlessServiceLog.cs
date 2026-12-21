@@ -20,7 +20,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
-namespace OpenWave.Tests;
+namespace OpenWave.Tests.Headless;
 
 /// <summary>
 /// Waits for a service to report readiness before checking its public state.

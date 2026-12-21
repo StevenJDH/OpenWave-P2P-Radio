@@ -215,23 +215,22 @@ internal static class Program
     {
         if (!canPublish)
         {
-            log.DirectoryWarning("Relay registration skipped", ": --host is not publicly routable " +
-                "and the directory could not be confirmed local.");
+            log.DirectoryWarning("Relay registration skipped", ": --host is not publicly routable and the directory could not be confirmed local.");
         }
         else if (!DirectoryRegistrationPolicy.IsPublicHost(advertisedHost))
         {
-            log.DirectoryWarning("Relay publishing private", " --host for LAN listeners only. " +
-                "For internet listeners, specify the public DNS/IP with --host, even " +
-                "when --directory uses http://127.0.0.1:5080.");
+            log.DirectoryWarning("Relay publishing private", " --host for LAN listeners only. For internet listeners, specify the public DNS/IP with --host, even when --directory uses http://127.0.0.1:5080.");
         }
     }
+
+    private sealed record DirectoryPublishingContext(DirectoryPublisher Publisher, Uri DirectoryUrl, string Fingerprint);
 
     private static async Task AnnounceDirectoryAsync(RadioNode node, DirectoryClient directory,
         RelayStartupOptions options, Func<StationAnnouncement> announcement,
         Uri directoryUrl, RelayLog log, CancellationToken ct)
     {
         StationIdentity? identity = null;
-        DirectoryPublisher? publisher = null;
+        DirectoryPublishingContext? publishingContext = null;
         bool? previousEligibility = null;
         using var clock = new PeriodicTimer(RelayAdvertisementService.RegistrationInterval);
 
@@ -241,24 +240,18 @@ internal static class Program
             {
                 try
                 {
-                    if (node.HasRecentVerifiedAudio && publisher is null)
+                    if (node.HasRecentVerifiedAudio && publishingContext is null)
                     {
                         identity = StationIdentityStore.ForRelay(options.IdentityPath, headless: true).LoadOrCreate();
-                        publisher = new DirectoryPublisher(directory, identity);
+                        publishingContext = new DirectoryPublishingContext(
+                            new DirectoryPublisher(directory, identity), directoryUrl, identity.Fingerprint);
                         log.IdentityLoaded(identity.Fingerprint);
                     }
 
-                    if (publisher is not null)
+                    if (publishingContext is not null)
                     {
-                        previousEligibility = await RefreshRelayRegistrationAsync(
-                            node,
-                            publisher,
-                            announcement(),
-                            directoryUrl,
-                            previousEligibility,
-                            identity!.Fingerprint,
-                            log,
-                            ct);
+                        previousEligibility = await RefreshRelayRegistrationAsync(node, publishingContext, announcement(),
+                            previousEligibility, log, ct);
                     }
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or
@@ -275,19 +268,21 @@ internal static class Program
         }
         finally
         {
-            if (publisher is not null)
+            if (publishingContext is not null)
             {
-                await WithdrawRelayAsync(publisher, log);
-                publisher.Dispose();
+                await WithdrawRelayAsync(publishingContext.Publisher, log);
+                publishingContext.Publisher.Dispose();
             }
 
             identity?.Dispose();
         }
     }
 
-    private static async Task<bool?> RefreshRelayRegistrationAsync(RadioNode node, DirectoryPublisher publisher,
-        StationAnnouncement announcement, Uri directoryUrl, bool? previousEligibility, string fingerprint, RelayLog log, CancellationToken ct)
+    private static async Task<bool?> RefreshRelayRegistrationAsync(RadioNode node, DirectoryPublishingContext publishingContext,
+        StationAnnouncement announcement, bool? previousEligibility, RelayLog log, CancellationToken ct)
     {
+        var publisher = publishingContext.Publisher;
+
         if (!node.HasRecentVerifiedAudio)
         {
             await WithdrawRelayAsync(publisher, log);
@@ -295,7 +290,7 @@ internal static class Program
             return previousEligibility;
         }
 
-        var eligible = await DirectoryRegistrationPolicy.CanPublishAsync(announcement.Host, directoryUrl, ct);
+        var eligible = await DirectoryRegistrationPolicy.CanPublishAsync(announcement.Host, publishingContext.DirectoryUrl, ct);
 
         if (previousEligibility != eligible)
         {
@@ -311,7 +306,7 @@ internal static class Program
 
         await RelayAdvertisementService.TryAnnounceAsync(publisher, announcement,
             () => node.HasRecentVerifiedAudio && !ct.IsCancellationRequested, ct);
-        log.Publication(publisher.LastOperationStatusCode, announcement, fingerprint);
+        log.Publication(publisher.LastOperationStatusCode, announcement, publishingContext.Fingerprint);
 
         return eligible;
     }

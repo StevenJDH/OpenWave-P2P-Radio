@@ -79,23 +79,24 @@ internal sealed partial class DesktopSessionCoordinator
     private DesktopPreferencesLoadWarning? _preferencesLoadWarning;
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
 
+    internal sealed record SessionStorage(StationIdentityStore Identity, DesktopPreferencesStore Preferences,
+        FavoriteStationStore Favorites, string RecordingsDirectory);
+
     internal DesktopSessionCoordinator(MainWindowViewModel viewModel, IDesktopSessionHost host)
-        : this(viewModel, host, new StationIdentityStore(), new DesktopPreferencesStore(),
-            new FavoriteStationStore(), ApplicationPaths.DesktopRecordingsDirectory, AudioEngine.GetInputDevicesAsync)
+        : this(viewModel, host, new SessionStorage(new StationIdentityStore(), new DesktopPreferencesStore(),
+            new FavoriteStationStore(), ApplicationPaths.DesktopRecordingsDirectory), AudioEngine.GetInputDevicesAsync)
     {
         // Use the current user's stores and audio backend.
     }
 
-    internal DesktopSessionCoordinator(MainWindowViewModel viewModel, IDesktopSessionHost host,
-        StationIdentityStore identityStore, DesktopPreferencesStore preferencesStore,
-        FavoriteStationStore favoriteStore, string recordingsDirectory,
+    internal DesktopSessionCoordinator(MainWindowViewModel viewModel, IDesktopSessionHost host, SessionStorage storage,
         Func<Task<IReadOnlyList<AudioInputDevice>>> getInputDevices,
         Func<AudioEngine>? createAudioEngine = null, DesktopSessionNetwork? network = null)
     {
-        _identityStore = identityStore;
-        _preferencesStore = preferencesStore;
-        _favoriteStore = favoriteStore;
-        _recordingsDirectory = recordingsDirectory;
+        _identityStore = storage.Identity;
+        _preferencesStore = storage.Preferences;
+        _favoriteStore = storage.Favorites;
+        _recordingsDirectory = storage.RecordingsDirectory;
         _getInputDevices = getInputDevices;
         _createAudioEngine = createAudioEngine ?? (() => new AudioEngine());
         _network = network ?? DesktopSessionNetwork.FromEnvironment();

@@ -60,13 +60,23 @@ internal static class DiscoveryRequestLogging
         }
         finally
         {
-            // Never claim a successful HTTP response when writing it failed, even if the lease committed.
-            var status = failure is null ? context.Response.StatusCode : (int?)null;
-            string outcome = failure ?? $"HTTP {status}";
+            int? status = null;
+            string outcome;
 
-            if (failure is not null && context.Response.HasStarted)
+            // Never claim a successful HTTP response when writing it failed, even if the lease committed.
+            if (failure is null)
             {
-                outcome += $" after HTTP {context.Response.StatusCode} started";
+                status = context.Response.StatusCode;
+                outcome = $"HTTP {status}";
+            }
+            else if (context.Response.HasStarted)
+            {
+                status = context.Response.StatusCode;
+                outcome = $"{failure} after HTTP {status} started";
+            }
+            else
+            {
+                outcome = failure;
             }
 
             log.Complete(details, route, outcome, status, Stopwatch.GetElapsedTime(started).TotalMilliseconds);

@@ -25,30 +25,26 @@ namespace OpenWave.Desktop.Infrastructure;
 /// <summary>
 /// One place for deriving share links from the repository and asset paths.
 /// </summary>
-internal sealed record StationShareLinks(
-    string RepositoryUrl, string LandingPageUrl, string LogoImageUrl,
-    string ButtonImageUrl, string Button2ImageUrl, string BannerButtonImageUrl,
-    string Banner2ButtonImageUrl, string CompactButtonImageUrl, string Compact2ButtonImageUrl)
+internal sealed record StationShareLinks
 {
+    public required string RepositoryUrl { get; init; }
+    public required string LandingPageUrl { get; init; }
+    public required string LogoImageUrl { get; init; }
+    public required string ButtonImageUrl { get; init; }
+    public required string Button2ImageUrl { get; init; }
+    public required string BannerButtonImageUrl { get; init; }
+    public required string Banner2ButtonImageUrl { get; init; }
+    public required string CompactButtonImageUrl { get; init; }
+    public required string Compact2ButtonImageUrl { get; init; }
+
     public static StationShareLinks FromAssembly(Assembly assembly, string repositoryUrl)
     {
         var attributes = assembly.GetCustomAttributes<AssemblyMetadataAttribute>();
+
         string Required(string name)
             => attributes.FirstOrDefault(item => item.Key == name)?.Value ??
                 throw new InvalidOperationException($"Missing {name} assembly metadata for station sharing.");
 
-        return Create(repositoryUrl, Required("ShareLandingPath"),
-            Required("ShareLogoAssetPath"), Required("ShareButtonAssetPath"),
-            Required("ShareButton2AssetPath"), Required("ShareBannerButtonAssetPath"),
-            Required("ShareBanner2ButtonAssetPath"), Required("ShareCompactButtonAssetPath"),
-            Required("ShareCompact2ButtonAssetPath"), Required("ShareAssetBranch"));
-    }
-
-    public static StationShareLinks Create(string repositoryUrl, string landingPath,
-        string logoAssetPath, string buttonAssetPath, string button2AssetPath,
-        string bannerButtonAssetPath, string banner2ButtonAssetPath, string compactButtonAssetPath,
-        string compact2ButtonAssetPath, string branch)
-    {
         if (!Uri.TryCreate(repositoryUrl, UriKind.Absolute, out var repository) ||
             repository.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(repository.Host, "github.com", StringComparison.OrdinalIgnoreCase))
@@ -67,15 +63,26 @@ internal sealed record StationShareLinks(
 
         string owner = segments[0];
         string name = segments[1];
+
         // Static hosting follows the standard GitHub Pages project-site convention.
         string pages = $"https://{owner.ToLowerInvariant()}.github.io/{name}/";
-        string raw = $"https://raw.githubusercontent.com/{owner}/{name}/{PathPart(branch)}/";
+        string branch = PathPart(Required("ShareAssetBranch"));
+        string raw = $"https://raw.githubusercontent.com/{owner}/{name}/{branch}/";
 
-        return new StationShareLinks(repository.GetLeftPart(UriPartial.Path).TrimEnd('/'),
-            pages + PathPart(landingPath), raw + PathPart(logoAssetPath),
-            raw + PathPart(buttonAssetPath), raw + PathPart(button2AssetPath),
-            raw + PathPart(bannerButtonAssetPath), raw + PathPart(banner2ButtonAssetPath),
-            raw + PathPart(compactButtonAssetPath), raw + PathPart(compact2ButtonAssetPath));
+        string AssetUrl(string key) => $"{raw}{PathPart(Required(key))}";
+
+        return new StationShareLinks
+        {
+            RepositoryUrl = repository.GetLeftPart(UriPartial.Path).TrimEnd('/'),
+            LandingPageUrl = $"{pages}{PathPart(Required("ShareLandingPath"))}",
+            LogoImageUrl = AssetUrl("ShareLogoAssetPath"),
+            ButtonImageUrl = AssetUrl("ShareButtonAssetPath"),
+            Button2ImageUrl = AssetUrl("ShareButton2AssetPath"),
+            BannerButtonImageUrl = AssetUrl("ShareBannerButtonAssetPath"),
+            Banner2ButtonImageUrl = AssetUrl("ShareBanner2ButtonAssetPath"),
+            CompactButtonImageUrl = AssetUrl("ShareCompactButtonAssetPath"),
+            Compact2ButtonImageUrl = AssetUrl("ShareCompact2ButtonAssetPath")
+        };
     }
 
     private static string PathPart(string value)

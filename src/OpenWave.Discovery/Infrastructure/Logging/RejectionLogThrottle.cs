@@ -16,6 +16,8 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using OpenWave.Discovery.Registration;
+
 namespace OpenWave.Discovery.Infrastructure.Logging;
 
 /// <summary>
@@ -24,7 +26,7 @@ namespace OpenWave.Discovery.Infrastructure.Logging;
 internal sealed class RejectionLogThrottle
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<(int Status, DirectoryAdmissionRejection Reason), (DateTimeOffset Last, int Suppressed)> _buckets = new();
 
     internal bool TryLog(int status, DirectoryAdmissionRejection reason, DateTimeOffset now, out int suppressed)
