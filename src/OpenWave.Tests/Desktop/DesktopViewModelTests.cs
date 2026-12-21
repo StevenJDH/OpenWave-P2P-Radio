@@ -16,6 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using OpenWave.Desktop.Infrastructure;
 using OpenWave.Desktop.Services;
 using OpenWave.Desktop.ViewModels;
 using Xunit;
@@ -187,11 +188,11 @@ public sealed class DesktopViewModelTests
     [Fact]
     public async Task SettingsRefreshAndRegistrationPublishStateWithoutAWindow()
     {
-        var registered = false;
+        var state = UrlHandlerState.NotRegistered;
         var notifications = new List<bool>();
         var settings = new SettingsViewModel();
 
-        settings.Configure(() => registered, () => registered = true, () => registered = false,
+        settings.Configure(() => new(state), _ => state = UrlHandlerState.Current, _ => state = UrlHandlerState.NotRegistered,
             () => false, (_, _, success) => notifications.Add(success));
         await settings.RefreshAsync();
         Assert.True(settings.ShowDisabledIcon);

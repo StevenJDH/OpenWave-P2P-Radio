@@ -23,7 +23,7 @@ namespace OpenWave.Desktop.Services;
 internal sealed partial class DesktopSessionCoordinator
 {
     private void InitializeSettingsServices()
-        => _viewModel.Settings.Configure(UrlSchemeRegistration.IsRegistered,
+        => _viewModel.Settings.Configure(UrlSchemeRegistration.Inspect,
             UrlSchemeRegistration.Register, UrlSchemeRegistration.Unregister, () => _closing,
             (title, message, success) => ShowNotification(title, message,
                 success ? SessionNotificationKind.Success : SessionNotificationKind.Warning));

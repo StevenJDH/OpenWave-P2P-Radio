@@ -35,6 +35,56 @@ namespace OpenWave.Tests.Desktop;
 public sealed class DesktopRenderingTests(DesktopRenderingFixture fixture)
 {
     [Fact]
+    public async Task SettingsOffersUpdateOnlyForAnOpenWaveHandlerAtAnotherLocation()
+    {
+        await using var profile = new DesktopSessionFixture();
+        await fixture.Session.Dispatch<bool>(async () =>
+        {
+            var settings = profile.Shell.Settings;
+            var stale = new UrlHandlerRegistration(UrlHandlerState.DifferentPath, "old");
+            var registration = stale;
+            var notifications = new List<string>();
+            UrlHandlerRegistration? updated = null;
+
+            settings.Configure(() => registration, expected =>
+            {
+                updated = expected;
+                registration = new(UrlHandlerState.Current);
+            }, _ => throw new InvalidOperationException(), () => false, (title, _, _) => notifications.Add(title));
+
+            var view = new SettingsView { DataContext = profile.Shell };
+            var window = new Window { Content = view, Width = 800, Height = 600 };
+
+            try
+            {
+                window.Show();
+                var primary = view.FindControl<Button>("RegisterUrlHandlerButton")!;
+                var remove = view.FindControl<Button>("UnregisterUrlHandlerButton")!;
+
+                await settings.RefreshAsync();
+                Assert.Equal("Update URL handler", primary.Content);
+                Assert.True(primary.IsEnabled);
+                Assert.False(remove.IsEnabled);
+                await settings.ChangeAsync(false);
+                Assert.Empty(notifications);
+
+                await settings.ChangeAsync(true);
+                Assert.Equal(stale, updated);
+                Assert.Equal("URL handler updated", Assert.Single(notifications));
+                Assert.Equal("Register URL handler", primary.Content);
+                Assert.False(primary.IsEnabled);
+                Assert.True(remove.IsEnabled);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task WorkspaceButtonsUseSessionCommandsAndStationFieldsTrackTheInvitation()
     {
         await using var profile = new DesktopSessionFixture();

@@ -16,15 +16,22 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Unregister
+
 using OpenWave.Desktop.Infrastructure;
 
 namespace OpenWave.Desktop.ViewModels;
 
 public sealed class SettingsViewModel : WorkspaceViewModel
 {
-    private Func<bool>? _isRegistered;
-    private Action? _register;
-    private Action? _unregister;
+    private Func<UrlHandlerRegistration>? _inspect;
+    private Action<UrlHandlerRegistration>? _register;
+    private Action<UrlHandlerRegistration>? _unregister;
+    private UrlHandlerRegistration _registration;
+    private bool _changing;
+    private int _refreshVersion;
+    private string _registerButtonText = "Register URL handler";
     private Func<bool> _isClosing = () => false;
     private Action<string, string, bool> _notify = (_, _, _) =>
     {
@@ -81,6 +88,12 @@ public sealed class SettingsViewModel : WorkspaceViewModel
         private set => SetProperty(ref _status, value);
     }
 
+    public string RegisterButtonText
+    {
+        get => _registerButtonText;
+        private set => SetProperty(ref _registerButtonText, value);
+    }
+
     public bool CanRegister
     {
         get => _canRegister;
@@ -108,10 +121,11 @@ public sealed class SettingsViewModel : WorkspaceViewModel
     public AsyncRelayCommand RegisterCommand { get; }
     public AsyncRelayCommand UnregisterCommand { get; }
 
-    internal void Configure(Func<bool> isRegistered, Action register, Action unregister,
+    internal void Configure(Func<UrlHandlerRegistration> inspect, Action<UrlHandlerRegistration> register,
+        Action<UrlHandlerRegistration> unregister,
         Func<bool> isClosing, Action<string, string, bool> notify)
     {
-        _isRegistered = isRegistered;
+        _inspect = inspect;
         _register = register;
         _unregister = unregister;
         _isClosing = isClosing;
@@ -120,81 +134,86 @@ public sealed class SettingsViewModel : WorkspaceViewModel
 
     public async Task RefreshAsync()
     {
-        if (_isRegistered is not { } isRegistered)
+        if (_inspect is not { } inspect || _changing || _isClosing())
         {
             return;
         }
 
-        try
-        {
-            var registered = await Task.Run(isRegistered);
-
-            if (_isClosing())
-            {
-                return;
-            }
-
-            UpdateStatusVisuals(registered);
-            Status = registered
-                ? $"{DesktopApplicationMetadata.Instance.Product} is registered as a URL handler."
-                : "Register to open station invitations directly from websites and other apps.";
-            ShowGuidance = registered && OperatingSystem.IsWindows();
-            CanRegister = !registered;
-            CanUnregister = registered;
-        }
-        catch (Exception error)
-        {
-            if (_isClosing())
-            {
-                return;
-            }
-
-            UpdateStatusVisuals(null);
-            Status = $"Unable to read the system URL association: {error.Message}";
-            ShowGuidance = false;
-            CanRegister = true;
-            CanUnregister = false;
-        }
-    }
-
-    private void UpdateStatusVisuals(bool? registered)
-    {
-        ShowRegisteredIcon = registered == true;
-        ShowDisabledIcon = registered == false;
-        ShowErrorIcon = registered is null;
-        StatusTitle = registered switch
-        {
-            true => "Registered",
-            false => "Not registered",
-            null => "Status unavailable"
-        };
-    }
-
-    internal async Task ChangeAsync(bool register)
-    {
-        if (_register is not { } add || _unregister is not { } remove || _isClosing())
-        {
-            return;
-        }
+        int version = ++_refreshVersion;
 
         CanRegister = false;
         CanUnregister = false;
 
         try
         {
-            await Task.Run(register ? add : remove);
+            var registration = await Task.Run(inspect);
 
-            if (_isClosing())
+            if (!_isClosing() && version == _refreshVersion)
             {
-                return;
+                ShowRegistration(registration);
             }
+        }
+        catch (Exception error)
+        {
+            if (!_isClosing() && version == _refreshVersion)
+            {
+                ShowRegistration(new(UrlHandlerState.Unavailable));
+                Status = $"Unable to read the system URL association: {error.Message}";
+            }
+        }
+    }
 
-            _notify(register ? "URL handler registered" : "URL handler unregistered",
-                register && OperatingSystem.IsWindows()
-                    ? $"{DesktopApplicationMetadata.Instance.Product} is available in Windows Default apps for OPENWAVE links."
-                    : register ? "The openwave:// handler was registered for your user account."
-                    : $"The {DesktopApplicationMetadata.Instance.Product} URL association was removed for your user account.",
-                true);
+    private void ShowRegistration(UrlHandlerRegistration registration)
+    {
+        _registration = registration;
+        var state = registration.State;
+        bool update = state == UrlHandlerState.DifferentPath;
+
+        RegisterButtonText = update ? "Update URL handler" : "Register URL handler";
+        ShowRegisteredIcon = state == UrlHandlerState.Current;
+        ShowDisabledIcon = state == UrlHandlerState.NotRegistered || update;
+        ShowErrorIcon = state is UrlHandlerState.Conflict or UrlHandlerState.Unavailable;
+        ShowGuidance = ShowRegisteredIcon && OperatingSystem.IsWindows();
+
+        (StatusTitle, Status) = state switch
+        {
+            UrlHandlerState.Current => ("Registered", $"{DesktopApplicationMetadata.Instance.Product} is registered as a URL handler."),
+            UrlHandlerState.NotRegistered => ("Not registered", "Register to open station invitations directly from websites and other apps."),
+            UrlHandlerState.DifferentPath => ("Different location", "Update the URL handler to open invitations with this copy of OpenWave P2P Radio."),
+            UrlHandlerState.Conflict => ("Registration unverified", "OpenWave P2P Radio could not verify the existing URL handler. It will be left unchanged."),
+            _ => ("Status unavailable", OperatingSystem.IsMacOS()
+                ? "Launch OpenWave P2P Radio from the packaged .app bundle to manage invitation links."
+                : "URL handler registration is unavailable on this system.")
+        };
+
+        CanRegister = state is UrlHandlerState.NotRegistered or UrlHandlerState.DifferentPath;
+        CanUnregister = state == UrlHandlerState.Current;
+    }
+
+    internal async Task ChangeAsync(bool register)
+    {
+        var change = register ? _register : _unregister;
+        bool enabled = register ? CanRegister : CanUnregister;
+
+        if (change is null || !enabled || _changing || _isClosing())
+        {
+            return;
+        }
+
+        var expected = _registration;
+
+        _changing = true;
+        CanRegister = false;
+        CanUnregister = false;
+
+        try
+        {
+            await Task.Run(() => change(expected));
+
+            if (!_isClosing())
+            {
+                NotifyChange(expected.State);
+            }
         }
         catch (Exception error)
         {
@@ -210,10 +229,34 @@ public sealed class SettingsViewModel : WorkspaceViewModel
         }
         finally
         {
+            _changing = false;
+
             if (!_isClosing())
             {
                 await RefreshAsync();
             }
+        }
+    }
+
+    private void NotifyChange(UrlHandlerState previous)
+    {
+        string product = DesktopApplicationMetadata.Instance.Product;
+
+        if (previous == UrlHandlerState.DifferentPath)
+        {
+            _notify("URL handler updated", $"The URL handler now points to this copy of {product}.", true);
+        }
+        else if (previous == UrlHandlerState.Current)
+        {
+            _notify("URL handler unregistered", $"The {product} URL association was removed for your user account.", true);
+        }
+        else
+        {
+            string message = OperatingSystem.IsWindows()
+                ? $"{product} is available in Windows Default apps for OPENWAVE links."
+                : "The openwave:// handler was registered for your user account.";
+
+            _notify("URL handler registered", message, true);
         }
     }
 }

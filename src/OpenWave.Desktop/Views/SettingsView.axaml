@@ -83,7 +83,7 @@
                          Text="Select OpenWave P2P Radio as the default for OPENWAVE links if it has not already been selected."/>
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Name="RegisterUrlHandlerButton" Classes="primary"
-                        Content="Register URL handler" IsEnabled="{Binding Settings.CanRegister}" Command="{Binding Settings.RegisterCommand}"/>
+                        Content="{Binding Settings.RegisterButtonText}" IsEnabled="{Binding Settings.CanRegister}" Command="{Binding Settings.RegisterCommand}"/>
                 <Button Name="UnregisterUrlHandlerButton"
                         Content="Unregister URL handler" IsEnabled="{Binding Settings.CanUnregister}" Command="{Binding Settings.UnregisterCommand}"/>
               </StackPanel>

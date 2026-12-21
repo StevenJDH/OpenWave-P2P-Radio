@@ -44,48 +44,62 @@ internal static partial class UrlSchemeRegistration
     private const string MacLsRegister =
         "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
-    public static bool IsRegistered()
+    internal static UrlHandlerRegistration Inspect()
     {
         if (OperatingSystem.IsWindows())
         {
-            return IsRegisteredWindows();
+            return InspectWindows();
         }
 
         if (OperatingSystem.IsLinux())
         {
-            return File.Exists(ApplicationPaths.DesktopLinuxEntryFile) && QueryLinuxDefault() == DesktopId;
+            return InspectLinux(ApplicationPaths.DesktopLinuxEntryFile, QueryLinuxDefault);
         }
 
         if (OperatingSystem.IsMacOS())
         {
-            return FindMacBundle() is not null && MacLaunchServices.GetDefault() == MacBundleId;
+            return InspectMac();
         }
 
-        return false;
+        return new(UrlHandlerState.Unavailable);
     }
 
-    public static void Register()
+    internal static void Register(UrlHandlerRegistration expected)
     {
+        // Settings can remain open while another installation changes the association.
+        if (expected.State is not (UrlHandlerState.NotRegistered or UrlHandlerState.DifferentPath) || Inspect() != expected)
+        {
+            throw RegistrationChanged();
+        }
+
         if (OperatingSystem.IsWindows())
         {
-            RegisterWindows();
+            if (expected.State == UrlHandlerState.DifferentPath)
+            {
+                UpdateWindows(expected);
+            }
+            else
+            {
+                RegisterWindows();
+            }
         }
         else if (OperatingSystem.IsLinux())
         {
-            RegisterLinux();
+            RegisterLinux(expected);
         }
         else if (OperatingSystem.IsMacOS())
         {
-            RegisterMac();
-        }
-        else
-        {
-            throw new PlatformNotSupportedException("URL handler registration is unavailable here.");
+            RegisterMac(expected);
         }
     }
 
-    public static void Unregister()
+    internal static void Unregister(UrlHandlerRegistration expected)
     {
+        if (expected.State != UrlHandlerState.Current || Inspect() != expected)
+        {
+            throw RegistrationChanged();
+        }
+
         if (OperatingSystem.IsWindows())
         {
             UnregisterWindows();
@@ -98,42 +112,62 @@ internal static partial class UrlSchemeRegistration
         {
             UnregisterMac();
         }
-        else
-        {
-            throw new PlatformNotSupportedException("URL handler registration is unavailable here.");
-        }
     }
 
-    [SupportedOSPlatform("windows")]
-    private static bool IsRegisteredWindows()
-    {
-        using var scheme = Registry.CurrentUser.OpenSubKey(WindowsSchemeKey);
-        using var capabilities = Registry.CurrentUser.OpenSubKey(WindowsCapabilitiesKey);
-        using var associations = capabilities?.OpenSubKey("UrlAssociations");
-        using var apps = Registry.CurrentUser.OpenSubKey(WindowsRegisteredAppsKey);
-
-        return scheme?.GetValue("URL Protocol") is not null &&
-            IsOwnedWindowsProgId() &&
-            string.Equals(capabilities?.GetValue("ApplicationName") as string,
-                ProductName, StringComparison.Ordinal) &&
-            string.Equals(capabilities?.GetValue(WindowsOwnerValue) as string,
-                WindowsProgId, StringComparison.Ordinal) &&
-            string.Equals(associations?.GetValue("openwave") as string,
-                WindowsProgId, StringComparison.Ordinal) &&
-            string.Equals(apps?.GetValue(ProductName) as string,
-                WindowsCapabilitiesKey, StringComparison.OrdinalIgnoreCase);
-    }
+    private static IOException RegistrationChanged() => new("The URL handler changed. Check its current status and try again.");
 
     [SupportedOSPlatform("windows")]
-    private static bool IsOwnedWindowsProgId()
+    private static UrlHandlerRegistration InspectWindows()
     {
         using var id = Registry.CurrentUser.OpenSubKey(WindowsProgIdKey);
+        using var capabilities = Registry.CurrentUser.OpenSubKey(WindowsCapabilitiesKey);
+        using var apps = Registry.CurrentUser.OpenSubKey(WindowsRegisteredAppsKey);
+        using var scheme = Registry.CurrentUser.OpenSubKey(WindowsSchemeKey);
+        object? registered = apps?.GetValue(ProductName);
+
+        if (id is null && capabilities is null && registered is null)
+        {
+            return new(UrlHandlerState.NotRegistered);
+        }
+
+        using var associations = capabilities?.OpenSubKey("UrlAssociations");
         using var command = id?.OpenSubKey(@"shell\open\command");
 
-        return string.Equals(id?.GetValue(WindowsOwnerValue) as string,
-                WindowsProgId, StringComparison.Ordinal) &&
-            string.Equals(command?.GetValue(null) as string,
-                UrlHandlerProcess.WindowsCommand(), StringComparison.OrdinalIgnoreCase);
+        bool owned = scheme?.GetValue("URL Protocol") is not null &&
+            id?.GetValue(WindowsOwnerValue) as string == WindowsProgId &&
+            id.GetValue("URL Protocol") as string == string.Empty &&
+            capabilities?.GetValue("ApplicationName") as string == ProductName &&
+            capabilities.GetValue(WindowsOwnerValue) as string == WindowsProgId &&
+            associations?.GetValue("openwave") as string == WindowsProgId &&
+            string.Equals(registered as string, WindowsCapabilitiesKey, StringComparison.OrdinalIgnoreCase);
+
+        return UrlHandlerRegistration.Windows(owned, command?.GetValue(null) as string, UrlHandlerProcess.WindowsCommand());
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void UpdateWindows(UrlHandlerRegistration expected)
+    {
+        // Only repair the existing OpenWave command and its matching icon. Keep the user's default.
+        using var id = Registry.CurrentUser.OpenSubKey(WindowsProgIdKey) ?? throw RegistrationChanged();
+        using var command = id.OpenSubKey(@"shell\open\command", writable: true) ?? throw RegistrationChanged();
+        using var icon = id.OpenSubKey("DefaultIcon", writable: true);
+
+        if (id.GetValue(WindowsOwnerValue) as string != WindowsProgId ||
+            expected.Target is not { } target || command.GetValue(null) as string != target)
+        {
+            throw RegistrationChanged();
+        }
+
+        string oldIcon = $"{target[..(target.IndexOf('"', 1) + 1)]},0";
+
+        if (IsWindowsPublishedExecutable() && icon is not null &&
+            string.Equals(icon.GetValue(null) as string, oldIcon, StringComparison.OrdinalIgnoreCase))
+        {
+            icon.SetValue(null, $"\"{Environment.ProcessPath}\",0");
+        }
+
+        command.SetValue(null, UrlHandlerProcess.WindowsCommand());
+        SHChangeNotify(AssociationChanged, ShellNotifyIdList, 0, 0);
     }
 
     [SupportedOSPlatform("windows")]
@@ -273,9 +307,9 @@ internal static partial class UrlSchemeRegistration
     {
         // A different installation may have replaced the ProgID's launch command.
         // In that case, leave its keys and all user-selected defaults untouched.
-        if (!IsOwnedWindowsProgId())
+        if (InspectWindows().State != UrlHandlerState.Current)
         {
-            return;
+            throw RegistrationChanged();
         }
 
         using (var apps = Registry.CurrentUser.OpenSubKey(WindowsRegisteredAppsKey, writable: true))
@@ -389,16 +423,62 @@ internal static partial class UrlSchemeRegistration
             .Replace("$", "\\$").Replace("`", "\\`") + "\"";
     }
 
-    private static bool IsManagedDesktopEntry(string path)
-        => File.ReadAllText(path).StartsWith(ManagedDesktopMarker, StringComparison.Ordinal);
+    private static string LinuxEntryPrefix =>
+        $"""
+        {ManagedDesktopMarker}[Desktop Entry]
+        Type=Application
+        Name={ProductName}
+        NoDisplay=true
+        Terminal=false
+        MimeType={SchemeMime};
+        Exec=
+        """.ReplaceLineEndings("\n");
 
-    private static void RegisterLinux()
+    private static string LinuxEntry() => $"{LinuxEntryPrefix}{LinuxExec()}\n";
+
+    internal static UrlHandlerRegistration InspectLinux(string desktop, Func<string> queryDefault)
+    {
+        var file = new FileInfo(desktop);
+
+        if (file.LinkTarget is not null || Directory.Exists(desktop))
+        {
+            return new(UrlHandlerState.Conflict);
+        }
+
+        if (!file.Exists)
+        {
+            return new(UrlHandlerState.NotRegistered);
+        }
+
+        string contents = File.ReadAllText(desktop);
+        string prefix = LinuxEntryPrefix;
+
+        if (!contents.StartsWith(prefix, StringComparison.Ordinal) || !contents.EndsWith('\n'))
+        {
+            return new(UrlHandlerState.Conflict);
+        }
+
+        string command = contents[prefix.Length..^1];
+
+        if (command != LinuxExec())
+        {
+            return UrlHandlerRegistration.LinuxTarget(command);
+        }
+
+        var state = queryDefault() == DesktopId ? UrlHandlerState.Current : UrlHandlerState.NotRegistered;
+
+        return new(state, command);
+    }
+
+    private static void RegisterLinux(UrlHandlerRegistration expected)
     {
         string desktop = ApplicationPaths.DesktopLinuxEntryFile;
 
-        if (File.Exists(desktop) && !IsManagedDesktopEntry(desktop))
+        if (expected.State == UrlHandlerState.DifferentPath)
         {
-            throw new IOException($"An unmanaged desktop entry already uses the {ProductName} URL handler filename.");
+            // Repair only the launcher. Preserve the selected default and saved previous handler.
+            WriteLinuxEntry(desktop, expected);
+            return;
         }
 
         string previous = QueryLinuxDefault();
@@ -408,15 +488,45 @@ internal static partial class UrlSchemeRegistration
             SavePrevious("linux", previous);
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(desktop)!);
-        File.WriteAllText(desktop, ManagedDesktopMarker +
-            "[Desktop Entry]\nType=Application\nName=" + ProductName + "\nNoDisplay=true\n" +
-            "Terminal=false\nMimeType=" + SchemeMime + ";\nExec=" + LinuxExec() + "\n", new UTF8Encoding(false));
+        if (expected.Target is null)
+        {
+            WriteLinuxEntry(desktop, expected);
+        }
+
         RunCommand("xdg-mime", "default", DesktopId, SchemeMime);
 
         if (QueryLinuxDefault() != DesktopId)
         {
             throw new InvalidOperationException($"The Linux desktop did not accept {ProductName} as the default URL handler.");
+        }
+    }
+
+    internal static void WriteLinuxEntry(string desktop, UrlHandlerRegistration expected)
+    {
+        string directory = Path.GetDirectoryName(desktop)!;
+        Directory.CreateDirectory(directory);
+        string temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+        try
+        {
+            using (stream)
+            {
+                stream.Write(Encoding.UTF8.GetBytes(LinuxEntry()));
+            }
+
+            bool update = expected.State == UrlHandlerState.DifferentPath;
+
+            if (InspectLinux(desktop, QueryLinuxDefault) != expected || (!update && expected.Target is not null))
+            {
+                throw RegistrationChanged();
+            }
+
+            File.Move(temporary, desktop, overwrite: update);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 
@@ -438,7 +548,7 @@ internal static partial class UrlSchemeRegistration
 
         string desktop = ApplicationPaths.DesktopLinuxEntryFile;
 
-        if (File.Exists(desktop) && IsManagedDesktopEntry(desktop))
+        if (new FileInfo(desktop).LinkTarget is null && File.ReadAllText(desktop) == LinuxEntry())
         {
             File.Delete(desktop);
         }
@@ -455,12 +565,11 @@ internal static partial class UrlSchemeRegistration
 
         if (!string.IsNullOrWhiteSpace(desktop))
         {
-            foreach (var name in desktop.Split(':', StringSplitOptions.RemoveEmptyEntries))
+            var names = desktop.Split(':', StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (string name in names.Where(name => name.All(c => char.IsLetterOrDigit(c) || c is '-' or '_')))
             {
-                if (name.All(c => char.IsLetterOrDigit(c) || c is '-' or '_'))
-                {
-                    files.Add(Path.Combine(config, $"{name.ToLowerInvariant()}-mimeapps.list"));
-                }
+                files.Add(Path.Combine(config, $"{name.ToLowerInvariant()}-mimeapps.list"));
             }
         }
 
@@ -479,41 +588,37 @@ internal static partial class UrlSchemeRegistration
             return;
         }
 
-        var lines = File.ReadAllLines(file).ToList();
-        string section = string.Empty;
+        var lines = new List<string>();
+        var inDefaults = false;
         var changed = false;
 
-        for (var i = 0; i < lines.Count; i++)
+        foreach (string line in File.ReadLines(file))
         {
-            string item = lines[i].Trim();
+            string item = line.Trim();
 
             if (item.StartsWith('[') && item.EndsWith(']'))
             {
-                section = item;
+                inDefaults = item == "[Default Applications]";
             }
 
-            if (section != "[Default Applications]" || !item.StartsWith($"{SchemeMime}=", StringComparison.Ordinal))
+            if (!inDefaults || !item.StartsWith($"{SchemeMime}=", StringComparison.Ordinal))
             {
+                lines.Add(line);
                 continue;
             }
 
             var handlers = item[(SchemeMime.Length + 1)..].Split(';', StringSplitOptions.RemoveEmptyEntries);
+            var remaining = handlers.Where(handler => handler != DesktopId).ToArray();
 
-            if (!handlers.Contains(DesktopId, StringComparer.Ordinal))
+            if (remaining.Length == handlers.Length)
             {
+                lines.Add(line);
                 continue;
             }
 
-            var remaining = handlers.Where(x => x != DesktopId).ToArray();
-
             if (remaining.Length > 0)
             {
-                lines[i] = $"{SchemeMime}={string.Join(';', remaining)};";
-            }
-            else
-            {
-                lines.RemoveAt(i);
-                i--;
+                lines.Add($"{SchemeMime}={string.Join(';', remaining)};");
             }
 
             changed = true;
@@ -608,24 +713,43 @@ internal static partial class UrlSchemeRegistration
     }
 
     [SupportedOSPlatform("macos")]
-    private static void RegisterMac()
+    private static UrlHandlerRegistration InspectMac()
     {
-        string bundle = FindMacBundle() ?? throw new InvalidOperationException(
-            $"On macOS, launch {ProductName} from the packaged .app bundle to register openwave:// links.");
-        // The release workflow declares CFBundleURLTypes before signing the bundle.
-        string? previous = MacLaunchServices.GetDefault();
+        string? bundle = FindMacBundle();
 
-        if (!string.IsNullOrWhiteSpace(previous) && previous != MacBundleId)
+        if (bundle is null || !MacLaunchServices.IsOpenWaveBundle())
         {
-            SavePrevious("mac", previous);
+            return new(UrlHandlerState.Unavailable);
         }
 
-        RunCommand(MacLsRegister, "-f", bundle);
-        MacLaunchServices.SetDefault(MacBundleId);
+        string? handler = MacLaunchServices.GetDefault();
+        string? resolved = handler == MacBundleId ? MacLaunchServices.GetDefaultPath() : null;
 
-        if (!IsRegistered())
+        return UrlHandlerRegistration.Mac(bundle, handler, resolved);
+    }
+
+    [SupportedOSPlatform("macos")]
+    private static void RegisterMac(UrlHandlerRegistration expected)
+    {
+        string bundle = FindMacBundle() ?? throw RegistrationChanged();
+        bool update = expected.State == UrlHandlerState.DifferentPath;
+
+        if (!update && !string.IsNullOrWhiteSpace(expected.Target))
         {
-            throw new InvalidOperationException($"Launch Services did not select {ProductName} as the URL handler.");
+            SavePrevious("mac", expected.Target);
+        }
+
+        // Refresh this bundle only. Never deregister a different installation to force a switch.
+        RunCommand(MacLsRegister, "-f", bundle);
+
+        if (!update)
+        {
+            MacLaunchServices.SetDefault(MacBundleId);
+        }
+
+        if (InspectMac().State != UrlHandlerState.Current)
+        {
+            throw new InvalidOperationException($"Launch Services did not select this copy of {ProductName}. Check for other installed copies.");
         }
     }
 
@@ -709,45 +833,136 @@ internal static partial class UrlSchemeRegistration
         [LibraryImport(CoreServices)]
         private static partial int LSSetDefaultHandlerForURLScheme(nint scheme, nint bundleId);
 
+        [LibraryImport(CoreFoundation)]
+        private static partial nint CFBundleGetMainBundle();
+        [LibraryImport(CoreFoundation)]
+        private static partial nint CFBundleCreate(nint allocator, nint url);
+        [LibraryImport(CoreFoundation)]
+        private static partial nint CFBundleGetIdentifier(nint bundle);
+        [LibraryImport(CoreFoundation)]
+        private static partial nint CFURLCreateWithString(nint allocator, nint text, nint baseUrl);
+        [LibraryImport(CoreFoundation)]
+        private static partial nint CFURLCopyFileSystemPath(nint url, nint style);
+        [LibraryImport(CoreServices)]
+        private static partial nint LSCopyDefaultApplicationURLForURL(nint url, uint roles, nint error);
+
+        public static bool IsOpenWaveBundle() => HasOpenWaveIdentifier(CFBundleGetMainBundle());
+
+        private static bool HasOpenWaveIdentifier(nint bundle) => bundle != 0 && ReadString(CFBundleGetIdentifier(bundle)) == MacBundleId;
+
+        private static bool IsOpenWaveApplication(nint url)
+        {
+            // Verify the resolved application as well as the scheme preference, which can be stale.
+            var bundle = CFBundleCreate(0, url);
+
+            if (bundle == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                return HasOpenWaveIdentifier(bundle);
+            }
+            finally
+            {
+                CFRelease(bundle);
+            }
+        }
+
         public static string? GetDefault()
         {
             var scheme = NewString("openwave");
 
             try
             {
-                var value = LSCopyDefaultHandlerForURLScheme(scheme);
-
-                if (value == 0)
-                {
-                    return null;
-                }
-
-                try
-                {
-                    var buffer = Marshal.AllocHGlobal(1024);
-
-                    try
-                    {
-                        if (!CFStringGetCString(value, buffer, 1024, Utf8))
-                        {
-                            return null;
-                        }
-
-                        return Marshal.PtrToStringUTF8(buffer);
-                    }
-                    finally
-                    {
-                        Marshal.FreeHGlobal(buffer);
-                    }
-                }
-                finally
-                {
-                    CFRelease(value);
-                }
+                return ReadAndRelease(LSCopyDefaultHandlerForURLScheme(scheme));
             }
             finally
             {
                 CFRelease(scheme);
+            }
+        }
+
+        public static string? GetDefaultPath()
+        {
+            const uint allRoles = uint.MaxValue;
+            const int posixPathStyle = 0;
+            var text = NewString("openwave://join/");
+            nint url = 0;
+            nint application = 0;
+
+            try
+            {
+                url = CFURLCreateWithString(0, text, 0);
+
+                if (url == 0)
+                {
+                    return null;
+                }
+
+                application = LSCopyDefaultApplicationURLForURL(url, allRoles, 0);
+
+                if (application == 0 || !IsOpenWaveApplication(application))
+                {
+                    return null;
+                }
+
+                return ReadAndRelease(CFURLCopyFileSystemPath(application, posixPathStyle));
+            }
+            finally
+            {
+                if (application != 0)
+                {
+                    CFRelease(application);
+                }
+
+                if (url != 0)
+                {
+                    CFRelease(url);
+                }
+
+                CFRelease(text);
+            }
+        }
+
+        private static string? ReadAndRelease(nint value)
+        {
+            try
+            {
+                return ReadString(value);
+            }
+            finally
+            {
+                if (value != 0)
+                {
+                    CFRelease(value);
+                }
+            }
+        }
+
+        private static string? ReadString(nint value)
+        {
+            if (value == 0)
+            {
+                return null;
+            }
+
+            const int capacity = 4096;
+            var buffer = Marshal.AllocHGlobal(capacity);
+
+            try
+            {
+                if (!CFStringGetCString(value, buffer, capacity, Utf8))
+                {
+                    throw new InvalidOperationException("Unable to read the Launch Services registration.");
+                }
+
+                return Marshal.PtrToStringUTF8(buffer);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
             }
         }
 
