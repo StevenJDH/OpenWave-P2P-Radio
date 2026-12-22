@@ -49,9 +49,11 @@ dotnet_style_prefer_simplified_interpolation = true:suggestion
 csharp_style_prefer_pattern_matching = true:warning
 
 # Analyzer configuration
-# Formatting and optional language modernizations remain suggestions until reviewed.
-dotnet_diagnostic.IDE0055.severity = suggestion
+## Formatting is a coding style preference.
+dotnet_diagnostic.IDE0055.severity = none
+## Allow implicit synchronization context capture.
 dotnet_diagnostic.CA2007.severity = none
+## Allow publicly accessible nested types.
 dotnet_diagnostic.CA1034.severity = none
 # SonarCloud default cognitive complexity threshold is 15. Check in SonarCloud CI.
 
