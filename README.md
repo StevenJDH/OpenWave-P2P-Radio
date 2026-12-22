@@ -6,6 +6,34 @@
 <p align="center">
   <img alt="build" src="https://github.com/StevenJDH/OpenWave-P2P-Radio/actions/workflows/dotnet-build-sonar-workflow.yml/badge.svg" />
   <img alt="GitHub release (latest by date including pre-releases)" src="https://img.shields.io/github/v/release/StevenJDH/OpenWave-P2P-Radio?include_prereleases" />
+  <img alt="GitHub All Release" src="https://img.shields.io/github/downloads/StevenJDH/OpenWave-P2P-Radio/total" />
+  <a href="https://app.codacy.com/gh/StevenJDH/OpenWave-P2P-Radio/dashboard?utm_source=gh&amp;utm_medium=referral&amp;utm_content=&amp;utm_campaign=Badge_grade">
+    <img alt="Codacy Code Quality Grade" src="https://app.codacy.com/project/badge/Grade/c3b86507b0184e6e851e378a5615a73a" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Quality Gate Status" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=alert_status" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Maintainability Rating" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=sqale_rating" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Reliability Rating" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=reliability_rating" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Technical Debt" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=sqale_index" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Code Violations by Severity" src="https://img.shields.io/sonar/violations/StevenJDH_OpenWave-P2P-Radio?format=long&amp;server=https%3A%2F%2Fsonarcloud.io" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Security Rating" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=security_rating" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Vulnerabilities" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=vulnerabilities" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="SonarCloud Lines of Code" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=ncloc" />
+  </a>
   <img alt="Maintenance" src="https://img.shields.io/badge/yes-4FCA21?label=maintained&style=flat" />
   <img alt="GitHub" src="https://img.shields.io/github/license/StevenJDH/OpenWave-P2P-Radio" />
 </p>
