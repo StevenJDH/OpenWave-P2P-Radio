@@ -16,9 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
-// Ignore Spelling: pkcs
-
 using System.Security.Cryptography;
 
 namespace OpenWave.Protocol.Identity;

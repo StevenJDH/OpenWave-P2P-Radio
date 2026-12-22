@@ -39,7 +39,9 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
     {
         _firstServer = server;
         _onInvite = onInvite;
-        _loop = Task.Run(() => ServeAsync(_stop.Token));
+
+        // The loop must dispose the first pipe even if shutdown precedes startup.
+        _loop = Task.Run(() => ServeAsync(_stop.Token), CancellationToken.None);
     }
 
     public static UrlActivationBroker? TryStart(Action<string> onInvite)
@@ -101,34 +103,30 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
 
     private async Task ServeAsync(CancellationToken ct)
     {
-        var server = Interlocked.Exchange(ref _firstServer, null);
-
         try
         {
-            while (!ct.IsCancellationRequested)
+            do
             {
-                server ??= CreateServer();
+                await using var server = Interlocked.Exchange(ref _firstServer, null) ?? CreateServer();
                 await server.WaitForConnectionAsync(ct);
 
-                using (var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false,
-                    bufferSize: 1024, leaveOpen: true))
+                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false,
+                    bufferSize: 1024, leaveOpen: true);
+                await using var writer = new StreamWriter(server, new UTF8Encoding(false),
+                    bufferSize: 1024, leaveOpen: true)
                 {
-                    using (var writer = new StreamWriter(server, new UTF8Encoding(false), bufferSize: 1024, leaveOpen: true)
-                       { AutoFlush = true })
-                    {
-                        string? url = await reader.ReadLineAsync(ct);
+                    AutoFlush = true
+                };
 
-                        if (UrlActivationArguments.TryParseUrl(url, out _))
-                        {
-                            _onInvite(url!);
-                            await writer.WriteLineAsync("OK".AsMemory(), ct);
-                        }
-                    }
+                string? url = await reader.ReadLineAsync(ct);
+
+                if (UrlActivationArguments.TryParseUrl(url, out _))
+                {
+                    _onInvite(url!);
+                    await writer.WriteLineAsync("OK".AsMemory(), ct);
                 }
-
-                server.Dispose();
-                server = null;
             }
+            while (!ct.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -138,10 +136,6 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
             ObjectDisposedException)
         {
             System.Diagnostics.Trace.TraceWarning($"OpenWave P2P Radio URL broker stopped: {error.Message}");
-        }
-        finally
-        {
-            server?.Dispose();
         }
     }
 
@@ -159,8 +153,14 @@ internal sealed class UrlActivationBroker : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _stop.Cancel();
-        await _loop;
-        _stop.Dispose();
+        try
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+            await _loop.ConfigureAwait(false);
+        }
+        finally
+        {
+            _stop.Dispose();
+        }
     }
 }

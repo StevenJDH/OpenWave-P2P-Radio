@@ -98,7 +98,8 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task ProcessPendingLinksAsync()
     {
-        await _linkActivationLock.WaitAsync();
+        // Queued invitations can replace the current session and must survive its cancellation.
+        await _linkActivationLock.WaitAsync(CancellationToken.None);
 
         try
         {

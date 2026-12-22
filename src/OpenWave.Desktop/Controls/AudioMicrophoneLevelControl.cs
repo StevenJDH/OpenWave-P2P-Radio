@@ -59,6 +59,7 @@ public sealed class AudioMicrophoneLevelControl : Control
     private const double GateMeterHeight = 75d;
     private const double GateRowTop = 61d;
     private const double GateRowHeight = 10d;
+    private const double GatePositionTolerance = 1e-6;
     private readonly float[] _levels = new float[2];
     private readonly float[] _peakMarkers = new float[2];
     private readonly int[] _holdFrames = new int[2];
@@ -137,7 +138,7 @@ public sealed class AudioMicrophoneLevelControl : Control
             ? Math.Clamp((detectorDb + 60d) / 60d, 0d, 1d)
             : 0d;
 
-        if (_gateDetectorPosition == position && _gateOpen == isOpen)
+        if (_gateOpen == isOpen && Math.Abs(_gateDetectorPosition - position) < GatePositionTolerance)
         {
             return;
         }

@@ -30,7 +30,7 @@ namespace OpenWave.Tests.Desktop;
 public sealed class DesktopFavoriteTests
 {
     [Fact]
-    public async Task ReaddingAStationPreservesIdentityAndMergesRoutes()
+    public async Task ReadingAStationPreservesIdentityAndMergesRoutes()
     {
         await using var session = new DesktopSessionFixture();
         using var station = StationIdentity.Create();

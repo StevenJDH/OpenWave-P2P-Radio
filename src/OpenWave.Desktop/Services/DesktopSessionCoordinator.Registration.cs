@@ -231,7 +231,7 @@ internal sealed partial class DesktopSessionCoordinator
             (heading, detail) => System.Diagnostics.Trace.TraceInformation($"{heading}{detail}"));
 
         _casterCandidateCancellation = cancellation;
-        _directoryCandidateTask = Task.Run(() => RunDirectoryCandidatesAsync(candidates, cancellation.Token));
+        _directoryCandidateTask = RunDirectoryCandidatesAsync(candidates, cancellation.Token);
     }
 
     private void RetireCasterDirectoryCandidates()

@@ -110,7 +110,7 @@ internal sealed partial class DesktopSessionCoordinator
     {
         var service = _tunerRelay!;
 
-        _tunerRelayWork = Task.Run(() => service.RunAsync(ct));
+        _tunerRelayWork = Task.Run(() => service.RunAsync(ct), ct);
         RefreshTunerRelayStatus();
     }
 

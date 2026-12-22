@@ -16,6 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Net;
 using OpenWave.Audio;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Media.Files;
@@ -71,23 +72,21 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task BeginCasterAsync(bool recast)
     {
-        if (_sessionKind == (recast ? SessionKind.Recast : SessionKind.Live))
-        {
-            return;
-        }
+        var target = recast ? SessionKind.Recast : SessionKind.Live;
 
-        if (_casterPortUnavailable)
+        if (_sessionKind == target || _casterPortUnavailable)
         {
             return;
         }
 
         // Validate the fallback before starting anything, even when STUN might override it.
         var fallbackEndpoint = GetAdvertisedEndpoint();
-        // Avalonia controls are thread-affine. Snapshot values before queuing work.
-        var playlist = recast ? await CreateRecastPlaylistAsync() : null;
+        RecastPlaylist? playlist = null;
 
         if (recast)
         {
+            // Avalonia controls are thread-affine. Snapshot values before queuing work.
+            playlist = await CreateRecastPlaylistAsync();
             await EnsureFfmpegAvailableAsync();
         }
 
@@ -98,8 +97,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         if (recast)
         {
-            Volatile.Write(ref _recastShuffleEnabled, _viewModel.Caster.ShuffleRecast == true ? 1 : 0);
-            Volatile.Write(ref _recastRepeatEnabled, _viewModel.Caster.RepeatRecast == true ? 1 : 0);
+            OnRecastPlaybackOptionsChanged();
         }
 
         string? inputDeviceId = recast ? null :
@@ -109,11 +107,17 @@ internal sealed partial class DesktopSessionCoordinator
 
         if (recast)
         {
-            Volatile.Write(ref _recastMonitorRequested, _viewModel.Caster.MonitorRecastLocally == true ? 1 : 0);
-            _viewModel.Caster.ShowRecastMonitorError = false;
+            OnMonitorRecastChanged();
         }
 
         await SuspendIdleStunAsync();
+        await StartCasterSessionAsync(fallbackEndpoint, playlist, inputDeviceId);
+    }
+
+    private async Task StartCasterSessionAsync(AdvertisedEndpoint fallbackEndpoint,
+        RecastPlaylist? playlist, string? inputDeviceId)
+    {
+        var recast = playlist is not null;
         _session = new CancellationTokenSource();
 
         var ct = _session.Token;
@@ -141,35 +145,7 @@ internal sealed partial class DesktopSessionCoordinator
         var mappedEndpoint = await ProbeCasterPublicEndpointAsync(ct) ?? CurrentStunMapping();
 
         _audio = _createAudioEngine();
-
-        if (!recast)
-        {
-            _audio.ConfigureNoiseGate(_viewModel.Caster.NoiseGateEnabled == true,
-                (int)_viewModel.Caster.NoiseGateThreshold);
-            _audio.ConfigureNoiseSuppression(_viewModel.Caster.NoiseSuppressionEnabled == true,
-                (int)_viewModel.Caster.NoiseSuppressionStrength);
-        }
-
-        var monitorRecast = recast && Volatile.Read(ref _recastMonitorRequested) != 0;
-
-        try
-        {
-            if (!recast || monitorRecast)
-            {
-                await _audio.StartAsync(capture: !recast, ct, inputDeviceId: inputDeviceId);
-            }
-
-            if (monitorRecast)
-            {
-                Volatile.Write(ref _recastMonitorReady, 1);
-            }
-        }
-        catch
-        {
-            await StopAsync();
-
-            throw;
-        }
+        await StartCasterAudioAsync(_audio, recast, inputDeviceId, ct);
 
         string name = GetStationName();
         var advertisedEndpoint = AdvertisedEndpoint.Select(fallbackEndpoint, mappedEndpoint);
@@ -198,21 +174,7 @@ internal sealed partial class DesktopSessionCoordinator
             StartSessionRecording(caster: true, recast: false);
         }
 
-        if (recast)
-        {
-            RunBackground(() => BroadcastPlaylistAsync(playlist!, ct),
-                () => FinishPlaylistAsync(ct), error => FinishRecastFailureAsync(error, ct));
-        }
-        else
-        {
-            RunBackground(() => _audio.CaptureAsync(
-            frame => _node.BroadcastAsync(frame, false, ct),
-            samples =>
-            {
-                _recording.Current?.TryAppend(samples);
-            }, ct));
-        }
-
+        StartCasterStream(_node, _audio, playlist, ct);
         StartAnnouncements(announcement, ct, _node.Port);
         StartReverseUplink(ct);
         StartLiveStunRefresh(ct);
@@ -225,12 +187,62 @@ internal sealed partial class DesktopSessionCoordinator
         }
     }
 
+    private async Task StartCasterAudioAsync(AudioEngine audio, bool recast,
+        string? inputDeviceId, CancellationToken ct)
+    {
+        if (!recast)
+        {
+            audio.ConfigureNoiseGate(_viewModel.Caster.NoiseGateEnabled == true,
+                (int)_viewModel.Caster.NoiseGateThreshold);
+            audio.ConfigureNoiseSuppression(_viewModel.Caster.NoiseSuppressionEnabled == true,
+                (int)_viewModel.Caster.NoiseSuppressionStrength);
+        }
+
+        var monitorRecast = recast && Volatile.Read(ref _recastMonitorRequested) != 0;
+
+        try
+        {
+            if (!recast || monitorRecast)
+            {
+                await audio.StartAsync(capture: !recast, ct, inputDeviceId: inputDeviceId);
+            }
+
+            if (monitorRecast)
+            {
+                Volatile.Write(ref _recastMonitorReady, 1);
+            }
+        }
+        catch
+        {
+            await StopAsync();
+
+            throw;
+        }
+    }
+
+    private void StartCasterStream(RadioNode node, AudioEngine audio, RecastPlaylist? playlist,
+        CancellationToken ct)
+    {
+        if (playlist is not null)
+        {
+            RunBackground(() => BroadcastPlaylistAsync(playlist, ct),
+                () => FinishPlaylistAsync(ct), error => FinishRecastFailureAsync(error, ct));
+
+            return;
+        }
+
+        RunBackground(() => audio.CaptureAsync(
+            frame => node.BroadcastAsync(frame, false, ct),
+            samples => _recording.Current?.TryAppend(samples), ct));
+    }
+
     private Task<RecastPlaylist> CreateRecastPlaylistAsync()
     {
         var mode = (RecastSourceKind)_viewModel.Caster.RecastSourceIndex;
         string? path = _viewModel.Caster.RecastPath?.Trim();
 
-        return Task.Run(() => RecastPlaylist.LoadForBroadcast(path, mode));
+        // Preview and startup validation are independent of the current session.
+        return Task.Run(() => RecastPlaylist.LoadForBroadcast(path, mode), CancellationToken.None);
     }
 
     private async Task OnBrowseRecastSource()
@@ -384,7 +396,7 @@ internal sealed partial class DesktopSessionCoordinator
                 // signed Opus frames sent to listeners. A failed attempt can be retried.
                 var audio = _audio!;
 
-                _recastMonitorStartTask = Task.Run(() => StartRecastMonitorAsync(audio, ct));
+                _recastMonitorStartTask = Task.Run(() => StartRecastMonitorAsync(audio, ct), ct);
             }
         }
     }
@@ -417,6 +429,28 @@ internal sealed partial class DesktopSessionCoordinator
                 _viewModel.Caster.ShowRecastMonitorError = true;
             });
         }
+    }
+
+    private async Task StopRecastMonitorAsync()
+    {
+        // A local output device may still be opening when RECAST is stopped.
+        // Wait before disposing the audio engine or starting a different session.
+        if (_recastMonitorStartTask is { } monitorStart)
+        {
+            try
+            {
+                await monitorStart;
+            }
+            catch (OperationCanceledException) when (monitorStart.IsCanceled)
+            {
+                // Cancellation can prevent the queued monitor from starting.
+            }
+
+            _recastMonitorStartTask = null;
+        }
+
+        Volatile.Write(ref _recastMonitorReady, 0);
+        Volatile.Write(ref _recastMonitorRequested, 0);
     }
 
     private async Task FinishRecastFailureAsync(Exception error, CancellationToken ct)
@@ -462,73 +496,82 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.ConnectionStatus = "Playlist completed · ready to connect";
     }
 
-    private async Task<System.Net.IPEndPoint?> ProbeCasterPublicEndpointAsync(CancellationToken ct)
+    private async Task<IPEndPoint?> ProbeCasterPublicEndpointAsync(CancellationToken ct)
     {
-        // Optional STUN mapping discovery on the actual Caster UDP socket.
-        // Do not advertise the mapping unless the operator explicitly opts in.
-        System.Net.IPEndPoint? mappedEndpoint = null;
         string? stunHost = _network.StunHost;
 
-        if (!string.IsNullOrWhiteSpace(stunHost))
+        if (string.IsNullOrWhiteSpace(stunHost))
         {
-            string server = $"{stunHost.Trim()}:{_network.StunPort}";
-            var advertise = _network.AdvertiseStun;
+            return null;
+        }
 
-            SetStunIndicator(ConnectivityState.Pending, "Checking mapping", $"STUN server: {server}\nProbing the Caster UDP socket.");
+        string server = $"{stunHost.Trim()}:{_network.StunPort}";
+        var advertise = _network.AdvertiseStun;
+        IPEndPoint? mappedEndpoint = null;
 
-            try
+        SetStunIndicator(ConnectivityState.Pending, "Checking mapping",
+            $"STUN server: {server}\nProbing the Caster UDP socket.");
+
+        try
+        {
+            if (!_network.TryGetStunPort(out var stunPort))
             {
-                if (!_network.TryGetStunPort(out var stunPort))
-                {
-                    throw new ArgumentException("OPENWAVE_STUN_PORT must be a valid UDP port between 1 and 65535.");
-                }
-
-                var mapped = await _node!.ProbePublicEndpointAsync(stunHost, stunPort, ct);
-
-                if (mapped is not null)
-                {
-                    System.Diagnostics.Trace.TraceInformation($"STUN public UDP mapping: {mapped}");
-
-                    var useMapping = advertise && DirectoryRegistrationPolicy.IsPublicAddress(mapped.Address);
-
-                    if (useMapping)
-                    {
-                        mappedEndpoint = mapped;
-
-                        if (_persistentCasterSocket is not null)
-                        {
-                            SetStunMapping(mapped);
-                        }
-                    }
-
-                    string detail = useMapping
-                        ? "Selected for the Caster invitation and directory registration (if enabled)."
-                        : advertise
-                            ? "Not advertised because the STUN address is not publicly routable."
-                            : "Advertisement disabled (OPENWAVE_STUN_ADVERTISE is not 1).";
-
-                    SetStunIndicator(useMapping ? ConnectivityState.Success :
-                            advertise ? ConnectivityState.Error : ConnectivityState.Info,
-                        useMapping ? "Mapping advertised" : advertise ? "Mapping not public" : "Mapping discovered",
-                        $"STUN server: {server}\nObserved public UDP mapping: {mapped}\n{detail}\n" +
-                        "STUN does not prove that external listeners can reach this mapping.");
-                }
-                else
-                {
-                    SetStunIndicator(ConnectivityState.Error, "Mapping unavailable",
-                        $"STUN server: {server}\nNo public UDP mapping was returned.\nDirect internet reachability has not been verified.");
-                }
+                throw new ArgumentException("OPENWAVE_STUN_PORT must be a valid UDP port between 1 and 65535.");
             }
-            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or
-                TimeoutException or ArgumentException or InvalidOperationException)
+
+            var mapped = await _node!.ProbePublicEndpointAsync(stunHost, stunPort, ct);
+
+            if (mapped is null)
             {
-                System.Diagnostics.Trace.TraceWarning($"STUN probe failed: {ex.Message}");
                 SetStunIndicator(ConnectivityState.Error, "Mapping unavailable",
-                    $"STUN server: {server}\nProbe failed: {ex.Message}");
+                    $"STUN server: {server}\nNo public UDP mapping was returned.\nDirect internet reachability has not been verified.");
+
+                return null;
             }
+
+            System.Diagnostics.Trace.TraceInformation($"STUN public UDP mapping: {mapped}");
+
+            // Only advertise a public mapping when the operator explicitly opts in.
+            var useMapping = advertise && DirectoryRegistrationPolicy.IsPublicAddress(mapped.Address);
+
+            if (useMapping)
+            {
+                mappedEndpoint = mapped;
+
+                if (_persistentCasterSocket is not null)
+                {
+                    SetStunMapping(mapped);
+                }
+            }
+
+            ShowCasterStunMapping(server, mapped, advertise, useMapping);
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or
+            TimeoutException or ArgumentException or InvalidOperationException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"STUN probe failed: {ex.Message}");
+            SetStunIndicator(ConnectivityState.Error, "Mapping unavailable",
+                $"STUN server: {server}\nProbe failed: {ex.Message}");
         }
 
         return mappedEndpoint;
+    }
+
+    private void ShowCasterStunMapping(string server, IPEndPoint mapped, bool advertise, bool useMapping)
+    {
+        var (state, label, detail) = (advertise, useMapping) switch
+        {
+            (true, true) => (ConnectivityState.Success, "Mapping advertised",
+                "Selected for the Caster invitation and directory registration (if enabled)."),
+            (true, false) => (ConnectivityState.Error, "Mapping not public",
+                "Not advertised because the STUN address is not publicly routable."),
+            _ => (ConnectivityState.Info, "Mapping discovered",
+                "Advertisement disabled (OPENWAVE_STUN_ADVERTISE is not 1).")
+        };
+
+        SetStunIndicator(state, label,
+            $"STUN server: {server}\nObserved public UDP mapping: {mapped}\n{detail}\n" +
+            "STUN does not prove that external listeners can reach this mapping.");
     }
 
     private void StartReverseUplink(CancellationToken ct)

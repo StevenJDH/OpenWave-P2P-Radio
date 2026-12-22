@@ -39,10 +39,10 @@ public sealed class RadioNodeLimitPreferencesTests
         Assert.Equal(RadioNodeLimits.DefaultPeerKiBPerSecond, settings.TunerRelayPeerKiBPerSecond);
         Assert.Equal(128, RadioNodeLimits.MaximumDownstreamPeers);
         Assert.Equal(16, RadioNodeLimits.MinimumPeerKiBPerSecond);
-        Assert.Equal((decimal)RadioNodeLimits.MaximumDownstreamPeers, caster.MaximumPeers);
-        Assert.Equal((decimal)RadioNodeLimits.MinimumPeerKiBPerSecond, caster.MinimumPeerBandwidth);
-        Assert.Equal((decimal)RadioNodeLimits.MaximumPeerKiBPerSecond, relay.MaximumPeerBandwidth);
-        Assert.Equal((decimal)RadioNodeLimits.MinimumPeerKiBPerSecond, relay.MinimumPeerBandwidth);
+        Assert.Equal((decimal)RadioNodeLimits.MaximumDownstreamPeers, CasterViewModel.MaximumPeers);
+        Assert.Equal((decimal)RadioNodeLimits.MinimumPeerKiBPerSecond, CasterViewModel.MinimumPeerBandwidth);
+        Assert.Equal((decimal)RadioNodeLimits.MaximumPeerKiBPerSecond, RelayViewModel.MaximumPeerBandwidth);
+        Assert.Equal((decimal)RadioNodeLimits.MinimumPeerKiBPerSecond, RelayViewModel.MinimumPeerBandwidth);
     }
 
     [Theory]

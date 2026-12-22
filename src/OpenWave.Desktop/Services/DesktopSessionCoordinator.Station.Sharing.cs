@@ -120,12 +120,43 @@ internal sealed partial class DesktopSessionCoordinator
             _ => "Invitation URL"
         };
 
-        var validInvite = StationInvite.TryParse(_viewModel.Station.Invitation, out var invitation) &&
-            invitation is not null;
-        var canGenerate = validInvite && _shareLinks is not null;
+        var invitation = StationInvite.TryParse(_viewModel.Station.Invitation, out var parsed) ? parsed : null;
+        var links = _shareLinks;
+        var canGenerate = invitation is not null && links is not null;
 
-        _viewModel.Station.CanCopyStationShare = validInvite && (isUrl || canGenerate);
+        _viewModel.Station.CanCopyStationShare = isUrl ? invitation is not null : canGenerate;
         _viewModel.Station.ShowSharePreviewPanel = !isUrl && canGenerate;
+        UpdateStationSharePreview(canGenerate);
+
+        string stationName = GetStationName();
+
+        _viewModel.Station.SharePreviewStationNameText = stationName;
+
+        if (isUrl)
+        {
+            _viewModel.Station.ShareOutputHintText =
+                "The direct invitation URL opens OpenWave P2P Radio when its URL handler is registered.";
+
+            return;
+        }
+
+        if (invitation is null || links is null)
+        {
+            _viewModel.Station.ShareSnippet = links is null
+                ? "Station share metadata is unavailable. Check the Desktop project file."
+                : "A valid station invitation is needed before a button can be generated.";
+            _viewModel.Station.ShareOutputHintText = "Correct the station endpoint to generate a share button.";
+
+            return;
+        }
+
+        _viewModel.Station.ShareSnippet = CreateStationShareSnippet(invitation, stationName, links);
+        _viewModel.Station.ShareOutputHintText =
+            "This button opens the HTTPS station page. The page then launches OpenWave P2P Radio.";
+    }
+
+    private void UpdateStationSharePreview(bool canGenerate)
+    {
         _viewModel.Station.ShowShareMarkdownPreview = _shareFormat == ShareFormat.Markdown && canGenerate;
         _viewModel.Station.ShowShareMarkdownVectorImage = _markdownShareStyle == MarkdownShareStyle.Button;
         _viewModel.Station.ShowShareMarkdownButton2VectorImage = _markdownShareStyle == MarkdownShareStyle.Button2;
@@ -137,35 +168,24 @@ internal sealed partial class DesktopSessionCoordinator
             (_htmlShareStyle is HtmlShareStyle.Compact or HtmlShareStyle.Compact2) && canGenerate;
         _viewModel.Station.ShowShareHtmlCompactVectorImage = _htmlShareStyle == HtmlShareStyle.Compact;
         _viewModel.Station.ShowShareHtmlCompact2VectorImage = _htmlShareStyle == HtmlShareStyle.Compact2;
-        _viewModel.Station.SharePreviewStationNameText = GetStationName();
+    }
 
-        if (isUrl)
+    private string CreateStationShareSnippet(StationInvite invitation, string stationName, StationShareLinks links)
+    {
+        if (_shareFormat == ShareFormat.Markdown)
         {
-            _viewModel.Station.ShareOutputHintText = "The direct invitation URL opens OpenWave P2P Radio when its URL handler is registered.";
-
-            return;
+            return StationShareMarkup.Markdown(invitation, stationName, links, _markdownShareStyle);
         }
 
-        if (!canGenerate)
+        if (_htmlShareStyle == HtmlShareStyle.Card)
         {
-            _viewModel.Station.ShareSnippet = _shareLinks is null
-                ? "Station share metadata is unavailable. Check the Desktop project file."
-                : "A valid station invitation is needed before a button can be generated.";
-            _viewModel.Station.ShareOutputHintText = "Correct the station endpoint to generate a share button.";
-
-            return;
+            return StationShareMarkup.HtmlCard(invitation, stationName, links);
         }
 
-        string stationName = GetStationName();
+        var style = _htmlShareStyle == HtmlShareStyle.Compact2
+            ? CompactHtmlShareStyle.Compact2 : CompactHtmlShareStyle.Compact;
 
-        _viewModel.Station.ShareSnippet = _shareFormat == ShareFormat.Markdown
-            ? StationShareMarkup.Markdown(invitation!, stationName, _shareLinks!, _markdownShareStyle)
-            : _htmlShareStyle == HtmlShareStyle.Card
-                ? StationShareMarkup.HtmlCard(invitation!, stationName, _shareLinks!)
-                : StationShareMarkup.HtmlCompact(invitation!, stationName, _shareLinks!,
-                    _htmlShareStyle == HtmlShareStyle.Compact2
-                        ? CompactHtmlShareStyle.Compact2 : CompactHtmlShareStyle.Compact);
-        _viewModel.Station.ShareOutputHintText = "This button opens the HTTPS station page. The page then launches OpenWave P2P Radio.";
+        return StationShareMarkup.HtmlCompact(invitation, stationName, links, style);
     }
 
     private async Task OnCopyStationShare()

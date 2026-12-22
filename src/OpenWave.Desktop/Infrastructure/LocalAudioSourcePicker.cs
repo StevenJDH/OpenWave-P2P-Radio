@@ -38,7 +38,7 @@ internal static class LocalAudioSourcePicker
                 AllowMultiple = false
             });
 
-            return folders.FirstOrDefault()?.TryGetLocalPath();
+            return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
         }
 
         IReadOnlyList<string> patterns = kind switch
@@ -54,6 +54,6 @@ internal static class LocalAudioSourcePicker
             FileTypeFilter = [new FilePickerFileType("Audio source") { Patterns = patterns }]
         });
 
-        return files.FirstOrDefault()?.TryGetLocalPath();
+        return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 }

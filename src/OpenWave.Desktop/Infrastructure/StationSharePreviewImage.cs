@@ -237,7 +237,7 @@ internal static partial class StationSharePreviewImage
         };
     }
 
-    private static Transform SvgTransform(string value)
+    private static MatrixTransform SvgTransform(string value)
     {
         // Our SVG assets use only translate(x,y) and scale(x,y), in that order.
         // SVG applies transformations from right to left, so retain the translation
@@ -282,6 +282,6 @@ internal static partial class StationSharePreviewImage
 
     private static string? Attribute(XElement element, string name) => (string?)element.Attribute(name);
 
-    private static double Number(XElement element, string attribute)  => Attribute(element, attribute) is { } value
+    private static double Number(XElement element, string attribute) => Attribute(element, attribute) is { } value
             ? double.Parse(value, Invariant) : 0;
 }

@@ -108,7 +108,7 @@ public sealed class SessionTransitionGateTests
         using var cts = new CancellationTokenSource();
         var waiting = gate.WaitAsync(cts.Token);
 
-        cts.Cancel();
+        await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         Assert.True(gate.IsActive);
         release.SetResult(true);

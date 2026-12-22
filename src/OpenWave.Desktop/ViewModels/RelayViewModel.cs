@@ -39,10 +39,10 @@ public sealed class RelayViewModel : ViewModelBase
 
     public PeerCapacityEstimatorViewModel CapacityEstimator { get; }
 
-    public decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
-    public decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
-    public decimal MinimumPeerBandwidth => RadioNodeLimits.MinimumPeerKiBPerSecond;
-    public decimal MaximumPeerBandwidth => RadioNodeLimits.MaximumPeerKiBPerSecond;
+    public static decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
+    public static decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
+    public static decimal MinimumPeerBandwidth => RadioNodeLimits.MinimumPeerKiBPerSecond;
+    public static decimal MaximumPeerBandwidth => RadioNodeLimits.MaximumPeerKiBPerSecond;
 
     private decimal? _peerKiBPerSecond = RadioNodeLimits.DefaultPeerKiBPerSecond;
     public decimal? PeerKiBPerSecond

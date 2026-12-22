@@ -37,10 +37,10 @@ public sealed class CasterViewModel : RecordingWorkspaceViewModel
 
     public PeerCapacityEstimatorViewModel CapacityEstimator { get; }
 
-    public decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
-    public decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
-    public decimal MinimumPeerBandwidth => RadioNodeLimits.MinimumPeerKiBPerSecond;
-    public decimal MaximumPeerBandwidth => RadioNodeLimits.MaximumPeerKiBPerSecond;
+    public static decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
+    public static decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
+    public static decimal MinimumPeerBandwidth => RadioNodeLimits.MinimumPeerKiBPerSecond;
+    public static decimal MaximumPeerBandwidth => RadioNodeLimits.MaximumPeerKiBPerSecond;
 
     private decimal? _maxPeers = RadioNodeLimits.DefaultDesktopPeers;
     public decimal? MaxPeers

@@ -16,9 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
-// Ignore Spelling: Expirations Untrusted Middleware Rethrown
-
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;

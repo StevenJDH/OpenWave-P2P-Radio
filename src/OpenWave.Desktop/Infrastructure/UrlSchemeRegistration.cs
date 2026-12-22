@@ -325,13 +325,11 @@ internal static partial class UrlSchemeRegistration
 
         using (var capabilities = Registry.CurrentUser.OpenSubKey(WindowsCapabilitiesKey))
         {
-            using (var associations = capabilities?.OpenSubKey("UrlAssociations"))
-            {
-                removeCapabilities = string.Equals(capabilities?.GetValue(WindowsOwnerValue) as string,
-                        WindowsProgId, StringComparison.Ordinal) &&
-                    string.Equals(associations?.GetValue("openwave") as string,
-                        WindowsProgId, StringComparison.Ordinal);
-            }
+            using var associations = capabilities?.OpenSubKey("UrlAssociations");
+            removeCapabilities = string.Equals(capabilities?.GetValue(WindowsOwnerValue) as string,
+                    WindowsProgId, StringComparison.Ordinal) &&
+                string.Equals(associations?.GetValue("openwave") as string,
+                    WindowsProgId, StringComparison.Ordinal);
         }
 
         if (removeCapabilities)

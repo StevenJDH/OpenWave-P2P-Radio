@@ -67,14 +67,17 @@ internal sealed partial class DesktopSessionCoordinator
             _reverseUplinkWasConnected = true;
         }
 
-        string detail = connected ? "Relay connected" :
-            _reverseUplinkWasConnected ? "Reconnecting" : "Connecting to relay";
-        string description = connected ? "Authenticated reverse uplink established." :
-            _reverseUplinkWasConnected ? "Connection lost. Retrying authentication." :
-                "Waiting for the authenticated reverse uplink handshake.";
+        var (state, detail, description) = (connected, _reverseUplinkWasConnected) switch
+        {
+            (true, _) => (ConnectivityState.Success, "Relay connected",
+                "Authenticated reverse uplink established."),
+            (false, true) => (ConnectivityState.Pending, "Reconnecting",
+                "Connection lost. Retrying authentication."),
+            _ => (ConnectivityState.Pending, "Connecting to relay",
+                "Waiting for the authenticated reverse uplink handshake.")
+        };
 
-        SetReverseUplinkIndicator(connected ? ConnectivityState.Success : ConnectivityState.Pending,
-            detail, $"Relay: {_reverseUplinkTarget}\n{description}");
+        SetReverseUplinkIndicator(state, detail, $"Relay: {_reverseUplinkTarget}\n{description}");
     }
 
     private void ResetCasterConnectivityIndicators()

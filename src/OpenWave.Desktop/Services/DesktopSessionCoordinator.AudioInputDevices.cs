@@ -59,7 +59,7 @@ internal sealed partial class DesktopSessionCoordinator
         {
             _viewModel.Caster.InputDevices =
                 new[] { new CasterInputDeviceOption("System default input", null) };
-            _viewModel.Caster.SelectedInputDevice = _viewModel.Caster.InputDevices!.Cast<object>().First();
+            _viewModel.Caster.SelectedInputDevice = _viewModel.Caster.InputDevices.Cast<object>().First();
         }
         finally
         {

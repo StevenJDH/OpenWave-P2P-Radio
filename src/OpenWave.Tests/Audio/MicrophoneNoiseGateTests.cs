@@ -16,9 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
-// Ignore Spelling: Pcm
-
 using OpenWave.Audio;
 using OpenWave.Audio.Microphone;
 using Xunit;

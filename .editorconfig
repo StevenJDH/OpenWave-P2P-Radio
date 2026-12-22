@@ -53,4 +53,11 @@ csharp_style_prefer_pattern_matching = true:warning
 dotnet_diagnostic.IDE0055.severity = suggestion
 dotnet_diagnostic.CA2007.severity = none
 dotnet_diagnostic.CA1034.severity = none
-# SonarCloud default cognitive complexity threshold is 15; check in SonarCloud CI.
+# SonarCloud default cognitive complexity threshold is 15. Check in SonarCloud CI.
+
+# Microsoft Visual Studio Spell Checker
+spelling_exclusion_path = IgnoredWords.dic
+
+# EWSoftware Visual Studio Spell Checker
+vsspell_section_id = 9f07c577adcd4fd7a93a42a503828225
+vsspell_ignored_words_9f07c577adcd4fd7a93a42a503828225 = File:IgnoredWords.dic

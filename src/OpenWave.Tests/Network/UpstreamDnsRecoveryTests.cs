@@ -181,7 +181,7 @@ public sealed class UpstreamDnsRecoveryTests
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
-        cancel.Cancel();
+        await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.RefreshAsync(cancel.Token));
     }
 

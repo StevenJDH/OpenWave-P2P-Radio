@@ -79,7 +79,7 @@ public sealed class AtomicFileStorageTests
                 TestContext.Current.CancellationToken);
             await AtomicFileStorage.WriteAllBytesAsync(path, Encoding.UTF8.GetBytes("two"),
                 TestContext.Current.CancellationToken);
-            Assert.Equal("two", File.ReadAllText(path));
+            Assert.Equal("two", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
             Assert.Empty(Directory.EnumerateFiles(folder, "*.tmp"));
         }
         finally

@@ -87,7 +87,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         if (candidates is not null)
         {
-            _directoryCandidateTask = Task.Run(() => RunDirectoryCandidatesAsync(candidates, ct));
+            _directoryCandidateTask = RunDirectoryCandidatesAsync(candidates, ct);
         }
 
         _audio = _createAudioEngine();
@@ -198,14 +198,7 @@ internal sealed partial class DesktopSessionCoordinator
         switch (health)
         {
             case PlaybackHealth.Disconnected:
-                _viewModel.PlayingMode = _tunerWasConnected ? "Reconnecting…" : "Connecting…";
-                _viewModel.PlayingDetail = status.RetryBackoffActive
-                    ? "Station unavailable · automatic retries continuing at reduced frequency."
-                    : "Searching for a reachable upstream peer.";
-                _viewModel.ConnectionStatus = _tunerWasConnected
-                    ? "Upstream disconnected · attempting failover"
-                    : "No reachable upstream yet · connecting automatically";
-                SetBadge(_tunerWasConnected ? "RECONNECTING" : "CONNECTING", "status-connecting");
+                ShowDisconnectedState(status.RetryBackoffActive);
                 break;
             case PlaybackHealth.WaitingForFirstFrame:
                 _viewModel.PlayingMode = "Connected · awaiting first packet";
@@ -235,6 +228,18 @@ internal sealed partial class DesktopSessionCoordinator
                 SetBadge("CONNECTED · AUDIO STALLED", "status-connecting");
                 break;
         }
+    }
+
+    private void ShowDisconnectedState(bool retryBackoffActive)
+    {
+        _viewModel.PlayingMode = _tunerWasConnected ? "Reconnecting…" : "Connecting…";
+        _viewModel.PlayingDetail = retryBackoffActive
+            ? "Station unavailable · automatic retries continuing at reduced frequency."
+            : "Searching for a reachable upstream peer.";
+        _viewModel.ConnectionStatus = _tunerWasConnected
+            ? "Upstream disconnected · attempting failover"
+            : "No reachable upstream yet · connecting automatically";
+        SetBadge(_tunerWasConnected ? "RECONNECTING" : "CONNECTING", "status-connecting");
     }
 
     private void ShowStandbyTitle()
@@ -294,7 +299,8 @@ internal sealed partial class DesktopSessionCoordinator
     {
         try
         {
-            await candidates.RunAsync(ct);
+            // Handle cancellation here even if it happens before the worker starts.
+            await Task.Run(() => candidates.RunAsync(ct), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -371,7 +377,9 @@ internal sealed partial class DesktopSessionCoordinator
                 // Capture the path on the dispatcher thread, not inside Task.Run.
                 string? path = _viewModel.Tuner.LocalFilePath?.Trim();
                 var mode = (RecastSourceKind)_viewModel.Tuner.LocalSourceIndex;
-                var playlist = await Task.Run(() => RecastPlaylist.Load(path, mode));
+
+                // Validate the new playlist before replacing the current session.
+                var playlist = await Task.Run(() => RecastPlaylist.Load(path, mode), CancellationToken.None);
 
                 await EnsureFfmpegAvailableAsync();
 

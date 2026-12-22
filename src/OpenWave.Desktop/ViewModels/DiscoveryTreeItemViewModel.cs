@@ -64,7 +64,12 @@ public sealed class DiscoveryTreeItemViewModel : INotifyPropertyChanged
             }
 
             var recasts = Group.Endpoints.Count(endpoint => endpoint.IsRecast);
-            string mode = recasts == 0 ? "LIVE" : recasts == Group.Endpoints.Count ? "RECAST" : "LIVE / RECAST";
+            string mode = recasts switch
+            {
+                0 => "LIVE",
+                _ when recasts == Group.Endpoints.Count => "RECAST",
+                _ => "LIVE / RECAST"
+            };
 
             // Keep the row compact. Hover the name to see the full GUID.
             return $"{mode} — {Group.Name} (ID: {Group.StationId.ToString("N")[..8]})";
@@ -81,9 +86,12 @@ public sealed class DiscoveryTreeItemViewModel : INotifyPropertyChanged
             }
 
             var count = Group.Endpoints.Count;
-            string roles = Group.Endpoints.Any(endpoint => endpoint.Role == "relay")
-                ? Group.Endpoints.Any(endpoint => endpoint.Role == "caster") ? "Caster + Relay" : "Relay"
-                : "Caster";
+            string roles = "Caster";
+
+            if (Group.Endpoints.Any(endpoint => endpoint.Role == "relay"))
+            {
+                roles = Group.Endpoints.Any(endpoint => endpoint.Role == "caster") ? "Caster + Relay" : "Relay";
+            }
 
             return $"{count} endpoint{(count == 1 ? string.Empty : "s")} · {roles}";
         }

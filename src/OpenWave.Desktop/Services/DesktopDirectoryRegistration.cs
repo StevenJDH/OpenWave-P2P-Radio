@@ -80,7 +80,9 @@ internal sealed class DesktopDirectoryRegistration
         _createIdentity = createIdentity;
         _identity = identity;
         _status = PendingStatus();
-        _worker = Task.Run(RunAsync);
+
+        // RunAsync must reach its cleanup block even if retirement starts immediately.
+        _worker = Task.Run(RunAsync, CancellationToken.None);
     }
 
     internal DirectoryRegistrationStatus Status
@@ -240,9 +242,16 @@ internal sealed class DesktopDirectoryRegistration
     }
 
     private string SuccessMessage(DirectoryRegistrationSnapshot snapshot)
-        => _relay ? "Registered as a relay with directory and set to refresh every 12 seconds."
-            : snapshot.UsesStun ? "Registered public STUN endpoint with directory and set to refresh every 12 seconds."
+    {
+        if (_relay)
+        {
+            return "Registered as a relay with directory and set to refresh every 12 seconds.";
+        }
+
+        return snapshot.UsesStun
+            ? "Registered public STUN endpoint with directory and set to refresh every 12 seconds."
             : "Registered with directory and set to refresh every 12 seconds.";
+    }
 
     private Task WithdrawAsync() => _publisher?.WithdrawBestEffortAsync() ?? Task.CompletedTask;
 

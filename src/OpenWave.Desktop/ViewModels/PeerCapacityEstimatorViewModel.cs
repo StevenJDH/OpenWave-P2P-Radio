@@ -48,9 +48,9 @@ public sealed class PeerCapacityEstimatorViewModel : ViewModelBase
     }
 
     public bool AllowReverseUplink { get; }
-    public decimal UploadMaximum => MaximumUploadMbps;
-    public decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
-    public decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
+    public static decimal UploadMaximum => MaximumUploadMbps;
+    public static decimal MinimumPeers => RadioNodeLimits.MinimumConfiguredPeers;
+    public static decimal MaximumPeers => RadioNodeLimits.MaximumDownstreamPeers;
 
     public decimal? UploadMbps
     {
@@ -157,9 +157,13 @@ public sealed record PeerCapacityEstimate(bool HasInput, double AllocationPercen
     public string RecommendedText => HasInput ? FormatPeerCount(RecommendedPeers) : "—";
     public string EstimatedUploadText => HasInput ? $"{EstimatedUploadMbps:0.000} Mbps" : "—";
     public string AggregateMediaBudgetText => CanApply ? $"{AggregateMediaBudgetMbps:0.000} Mbps" : "—";
-    public string StatusText => !HasInput ? "Enter a valid measured upload speed and proposed application safety limit." :
-        CanApply ? "Apply the recommendation to the next session's maximum downstream peers." :
-        "No direct peers fit within this allocation. No setting will be applied.";
+
+    public string StatusText => this switch
+    {
+        { HasInput: false } => "Enter a valid measured upload speed and proposed application safety limit.",
+        { CanApply: true } => "Apply the recommendation to the next session's maximum downstream peers.",
+        _ => "No direct peers fit within this allocation. No setting will be applied."
+    };
 
     private static string FormatPeerCount(int peers) => $"{peers:N0} {(peers == 1 ? "peer" : "peers")}";
 }

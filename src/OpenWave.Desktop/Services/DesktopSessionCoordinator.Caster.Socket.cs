@@ -21,6 +21,7 @@ using System.Net.Sockets;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Network.Directory;
 using OpenWave.Network.Discovery;
+using OpenWave.Network.Nodes;
 using OpenWave.Network.Transport;
 
 namespace OpenWave.Desktop.Services;
@@ -233,22 +234,7 @@ internal sealed partial class DesktopSessionCoordinator
                 var mapped = await IdleStunProbe.ProbeAsync(socket,
                     _network.StunHost!, GetStunPort(), ct);
 
-                await _host.InvokeAsync(() =>
-                {
-                    if (_closing || ct.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    if (mapped is not null && DirectoryRegistrationPolicy.IsPublicAddress(mapped.Address))
-                    {
-                        SetStunMapping(mapped);
-                    }
-                    else
-                    {
-                        ExpireStunMapping();
-                    }
-                });
+                await _host.InvokeAsync(() => ApplyStunRefresh(mapped, ct));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -276,7 +262,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task SuspendIdleStunAsync()
     {
-        _idleStunCancellation?.Cancel();
+        await CancelAsync(_idleStunCancellation);
 
         if (_idleStunTask is not null)
         {
@@ -304,51 +290,54 @@ internal sealed partial class DesktopSessionCoordinator
 
         var node = _node;
 
-        RunBackground(async () =>
+        RunBackground(() => RefreshLiveStunAsync(node, ct));
+    }
+
+    private async Task RefreshLiveStunAsync(RadioNode node, CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(StunRefreshInterval);
+
+        while (await timer.WaitForNextTickAsync(ct))
         {
-            using var timer = new PeriodicTimer(StunRefreshInterval);
-
-            while (await timer.WaitForNextTickAsync(ct))
+            try
             {
-                try
-                {
-                    var mapped = await node.ProbePublicEndpointAsync(
-                        _network.StunHost!, GetStunPort(), ct);
+                var mapped = await node.ProbePublicEndpointAsync(_network.StunHost!, GetStunPort(), ct);
 
-                    await _host.InvokeAsync(() =>
-                    {
-                        if (_closing || ct.IsCancellationRequested || !ReferenceEquals(_node, node))
-                        {
-                            return;
-                        }
-
-                        if (mapped is not null && DirectoryRegistrationPolicy.IsPublicAddress(mapped.Address))
-                        {
-                            SetStunMapping(mapped);
-                        }
-                        else
-                        {
-                            ExpireStunMapping();
-                        }
-                    });
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    break;
-                }
-                catch (Exception error) when (error is SocketException or ArgumentException or
-                    InvalidOperationException)
-                {
-                    System.Diagnostics.Trace.TraceWarning($"Active STUN refresh failed: {error.Message}");
-                    await _host.InvokeAsync(ExpireStunMapping);
-                }
+                await _host.InvokeAsync(() => ApplyStunRefresh(mapped, ct, node));
             }
-        });
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception error) when (error is SocketException or ArgumentException or
+                InvalidOperationException)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Active STUN refresh failed: {error.Message}");
+                await _host.InvokeAsync(ExpireStunMapping);
+            }
+        }
+    }
+
+    private void ApplyStunRefresh(IPEndPoint? mapped, CancellationToken ct, RadioNode? node = null)
+    {
+        if (_closing || ct.IsCancellationRequested || (node is not null && !ReferenceEquals(_node, node)))
+        {
+            return;
+        }
+
+        if (mapped is not null && DirectoryRegistrationPolicy.IsPublicAddress(mapped.Address))
+        {
+            SetStunMapping(mapped);
+        }
+        else
+        {
+            ExpireStunMapping();
+        }
     }
 
     private async Task ShutdownCasterSocketAsync()
     {
-        _portMonitorCancellation?.Cancel();
+        await CancelAsync(_portMonitorCancellation);
 
         if (_portMonitorTask is not null)
         {

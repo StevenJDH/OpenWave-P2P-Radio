@@ -109,40 +109,7 @@ internal sealed partial class DesktopSessionCoordinator
     {
         InitializeSpectrum();
         InitializeMicrophoneMeter();
-        _viewModel.Discover.Stations = _visibleStationItems;
-        _viewModel.Discover.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(DiscoverViewModel.SelectedStation))
-            {
-                UpdateDiscoverSelectionUi();
-            }
-            else if (change.PropertyName == nameof(DiscoverViewModel.SearchText))
-            {
-                OnStationSearchChanged();
-            }
-            else if (change.PropertyName == nameof(DiscoverViewModel.DirectoryUrl))
-            {
-                OnDirectoryUrlChanged();
-            }
-            else if (change.PropertyName == nameof(DiscoverViewModel.PageSizeIndex))
-            {
-                OnStationPageSizeChanged();
-            }
-        };
-        _viewModel.Station.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(StationViewModel.AdvertisedHost))
-            {
-                OnAdvertisedHostChanged();
-            }
-        };
-        _viewModel.Tuner.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(TunerViewModel.Invitation))
-            {
-                UpdateTunerFavoriteStar();
-            }
-        };
+        InitializeSessionBindings();
         RefreshStationBrowsePage();
         InitializeFavorites();
         AudioRecorder.CleanupStaleRecordingMetadataFiles(_recordingsDirectory);
@@ -208,6 +175,43 @@ internal sealed partial class DesktopSessionCoordinator
         _timer.Start();
     }
 
+    private void InitializeSessionBindings()
+    {
+        _viewModel.Discover.Stations = _visibleStationItems;
+        _viewModel.Discover.PropertyChanged += (_, change) =>
+        {
+            switch (change.PropertyName)
+            {
+                case nameof(DiscoverViewModel.SelectedStation):
+                    UpdateDiscoverSelectionUi();
+                    break;
+                case nameof(DiscoverViewModel.SearchText):
+                    OnStationSearchChanged();
+                    break;
+                case nameof(DiscoverViewModel.DirectoryUrl):
+                    OnDirectoryUrlChanged();
+                    break;
+                case nameof(DiscoverViewModel.PageSizeIndex):
+                    OnStationPageSizeChanged();
+                    break;
+            }
+        };
+        _viewModel.Station.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(StationViewModel.AdvertisedHost))
+            {
+                OnAdvertisedHostChanged();
+            }
+        };
+        _viewModel.Tuner.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(TunerViewModel.Invitation))
+            {
+                UpdateTunerFavoriteStar();
+            }
+        };
+    }
+
     internal bool IsClosing => _closing;
 
     internal void OnOpened()
@@ -255,13 +259,18 @@ internal sealed partial class DesktopSessionCoordinator
             SessionNotificationKind.Warning);
     }
 
+    private static Task CancelAsync(CancellationTokenSource? source)
+        => source?.CancelAsync() ?? Task.CompletedTask;
+
     internal async Task ShutdownAsync(string startupMode)
     {
         _timer?.Stop();
-        _portMonitorCancellation?.Cancel();
-        _scanCancellation?.Cancel();
-        _favoriteRefreshCancellation?.Cancel();
+
+        var cancellation = Task.WhenAll(CancelAsync(_portMonitorCancellation),
+            CancelAsync(_scanCancellation), CancelAsync(_favoriteRefreshCancellation));
+
         CancelDirectoryBrowse();
+        await cancellation;
 
         try
         {
@@ -464,9 +473,12 @@ internal sealed partial class DesktopSessionCoordinator
     {
         StopSpectrum();
         StopMicrophoneMeter();
-        _scanCancellation?.Cancel();
-        _session?.Cancel();
+
+        var cancellation = Task.WhenAll(CancelAsync(_scanCancellation), CancelAsync(_session));
+
         RetireDirectoryRegistration();
+        await cancellation;
+
         // Finish candidate lookups before disposing the node they belong to.
         await StopDirectoryCandidatesAsync();
         await DrainRetiredCasterCandidatesAsync();
@@ -492,16 +504,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         _background.Clear();
 
-        // A local output device may still be opening when RECAST is stopped.
-        // Wait before disposing the audio engine or starting a different session.
-        if (_recastMonitorStartTask is { } monitorStart)
-        {
-            await monitorStart;
-            _recastMonitorStartTask = null;
-        }
-
-        Volatile.Write(ref _recastMonitorReady, 0);
-        Volatile.Write(ref _recastMonitorRequested, 0);
+        await StopRecastMonitorAsync();
 
         // Even a failed FFmpeg finalization must not leave audio devices or the session running.
         Exception? recordingError = null;
@@ -607,6 +610,31 @@ internal sealed partial class DesktopSessionCoordinator
         var available = !_transitioning;
         var editable = idle && available;
 
+        UpdateCasterSessionControls(available, editable);
+        UpdateTunerSessionControls(available, editable);
+        _viewModel.CanStopSession = available && !idle;
+
+        UpdateSessionRecordingControls(available, idle);
+        _viewModel.Station.CanRegenerateIdentity = editable;
+        _viewModel.Station.CanStationName = idle;
+        _viewModel.Station.CanAdvertisedHost = idle;
+        // Discover controls depend only on active operations. The navigation lock
+        // determines whether this view is accessible during a Caster session.
+        _viewModel.Discover.CanScanLan = available && _scanCancellation is null;
+        _viewModel.Discover.CanScanDirectory = available;
+        UpdateDirectoryBrowseControls();
+        _viewModel.Station.CanRegisterInDirectory = available && !_closing;
+        _viewModel.Station.CanRegistrationDirectoryUrl = available && !_closing;
+        UpdateRegistrationEditor();
+        UpdateRelayControls(editable, available);
+        UpdateFavoritesUi();
+        UpdateDiscoverSelectionUi();
+
+        UpdateSessionBadge();
+    }
+
+    private void UpdateCasterSessionControls(bool available, bool editable)
+    {
         _viewModel.Caster.CanGoLive = available && _sessionKind != SessionKind.Live;
         _viewModel.Caster.CanRecast = (available || _startingLive) && _sessionKind != SessionKind.Recast;
         _viewModel.Caster.BroadcastOptionsEditable = editable;
@@ -626,6 +654,10 @@ internal sealed partial class DesktopSessionCoordinator
         // The local RECAST monitor can be toggled without stopping the broadcast.
         _viewModel.Caster.CanMonitorRecast = true;
         _viewModel.Caster.CanPreviewRecast = recastSetupEditable;
+    }
+
+    private void UpdateTunerSessionControls(bool available, bool editable)
+    {
         // Starting offline playback must not flash the Join action disabled.
         _viewModel.Tuner.CanJoin = (available || _startingLocalPlayback) &&
             _sessionKind != SessionKind.Listening;
@@ -634,8 +666,10 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.Tuner.CanBrowseLocal = editable;
         _viewModel.Tuner.CanShuffleLocal = true;
         _viewModel.Tuner.CanRepeatLocal = true;
-        _viewModel.CanStopSession = available && !idle;
+    }
 
+    private void UpdateSessionRecordingControls(bool available, bool idle)
+    {
         var casterStreaming = _sessionKind is SessionKind.Live or SessionKind.Recast;
         var tunerStreaming = _sessionKind == SessionKind.Listening;
 
@@ -653,35 +687,28 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.Tuner.CanListenerRecordingFormat = recordingInactive;
         _viewModel.Caster.CanCasterRecordingQuality = _viewModel.Caster.CanCasterRecordingFormat;
         _viewModel.Tuner.CanListenerRecordingQuality = _viewModel.Tuner.CanListenerRecordingFormat;
-        _viewModel.Station.CanRegenerateIdentity = editable;
-        _viewModel.Station.CanStationName = idle;
-        _viewModel.Station.CanAdvertisedHost = idle;
-        // Discover controls depend only on active operations. The navigation lock
-        // determines whether this view is accessible during a Caster session.
-        _viewModel.Discover.CanScanLan = available && _scanCancellation is null;
-        _viewModel.Discover.CanScanDirectory = available;
-        UpdateDirectoryBrowseControls();
-        _viewModel.Station.CanRegisterInDirectory = available && !_closing;
-        _viewModel.Station.CanRegistrationDirectoryUrl = available && !_closing;
-        UpdateRegistrationEditor();
-        UpdateRelayControls(editable, available);
-        UpdateFavoritesUi();
-        UpdateDiscoverSelectionUi();
+    }
 
+    private void UpdateSessionBadge()
+    {
         switch (_sessionKind)
         {
-            case SessionKind.Idle: SetBadge("READY TO CONNECT", "status-ready");
-            break;
-            case SessionKind.Live: SetBadge("ON AIR · LIVE", "status-live");
-            break;
-            case SessionKind.Recast: SetBadge("ON AIR · RECAST", "status-recast");
-            break;
+            case SessionKind.Idle:
+                SetBadge("READY TO CONNECT", "status-ready");
+                break;
+            case SessionKind.Live:
+                SetBadge("ON AIR · LIVE", "status-live");
+                break;
+            case SessionKind.Recast:
+                SetBadge("ON AIR · RECAST", "status-recast");
+                break;
             case SessionKind.Listening:
                 // The status timer classifies first packet, buffering, playout and stalls.
                 RefreshListeningState();
                 break;
-            case SessionKind.LocalPlayback: SetBadge("PLAYING LOCALLY", "status-local");
-            break;
+            case SessionKind.LocalPlayback:
+                SetBadge("PLAYING LOCALLY", "status-local");
+                break;
         }
     }
 
@@ -699,58 +726,57 @@ internal sealed partial class DesktopSessionCoordinator
     private void RunBackground(Func<Task> action, Func<Task>? onCompleted = null,
         Func<Exception, Task>? onFailed = null)
     {
-        var work = Task.Run(async () =>
+        var ct = _session?.Token ?? CancellationToken.None;
+        var work = Task.Run(() => ExecuteBackgroundAsync(action, onCompleted, onFailed), ct);
+
+        _background.Add(work);
+    }
+
+    private async Task ExecuteBackgroundAsync(Func<Task> action, Func<Task>? onCompleted,
+        Func<Exception, Task>? onFailed)
+    {
+        try
+        {
+            await action();
+
+            if (onCompleted is not null)
+            {
+                PostBackgroundCompletion(onCompleted);
+            }
+        }
+        catch (OperationCanceledException) when (onFailed is null)
+        {
+            // Cancellation needs no error notification without a failure callback.
+        }
+        catch (ObjectDisposedException) when (onFailed is null)
+        {
+            // Disposal needs no error notification without a failure callback.
+        }
+        catch (Exception ex)
+        {
+            if (onFailed is null)
+            {
+                SetNetworkStatus($"Background error: {ex.Message}");
+            }
+            else
+            {
+                PostBackgroundCompletion(() => onFailed(ex));
+            }
+        }
+    }
+
+    private void PostBackgroundCompletion(Func<Task> callback)
+    {
+        _host.Post(async () =>
         {
             try
             {
-                await action();
-
-                if (onCompleted is not null)
-                {
-                    _host.Post(async () =>
-                    {
-                        try
-                        {
-                            await onCompleted();
-                        }
-                        catch (Exception error)
-                        {
-                            SetNetworkStatus($"Completion error: {error.Message}");
-                        }
-                    });
-                }
+                await callback();
             }
-            catch (OperationCanceledException) when (onFailed is null)
+            catch (Exception error)
             {
-                // Cancellation needs no error notification without a failure callback.
-            }
-            catch (ObjectDisposedException) when (onFailed is null)
-            {
-                // Disposal needs no error notification without a failure callback.
-            }
-            catch (Exception ex)
-            {
-                if (onFailed is null)
-                {
-                    SetNetworkStatus($"Background error: {ex.Message}");
-                }
-                else
-                {
-                    _host.Post(async () =>
-                    {
-                        try
-                        {
-                            await onFailed(ex);
-                        }
-                        catch (Exception error)
-                        {
-                            SetNetworkStatus($"Completion error: {error.Message}");
-                        }
-                    });
-                }
+                SetNetworkStatus($"Completion error: {error.Message}");
             }
         });
-
-        _background.Add(work);
     }
 }

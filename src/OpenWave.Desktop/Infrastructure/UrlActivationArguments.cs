@@ -40,8 +40,13 @@ internal static class UrlActivationArguments
     {
         forceNewInstance = args.Length == 2 && args[0] == NewInstanceOption;
 
-        string? candidate = forceNewInstance ? args[1] : args.Length == 1 ? args[0] : null;
+        if (args.Length != 1 && !forceNewInstance)
+        {
+            invite = null;
 
-        return TryParseUrl(candidate, out invite);
+            return false;
+        }
+
+        return TryParseUrl(args[^1], out invite);
     }
 }

@@ -16,9 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
-// Ignore Spelling: Ffmpeg
-
 using System.Runtime.Versioning;
 
 namespace OpenWave.Media.FFmpeg;

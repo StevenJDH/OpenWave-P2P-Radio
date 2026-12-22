@@ -242,7 +242,7 @@ internal sealed class DesktopSessionFixture : IDesktopSessionHost, IAsyncDisposa
     }
 
     public bool CheckAccess() => true;
-    public void Post(Action action, SessionDispatchPriority priority) => action();
+    public void Post(Action action, SessionDispatchPriority priority = SessionDispatchPriority.Normal) => action();
 
     public Task InvokeAsync(Action action)
     {

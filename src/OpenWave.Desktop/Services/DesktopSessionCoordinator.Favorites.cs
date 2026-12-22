@@ -21,6 +21,7 @@ using OpenWave.Desktop.Models;
 using OpenWave.Desktop.ViewModels;
 using OpenWave.Network.Discovery;
 using OpenWave.Protocol.Identity;
+using System.Linq;
 
 namespace OpenWave.Desktop.Services;
 
@@ -66,19 +67,19 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void UpdateTunerFavoriteStar()
     {
-        StationInvite? invite = null;
-
-        if (StationInvite.TryParse(_viewModel.Tuner.Invitation, out var parsed) &&
-            parsed is not null && parsed.IsValid())
+        if (!StationInvite.TryParse(_viewModel.Tuner.Invitation, out var invite) ||
+            invite is null || !invite.IsValid())
         {
-            invite = parsed;
+            _viewModel.Tuner.CanTunerFavorite = false;
+            _host.SetTunerFavoriteVisual(false, "Enter a valid station invitation");
+
+            return;
         }
 
-        var isFavorite = invite is not null && _favoriteRows.Any(row => row.Station.Matches(invite));
+        var isFavorite = _favoriteRows.Any(row => row.Station.Matches(invite));
 
-        _viewModel.Tuner.CanTunerFavorite = !_transitioning && invite is not null;
-        _host.SetTunerFavoriteVisual(isFavorite, invite is null ? "Enter a valid station invitation" :
-            isFavorite ? "Remove from Favorites" : "Add to Favorites");
+        _viewModel.Tuner.CanTunerFavorite = !_transitioning;
+        _host.SetTunerFavoriteVisual(isFavorite, isFavorite ? "Remove from Favorites" : "Add to Favorites");
     }
 
     private static string DefaultFavoriteName(Guid id) => $"Station {id.ToString("N")[..8]}";
@@ -86,29 +87,10 @@ internal sealed partial class DesktopSessionCoordinator
     private void SaveFavorite(StationInvite invite, string? name, string? directoryText,
         IEnumerable<StationInvite>? endpoints, bool renameExisting)
     {
-        if (!invite.IsValid())
-        {
-            throw new FormatException("Invalid station invitation.");
-        }
-
         string directory = directoryText?.Trim() ?? string.Empty;
-
-        if (directory.Length > 0 && CreateDirectoryClient(directory) is null)
-        {
-            throw new FormatException("Favorite directory must use HTTPS (or HTTP on localhost).");
-        }
-
-        if (directory.Length > 512)
-        {
-            throw new ArgumentException("Directory URL is too long.");
-        }
-
         string requestedName = name?.Trim() ?? string.Empty;
 
-        if (requestedName.Length > 80)
-        {
-            throw new ArgumentException("Favorite name must be 80 characters or fewer.");
-        }
+        ValidateFavorite(invite, directory, requestedName);
 
         var existing = _favoriteRows.FirstOrDefault(row => row.Station.Matches(invite));
 
@@ -117,31 +99,18 @@ internal sealed partial class DesktopSessionCoordinator
             throw new InvalidOperationException("The favorites limit of 100 stations has been reached.");
         }
 
-        // Invitations do not carry a name. Reuse a matching Discover advertisement
-        // when no name was entered, but never trust a different station identity.
-        string discoveredName = _stations.Stations.FirstOrDefault(group =>
-            group.StationId == invite.StationId &&
-            string.Equals(group.PublicKey, invite.PublicKey, StringComparison.Ordinal))?.Name.Trim() ?? string.Empty;
-        string preferredName = !string.IsNullOrEmpty(requestedName) ? requestedName :
-            discoveredName.Length is > 0 and <= 80 ? discoveredName : DefaultFavoriteName(invite.StationId);
-
-        // Save first so an I/O failure cannot appear as a successfully added favorite.
         var next = existing?.Station.Copy() ?? new FavoriteStation
         {
             StationId = invite.StationId,
             PublicKey = invite.PublicKey,
-            Name = preferredName,
             OriginalInvite = invite.ToUri().ToString()
         };
 
-        if (renameExisting && !string.IsNullOrWhiteSpace(requestedName))
-        {
-            next.Name = requestedName;
-        }
-        else if (existing is not null &&
+        // A custom name changes only when the user explicitly supplies a replacement.
+        if (existing is null || (renameExisting && requestedName.Length > 0) ||
             string.Equals(next.Name, DefaultFavoriteName(invite.StationId), StringComparison.Ordinal))
         {
-            next.Name = preferredName; // Upgrade generated labels, not custom favorite names.
+            next.Name = ResolveFavoriteName(invite, requestedName);
         }
 
         if (!string.IsNullOrEmpty(directory))
@@ -159,6 +128,57 @@ internal sealed partial class DesktopSessionCoordinator
             }
         }
 
+        PersistFavorite(existing, next);
+        RefreshDiscoverFavoriteStates();
+        UpdateFavoritesUi();
+        _viewModel.Favorites.FavoriteMessageText = existing is null
+            ? $"Added favorite: {next.Name}."
+            : $"Already in favorites: {next.Name}.";
+        _viewModel.ConnectionStatus = _viewModel.Favorites.FavoriteMessageText;
+    }
+
+    private static void ValidateFavorite(StationInvite invite, string directory, string requestedName)
+    {
+        if (!invite.IsValid())
+        {
+            throw new FormatException("Invalid station invitation.");
+        }
+
+        if (directory.Length > 0 && CreateDirectoryClient(directory) is null)
+        {
+            throw new FormatException("Favorite directory must use HTTPS (or HTTP on localhost).");
+        }
+
+        if (directory.Length > 512)
+        {
+            throw new ArgumentException("Directory URL is too long.");
+        }
+
+        if (requestedName.Length > 80)
+        {
+            throw new ArgumentException("Favorite name must be 80 characters or fewer.");
+        }
+    }
+
+    private string ResolveFavoriteName(StationInvite invite, string requestedName)
+    {
+        if (requestedName.Length > 0)
+        {
+            return requestedName;
+        }
+
+        // Invitations do not carry a name. Reuse a matching Discover advertisement
+        // when no name was entered, but never trust a different station identity.
+        string discoveredName = _stations.Stations.FirstOrDefault(group =>
+            group.StationId == invite.StationId &&
+            string.Equals(group.PublicKey, invite.PublicKey, StringComparison.Ordinal))?.Name.Trim() ?? string.Empty;
+
+        return discoveredName.Length is > 0 and <= 80 ? discoveredName : DefaultFavoriteName(invite.StationId);
+    }
+
+    private void PersistFavorite(FavoriteStationRowViewModel? existing, FavoriteStation next)
+    {
+        // Save first so an I/O failure cannot appear as a successfully added favorite.
         var all = _favoriteRows.Select(row => ReferenceEquals(row, existing) ? next : row.Station).ToList();
 
         if (existing is null)
@@ -176,13 +196,6 @@ internal sealed partial class DesktopSessionCoordinator
         {
             existing.Replace(next);
         }
-
-        RefreshDiscoverFavoriteStates();
-        UpdateFavoritesUi();
-        _viewModel.Favorites.FavoriteMessageText = existing is null
-            ? $"Added favorite: {next.Name}."
-            : $"Already in favorites: {next.Name}.";
-        _viewModel.ConnectionStatus = _viewModel.Favorites.FavoriteMessageText;
     }
 
     private async Task OnFavoriteAdd()
@@ -345,12 +358,9 @@ internal sealed partial class DesktopSessionCoordinator
         _activeFavoriteDirectory = discoveredDirectory;
         _favoriteJoinStartedUtc = DateTimeOffset.UtcNow;
 
-        foreach (var row in _favoriteRows)
+        foreach (var row in _favoriteRows.Where(row => row.Station.Matches(invite)))
         {
-            if (row.Station.Matches(invite))
-            {
-                row.SetStatus(FavoriteAvailability.Checking);
-            }
+            row.SetStatus(FavoriteAvailability.Checking);
         }
     }
 

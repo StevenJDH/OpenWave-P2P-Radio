@@ -226,20 +226,20 @@ internal sealed partial class DesktopSessionCoordinator
         }
 
         UpdateVisibleStationItems(visible);
-        _viewModel.Discover.StationPageSummaryText = page.TotalCount == 0
-            ? string.IsNullOrWhiteSpace(_viewModel.Discover.SearchText)
-                ? "No stations discovered yet."
-                : "No matching stations."
-            : $"Showing {page.FirstItem}–{page.LastItem} of {page.TotalCount} stations";
 
-        if (_directoryBrowseUrl is not null && page.TotalCount > 0)
+        var hasSearch = !string.IsNullOrWhiteSpace(_viewModel.Discover.SearchText);
+
+        _viewModel.Discover.StationPageSummaryText = page.TotalCount switch
         {
-            _viewModel.Discover.StationPageSummaryText = $"Showing {page.FirstItem}–{page.LastItem} of {page.TotalCount} cached stations";
-        }
-
-        _viewModel.Discover.StationEmptyMessageText = string.IsNullOrWhiteSpace(_viewModel.Discover.SearchText)
-            ? "No stations discovered yet."
-            : "No matching stations. Try another name or station ID.";
+            0 when hasSearch => "No matching stations.",
+            0 => "No stations discovered yet.",
+            _ when _directoryBrowseUrl is not null =>
+                $"Showing {page.FirstItem}–{page.LastItem} of {page.TotalCount} cached stations",
+            _ => $"Showing {page.FirstItem}–{page.LastItem} of {page.TotalCount} stations"
+        };
+        _viewModel.Discover.StationEmptyMessageText = hasSearch
+            ? "No matching stations. Try another name or station ID."
+            : "No stations discovered yet.";
         _viewModel.Discover.ShowStationEmptyMessage = page.TotalCount == 0;
         _viewModel.Discover.ShowStationPager = page.PageCount > 1;
         _viewModel.Discover.StationPageIndicatorText = $"Page {page.PageNumber} of {page.PageCount}";

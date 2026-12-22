@@ -16,9 +16,6 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
-// Ignore Spelling: Uplink
-
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;

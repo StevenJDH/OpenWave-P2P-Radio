@@ -203,7 +203,8 @@ public sealed class DynamicRecastTests
         string good = folder.Add("good.mp3");
         string playlistPath = folder.Add("list.m3u");
 
-        File.WriteAllLines(playlistPath, ["missing.mp3", "bad.mp3", "good.mp3"]);
+        await File.WriteAllLinesAsync(playlistPath, ["missing.mp3", "bad.mp3", "good.mp3"],
+            TestContext.Current.CancellationToken);
 
         var playlist = RecastPlaylist.LoadForBroadcast(playlistPath, RecastSourceKind.M3uPlaylist);
         var announced = new List<string>();
