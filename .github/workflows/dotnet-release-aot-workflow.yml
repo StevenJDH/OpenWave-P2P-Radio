@@ -502,7 +502,7 @@ jobs:
           cp THIRD-PARTY-NOTICES.md "${RESOURCES_DIR}/"
           cp LICENSE "${RESOURCES_DIR}/"
 
-          # Your release version is 1.0.0.26101.
+          # The release version format is 1.0.0.26101.
           # macOS marketing version is the three-part 1.0.0.
           # Use the fourth component as the macOS build number.
           BUILD_VERSION="${RELEASE_VERSION##*.}"

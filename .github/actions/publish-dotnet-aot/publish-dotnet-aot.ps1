@@ -42,7 +42,6 @@ $arguments = @(
     '--runtime', $env:INPUT_RID,
     '--self-contained', 'true',
     '-p:PublishAot=true',
-    '-p:UseAppHost=true',
     '-o', $env:INPUT_OUTPUT_DIRECTORY
 )
 
@@ -63,9 +62,10 @@ foreach ($key in $versions.Keys) {
 
 # Keep caller-supplied properties from overriding the publish contract.
 $reserved = @(
-    'PublishAot', 'UseAppHost', 'SelfContained', 'PublishSelfContained',
+    'PublishAot', 'SelfContained', 'PublishSelfContained',
     'RuntimeIdentifier', 'RuntimeIdentifiers', 'Configuration',
-    'PublishDir', 'OutputPath', 'Version', 'AssemblyVersion', 'FileVersion', 'AssemblyName'
+    'PublishDir', 'OutputPath', 'Version', 'AssemblyVersion',
+    'FileVersion', 'AssemblyName'
 )
 
 foreach ($line in ([string]$env:INPUT_ADDITIONAL_PROPERTIES -split '\r?\n')) {

@@ -9,6 +9,7 @@
 /*.wiki
 /[Ss]etups/
 /[Cc]overage[Rr]eport/
+*.patch
 
 # Generated native RNNoise build and RID-specific staged libraries.
 /src/OpenWave.NativeRNNoise/build/
