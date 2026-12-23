@@ -30,8 +30,6 @@ public sealed class RadioNodeLimitPreferencesTests
     public void DefaultsAndEditorRangesComeFromSharedLimits()
     {
         var settings = new DesktopPreferences();
-        var caster = new CasterViewModel();
-        var relay = new RelayViewModel();
 
         Assert.Equal(RadioNodeLimits.DefaultDesktopPeers, settings.CasterMaxPeers);
         Assert.Equal(RadioNodeLimits.DefaultDesktopPeers, settings.TunerRelayMaxPeers);

@@ -52,10 +52,7 @@ public static class AudioWire
             throw new ArgumentException("Opus frame must not be empty.", nameof(payload));
         }
 
-        if (sessionEpoch == 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sessionEpoch));
-        }
+        ArgumentOutOfRangeException.ThrowIfZero(sessionEpoch);
 
         var flags = EncodeFlags(isRecast, isStandby);
         var packet = new byte[HeaderSize + payload.Length];

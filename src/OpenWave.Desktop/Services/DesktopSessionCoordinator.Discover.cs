@@ -17,6 +17,7 @@
  */
 
 using System.Collections.ObjectModel;
+using OpenWave.Desktop.Discovery;
 using OpenWave.Desktop.ViewModels;
 using OpenWave.Network.Discovery;
 using OpenWave.Network.Nodes;

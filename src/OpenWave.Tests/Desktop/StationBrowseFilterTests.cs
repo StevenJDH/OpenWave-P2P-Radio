@@ -16,7 +16,7 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using OpenWave.Desktop;
+using OpenWave.Desktop.Discovery;
 using OpenWave.Network.Discovery;
 using OpenWave.Protocol.Identity;
 using Xunit;

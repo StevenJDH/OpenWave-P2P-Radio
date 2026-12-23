@@ -19,7 +19,7 @@
 using OpenWave.Network.Directory;
 using OpenWave.Network.Discovery;
 
-namespace OpenWave.Desktop;
+namespace OpenWave.Desktop.Discovery;
 
 /// <summary>
 /// Searches and pages station identities without splitting their endpoint groups.

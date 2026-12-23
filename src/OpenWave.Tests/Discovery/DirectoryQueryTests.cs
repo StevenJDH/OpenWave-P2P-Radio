@@ -124,7 +124,7 @@ public sealed class DirectoryQueryTests
         Assert.False(DirectoryQuerySyntax.IsCursor(Cursor.ToUpperInvariant()));
         Assert.True(DirectoryQuerySyntax.IsCursor(Cursor));
         Assert.True(DirectoryListingQuery.TryParse(Decode("?after=" + Uri.EscapeDataString(key)), out var query));
-        Assert.Equal(key, query!.After);
+        Assert.Equal(key, query.After);
     }
 
     [Theory]
@@ -185,7 +185,7 @@ public sealed class DirectoryQueryTests
         Assert.Equal(string.Empty, second["station"].ToString());
         Assert.Equal(Cursor, second["after"].ToString());
         Assert.True(DirectoryListingQuery.TryParse(Decode(handler.Requests[1].Query), out var query));
-        Assert.Equal(Cursor, query!.After);
+        Assert.Equal(Cursor, query.After);
     }
 
     [Theory]
@@ -233,9 +233,9 @@ public sealed class DirectoryQueryTests
 
         internal ListingHandler(params string?[] cursors) => _cursors = new(cursors);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
             Assert.Equal(HttpMethod.Get, request.Method);
             Requests.Add(request.RequestUri!);
 

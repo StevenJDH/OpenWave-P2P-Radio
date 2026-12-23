@@ -80,15 +80,8 @@ public static class TrackMetadataWire
     public static byte[] Encode(StationIdentity signer, ulong sessionEpoch,
         uint sequence, string title, string? artist = null, string? album = null, bool isStandby = false)
     {
-        if (sessionEpoch == 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sessionEpoch));
-        }
-
-        if (sequence == 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sequence));
-        }
+        ArgumentOutOfRangeException.ThrowIfZero(sessionEpoch);
+        ArgumentOutOfRangeException.ThrowIfZero(sequence);
 
         if (isStandby)
         {

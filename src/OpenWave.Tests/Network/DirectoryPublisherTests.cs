@@ -178,7 +178,7 @@ public sealed class DirectoryPublisherTests
 
         internal int Requests { get; private set; }
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
 
@@ -187,7 +187,7 @@ public sealed class DirectoryPublisherTests
                 throw new HttpRequestException("Challenge unavailable.");
             }
 
-            var response = await base.SendAsync(request, ct);
+            var response = await base.SendAsync(request, cancellationToken);
 
             if (_loseSubmission && request.RequestUri!.AbsolutePath == "/stations")
             {
@@ -254,7 +254,7 @@ internal sealed class DirectoryTestHandler : HttpMessageHandler
     public List<HttpStatusCode> ChallengeResponses { get; } = [];
     public List<HttpStatusCode> RegistrationResponses { get; } = [];
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Assert.Equal(HttpMethod.Post, request.Method);
 
@@ -262,9 +262,9 @@ internal sealed class DirectoryTestHandler : HttpMessageHandler
         {
             ChallengePosts++;
 
-            var owner = await request.Content!.ReadFromJsonAsync(NetworkJsonContext.Default.DirectoryRegistrationOwner, ct);
+            var owner = await request.Content!.ReadFromJsonAsync(NetworkJsonContext.Default.DirectoryRegistrationOwner, cancellationToken);
             var result = Directory.IssueChallenge(owner, out var challenge, Now);
-            var challengeResponse = await ToResponseAsync(DirectoryRegistrationResponses.Challenge(result, challenge), ct);
+            var challengeResponse = await ToResponseAsync(DirectoryRegistrationResponses.Challenge(result, challenge), cancellationToken);
 
             ChallengeResponses.Add(challengeResponse.StatusCode);
 
@@ -274,9 +274,9 @@ internal sealed class DirectoryTestHandler : HttpMessageHandler
         Assert.Equal("/stations", request.RequestUri.AbsolutePath);
         RegistrationPosts++;
 
-        var registration = await request.Content!.ReadFromJsonAsync(NetworkJsonContext.Default.SignedStationRegistration, ct);
+        var registration = await request.Content!.ReadFromJsonAsync(NetworkJsonContext.Default.SignedStationRegistration, cancellationToken);
         var submitted = Directory.Register(registration, out var reply, Now);
-        var response = await ToResponseAsync(DirectoryRegistrationResponses.Registration(submitted, reply), ct);
+        var response = await ToResponseAsync(DirectoryRegistrationResponses.Registration(submitted, reply), cancellationToken);
 
         RegistrationResponses.Add(response.StatusCode);
 

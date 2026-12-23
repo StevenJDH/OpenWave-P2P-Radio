@@ -20,7 +20,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
-using OpenWave.Desktop;
+using OpenWave.Desktop.Discovery;
 using OpenWave.Discovery.Queries;
 using OpenWave.Discovery.Stations;
 using OpenWave.Network.Directory;

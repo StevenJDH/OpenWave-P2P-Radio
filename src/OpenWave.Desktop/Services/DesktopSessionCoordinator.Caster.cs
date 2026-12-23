@@ -355,7 +355,7 @@ internal sealed partial class DesktopSessionCoordinator
 
             if (_viewModel.PlayingMode == "↻ RECAST · STANDBY")
             {
-                _viewModel.ConnectionStatus = $"Broadcasting {GetStationName()} · UDP {_node!.Port}";
+                _viewModel.ConnectionStatus = $"Broadcasting {GetStationName()} · UDP {_node.Port}";
             }
 
             _viewModel.PlayingMode = "↻ RECAST";
@@ -382,7 +382,7 @@ internal sealed partial class DesktopSessionCoordinator
         {
             if (Volatile.Read(ref _recastMonitorReady) != 0)
             {
-                await _audio!.RefreshPlaybackOutputAsync(ct);
+                await _audio.RefreshPlaybackOutputAsync(ct);
 
                 if (Volatile.Read(ref _recastMonitorRequested) != 0)
                 {
@@ -394,7 +394,7 @@ internal sealed partial class DesktopSessionCoordinator
             {
                 // Opening a playback device can take time. Do it without holding up
                 // signed Opus frames sent to listeners. A failed attempt can be retried.
-                var audio = _audio!;
+                var audio = _audio;
 
                 _recastMonitorStartTask = Task.Run(() => StartRecastMonitorAsync(audio, ct), ct);
             }

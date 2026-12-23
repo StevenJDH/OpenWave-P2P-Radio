@@ -63,3 +63,15 @@ spelling_exclusion_path = IgnoredWords.dic
 # EWSoftware Visual Studio Spell Checker
 vsspell_section_id = 9f07c577adcd4fd7a93a42a503828225
 vsspell_ignored_words_9f07c577adcd4fd7a93a42a503828225 = File:IgnoredWords.dic
+
+[src/*.Tests/**/*.cs]
+# Allow constant array arguments if the called method is called repeatedly.
+dotnet_diagnostic.CA1861.severity = none
+# Allow the naming of Assert.IsAssignableFrom instead of Assert.IsType is available with an exact match false flag.
+dotnet_diagnostic.xUnit2032.severity = none
+# Allow re-deriving as there could be some side effects.
+dotnet_diagnostic.xUnit2033.severity = none
+# Allow character codes instead of UTF-8 string literal.
+dotnet_diagnostic.IDE0230.severity = none
+# Allow non-deconstructed variables.
+dotnet_diagnostic.IDE0042.severity = none

@@ -31,7 +31,7 @@ internal static class DirectoryQueryAdmission
     internal static Task InvokeAsync(HttpContext context, RequestDelegate next, StationDirectory store)
     {
         if (HttpMethods.IsGet(context.Request.Method) &&
-            (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText is ("/stations" or "/stations/browse" or "/stations/lookup") &&
+            context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: ("/stations" or "/stations/browse" or "/stations/lookup") } &&
             !store.MayQuery(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 DiscoveryRequestLogging.Details(context)))
         {
