@@ -106,7 +106,7 @@ internal sealed class MemoryAudioBackend : IAudioBackend
         _lastInput = Stopwatch.GetTimestamp();
         count = AudioEngine.FrameSamples;
 
-        return Enumerable.Range(0, count).Select(i => 0.4f * MathF.Sin(i * MathF.PI / 48)).ToArray();
+        return [.. Enumerable.Range(0, count).Select(i => 0.4f * MathF.Sin(i * MathF.PI / 48))];
     }
 
     public void ReturnInputBuffer(float[] samples) => Interlocked.Increment(ref _returned);

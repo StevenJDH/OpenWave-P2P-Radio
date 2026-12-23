@@ -27,7 +27,7 @@ internal sealed class RejectionLogThrottle
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
     private readonly Lock _gate = new();
-    private readonly Dictionary<(int Status, DirectoryAdmissionRejection Reason), (DateTimeOffset Last, int Suppressed)> _buckets = new();
+    private readonly Dictionary<(int Status, DirectoryAdmissionRejection Reason), (DateTimeOffset Last, int Suppressed)> _buckets = [];
 
     internal bool TryLog(int status, DirectoryAdmissionRejection reason, DateTimeOffset now, out int suppressed)
     {

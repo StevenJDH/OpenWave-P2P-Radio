@@ -115,10 +115,7 @@ public sealed partial class StationDirectory
             return DirectoryRegistrationResult.InvalidSignature;
         }
 
-        if (details is not null)
-        {
-            details.Authenticated = true;
-        }
+        details?.Authenticated = true;
 
         lock (_registrationLock)
         {
@@ -179,10 +176,7 @@ public sealed partial class StationDirectory
 
         var result = Store(key, new(registration.Owner, registration.Announcement), station, publisher, now);
 
-        if (details is not null)
-        {
-            details.Current = Snapshot(_entries[key]);
-        }
+        details?.Current = Snapshot(_entries[key]);
 
         reply = new(CreateChallenge(registration.Owner, key, now));
 
@@ -193,10 +187,7 @@ public sealed partial class StationDirectory
         DirectoryAdmissionRejection rejection,
         DirectoryOperationDetails? details)
     {
-        if (details is not null)
-        {
-            details.Rejection = rejection;
-        }
+        details?.Rejection = rejection;
 
         return DirectoryRegistrationResult.RateLimited;
     }

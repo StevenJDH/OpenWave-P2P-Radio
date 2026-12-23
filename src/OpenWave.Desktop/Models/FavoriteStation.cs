@@ -77,7 +77,7 @@ public sealed class FavoriteStation
             }
         }
 
-        return ordered.ToArray();
+        return [.. ordered];
     }
 
     public bool AddCandidate(StationInvite invite)

@@ -170,7 +170,8 @@ public sealed partial class DirectoryClient(HttpClient http, Uri baseAddress)
             throw new HttpRequestException("Invalid directory pagination cursor.");
         }
 
-        return page with { Items = page.Items.Where(item => ValidListing(item, station)).ToArray() };
+        return page with { Items = [.. page.Items.Where(item => ValidListing(item, station))]
+        };
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response,

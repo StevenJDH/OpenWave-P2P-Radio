@@ -45,9 +45,6 @@ public partial class DiscoverView : UserControl
         }
     }
 
-    private static void OnDiscoverFavoriteStarDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        // Keep double-clicking the star from expanding or collapsing the station row.
-        e.Handled = true;
-    }
+    // Keep double-clicking the star from expanding or collapsing the station row.
+    private static void OnDiscoverFavoriteStarDoubleTapped(object? sender, TappedEventArgs e) => e.Handled = true;
 }

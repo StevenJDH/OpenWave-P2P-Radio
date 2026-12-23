@@ -77,7 +77,7 @@ public sealed partial class StationDirectory
                     (string.IsNullOrEmpty(after) || string.CompareOrdinal(entry.Key, after) > 0))
                 .Take(limit + 1).ToArray();
 
-            return new(page.Take(limit).Select(entry => entry.Value.Value).ToArray(),
+            return new([.. page.Take(limit).Select(entry => entry.Value.Value)],
                 page.Length > limit ? page[limit - 1].Key : null);
         }
     }

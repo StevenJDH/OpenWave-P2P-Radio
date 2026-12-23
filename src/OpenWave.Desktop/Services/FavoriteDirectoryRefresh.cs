@@ -123,7 +123,7 @@ internal static class FavoriteDirectoryRefresh
                 throw new HttpRequestException("Invalid favorite discovery directory.");
             }
 
-            var announcements = await lookup(url, batch.Select(Identity).Distinct().ToArray(), ct);
+            var announcements = await lookup(url, [.. batch.Select(Identity).Distinct()], ct);
 
             ct.ThrowIfCancellationRequested();
             RecordMatches(url, batch, announcements, matches);

@@ -326,8 +326,8 @@ internal sealed record FolderTrack(RecastTrack Track, long Length, DateTime Last
             throw new InvalidDataException($"A playlist cannot exceed {RecastPlaylist.MaximumTracks} tracks.");
         }
 
-        return paths.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+        return [.. paths.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
             .ThenBy(path => path, StringComparer.Ordinal)
-            .Select(path => Read(new RecastTrack(path))).OfType<FolderTrack>().ToArray();
+            .Select(path => Read(new RecastTrack(path))).OfType<FolderTrack>()];
     }
 }

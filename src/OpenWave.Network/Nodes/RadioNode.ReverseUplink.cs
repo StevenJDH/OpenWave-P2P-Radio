@@ -39,7 +39,7 @@ public sealed partial class RadioNode
     }
 
     private static readonly TimeSpan ReverseSessionTimeout = RadioNodeLimits.ReverseSessionTimeout;
-    private readonly Dictionary<string, PendingReverseChallenge> _reverseChallenges = new();
+    private readonly Dictionary<string, PendingReverseChallenge> _reverseChallenges = [];
     private readonly bool _acceptReverseUplink;
     private ReverseSession? _reverseSession;
     private OutboundPeerQueue? _reverseOutbound;

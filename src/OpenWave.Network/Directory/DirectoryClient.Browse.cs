@@ -126,8 +126,8 @@ public sealed partial class DirectoryClient
             {
                 var expected = requested[group.Fingerprint];
 
-                items = items.Where(item => item.Announcement.StationId == expected.StationId &&
-                    item.Announcement.PublicKey == expected.PublicKey).ToArray();
+                items = [.. items.Where(item => item.Announcement.StationId == expected.StationId &&
+                    item.Announcement.PublicKey == expected.PublicKey)];
             }
 
             if (items.Length != 0)
@@ -136,7 +136,7 @@ public sealed partial class DirectoryClient
             }
         }
 
-        return result.ToArray();
+        return [.. result];
     }
 
     private static bool ValidListing(DirectoryListing? item, string? fingerprint)

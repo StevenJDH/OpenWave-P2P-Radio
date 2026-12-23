@@ -61,9 +61,9 @@ internal sealed class FavoriteStationStore
                 FavoriteStationsJsonContext.Default.FavoriteStationArray) ?? [];
             var unique = new HashSet<(Guid, string)>();
 
-            return entries.Where(entry => entry is not null && entry.IsValid() &&
+            return [.. entries.Where(entry => entry is not null && entry.IsValid() &&
                     unique.Add((entry.StationId, entry.PublicKey)))
-                .Take(MaxFavorites).ToList();
+                .Take(MaxFavorites)];
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

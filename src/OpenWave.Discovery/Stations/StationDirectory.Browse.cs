@@ -88,10 +88,7 @@ public sealed partial class StationDirectory
 
         Interlocked.Decrement(ref _activeGroupedReads);
 
-        if (details is not null)
-        {
-            details.Rejection = DirectoryAdmissionRejection.BrowseConcurrency;
-        }
+        details?.Rejection = DirectoryAdmissionRejection.BrowseConcurrency;
 
         return false;
     }
@@ -127,7 +124,7 @@ public sealed partial class StationDirectory
                 }
             }
 
-            return result.ToArray();
+            return [.. result];
         }
     }
 
@@ -179,7 +176,7 @@ public sealed partial class StationDirectory
             .DistinctBy(item => $"{item.Announcement.Host}:{item.Announcement.Port}", StringComparer.OrdinalIgnoreCase);
         var items = preferred.Concat(remainder).Distinct().Take(DirectoryBrowseLimits.MaximumEndpointsPerGroup + 1).ToArray();
 
-        return new(group.Fingerprint, items.Take(DirectoryBrowseLimits.MaximumEndpointsPerGroup).ToArray(),
+        return new(group.Fingerprint, [.. items.Take(DirectoryBrowseLimits.MaximumEndpointsPerGroup)],
             items.Length > DirectoryBrowseLimits.MaximumEndpointsPerGroup);
     }
 }

@@ -95,7 +95,7 @@ internal sealed record StationShareLinks
             throw new ArgumentException("Share paths must be relative URL paths.", nameof(value));
         }
 
-        return path + (value.EndsWith("/", StringComparison.Ordinal) ? "/" : string.Empty);
+        return path + (value.EndsWith('/') ? "/" : string.Empty);
     }
 }
 

@@ -132,8 +132,8 @@ public sealed class DirectoryGroupedBrowseTests
     [Fact]
     public void LookupRequiresNonEmptyDistinctCanonicalFingerprints()
     {
-        string first = new string('a', 64);
-        string second = new string('b', 64);
+        string first = new('a', 64);
+        string second = new('b', 64);
 
         Assert.True(DirectoryBrowseQuery.TryLookup(Decode($"?stations={first}%2C{second}"), out var stations));
         Assert.Equal(new[] { first, second }, stations);
@@ -188,7 +188,7 @@ public sealed class DirectoryGroupedBrowseTests
         var ct = TestContext.Current.CancellationToken;
 
         await Assert.ThrowsAsync<HttpRequestException>(() => client.BrowseAsync(null, 1, 2, ct));
-        handler.Page = new([group with { Items = Enumerable.Repeat(group.Items[0], 33).ToArray() }], 1, 1, 1);
+        handler.Page = new([group with { Items = [.. Enumerable.Repeat(group.Items[0], 33)] }], 1, 1, 1);
         await Assert.ThrowsAsync<HttpRequestException>(() => client.BrowseAsync(null, 1, 1, ct));
         handler.Page = new([group], 1, 2, 1);
         await Assert.ThrowsAsync<HttpRequestException>(() => client.BrowseAsync(null, 1, 1, ct));

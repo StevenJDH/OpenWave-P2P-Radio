@@ -345,7 +345,7 @@ public sealed class DesktopSessionTests
         caster.RecastPath = folder.FullName;
         await ExecuteAsync(caster.PreviewRecastCommand);
         Assert.Contains("No audio files", caster.RecastQueueInfoText);
-        await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "song.mp3"), new byte[] { 1, 2, 3 }, TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(Path.Combine(folder.FullName, "song.mp3"), [1, 2, 3], TestContext.Current.CancellationToken);
         await ExecuteAsync(caster.PreviewRecastCommand);
         Assert.Contains("song.mp3", caster.RecastQueueInfoText);
         Assert.True(caster.CanGoLive);

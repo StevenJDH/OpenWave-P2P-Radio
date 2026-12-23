@@ -31,8 +31,8 @@ internal sealed class TrustedDiscoveryProxies
 {
     internal const string SettingName = "OPENWAVE_DISCOVERY_TRUSTED_PROXIES";
     private const int MaxEntries = 64;
-    private readonly List<IPAddress> _addresses = new();
-    private readonly List<System.Net.IPNetwork> _networks = new();
+    private readonly List<IPAddress> _addresses = [];
+    private readonly List<System.Net.IPNetwork> _networks = [];
 
     private TrustedDiscoveryProxies()
     {

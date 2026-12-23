@@ -36,7 +36,7 @@ public sealed class RecastPlaybackTests
         RecastPlayback.ReorderPendingTracks(order, 2, shuffle: true);
         Assert.Equal(4, order[0]);
         Assert.Equal(2, order[1]);
-        Assert.Equal([0, 1, 3], order[2..].Order().ToArray());
+        Assert.Equal([0, 1, 3], [.. order[2..].Order()]);
     }
 
     [Fact(Timeout = 12000)]

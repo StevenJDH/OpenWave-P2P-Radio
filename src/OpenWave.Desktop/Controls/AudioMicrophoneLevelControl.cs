@@ -42,15 +42,15 @@ public sealed class AudioMicrophoneLevelControl : Control
     {
         StartPoint = new RelativePoint(0d, 0d, RelativeUnit.Relative),
         EndPoint = new RelativePoint(1d, 0d, RelativeUnit.Relative),
-        GradientStops = new GradientStops
-        {
+        GradientStops =
+        [
             new(Color.Parse("#53D968"), 0d),
             new(Color.Parse("#53D968"), 0.78d),
             new(Color.Parse("#EBDD48"), 0.82d),
             new(Color.Parse("#FFA344"), 0.91d),
             new(Color.Parse("#FF5B54"), 0.96d),
             new(Color.Parse("#FF5B54"), 1d)
-        }
+        ]
     };
 
     private const int PeakHoldFrames = 15;

@@ -209,9 +209,9 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
 
             Prune(now);
 
-            return _entries.Values.Where(entry => entry.DirectoryRanked && entry.AvailableSlots != 0 &&
+            return [.. _entries.Values.Where(entry => entry.DirectoryRanked && entry.AvailableSlots != 0 &&
                     !InCooldown(entry, now) && _clock.GetElapsedTime(entry.Seen, now) < RadioNodeLimits.ReferralFreshness)
-                .OrderBy(entry => entry.Priority).Select(entry => entry.Endpoint).ToArray();
+                .OrderBy(entry => entry.Priority).Select(entry => entry.Endpoint)];
         }
     }
 
@@ -286,9 +286,9 @@ internal sealed class UpstreamCandidateCache(TimeProvider? timeProvider = null)
 
             Prune(now);
 
-            return _entries.OrderBy(item => InCooldown(item.Value, now))
+            return [.. _entries.OrderBy(item => InCooldown(item.Value, now))
                 .ThenBy(item => item.Value.Priority).ThenBy(item => item.Key, StringComparer.Ordinal)
-                .Select(item => item.Value.Endpoint).ToArray();
+                .Select(item => item.Value.Endpoint)];
         }
     }
 

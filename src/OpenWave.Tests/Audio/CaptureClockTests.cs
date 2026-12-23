@@ -133,7 +133,7 @@ public sealed class CaptureClockTests
 
         for (var i = 0; i < 50; i++)
         {
-            input = Enumerable.Repeat((short)1_200, 960).ToArray();
+            input = [.. Enumerable.Repeat((short)1_200, 960)];
             leveler.Process(input);
         }
 

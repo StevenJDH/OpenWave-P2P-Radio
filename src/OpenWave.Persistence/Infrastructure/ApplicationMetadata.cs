@@ -45,7 +45,7 @@ public partial class ApplicationMetadata
         Version = assemblyName.Version ?? throw new InvalidOperationException("Could not determine the application version.");
         Product = assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? ExecutableName;
         Copyright = FormatCopyright(assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? string.Empty, DateTime.Now.Year);
-        _attributes = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
+        _attributes = [.. assembly.GetCustomAttributes<AssemblyMetadataAttribute>()];
         Authors = GetMetadata("Authors");
         RepositoryUrl = GetMetadata("RepositoryUrl");
     }

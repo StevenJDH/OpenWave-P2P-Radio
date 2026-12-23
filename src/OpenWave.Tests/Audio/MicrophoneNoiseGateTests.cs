@@ -259,5 +259,5 @@ public sealed class MicrophoneNoiseGateTests
         Assert.False(highThresholdGate.Process(Frame(100), true, 1_000));
     }
 
-    private static short[] Frame(short value) => Enumerable.Repeat(value, FrameSamples).ToArray();
+    private static short[] Frame(short value) => [.. Enumerable.Repeat(value, FrameSamples)];
 }

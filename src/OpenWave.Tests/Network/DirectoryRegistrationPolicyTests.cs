@@ -143,7 +143,7 @@ public sealed class DirectoryRegistrationPolicyTests
         Task<IPAddress[]> Resolve(string _, CancellationToken __)
             => Task.FromResult(++queries == 1
                 ? new[] { IPAddress.Parse("8.8.8.8") }
-                : new[] { IPAddress.Parse("192.168.1.5") });
+                : [IPAddress.Parse("192.168.1.5")]);
 
         Assert.False(await DirectoryRegistrationPolicy.CanPublishAsync("192.168.1.20", directory,
             Resolve, CancellationToken.None));

@@ -48,7 +48,7 @@ public static class StationBrowseFilter
         IEnumerable<DiscoveredStationGroup> stations,
         int pageNumber,
         int pageSize)
-        => CreatePage(stations.ToArray(), pageNumber, pageSize);
+        => CreatePage([.. stations], pageNumber, pageSize);
 
     private static StationBrowsePage CreatePage(DiscoveredStationGroup[] matching, int pageNumber, int pageSize)
     {

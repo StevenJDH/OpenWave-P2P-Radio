@@ -37,10 +37,7 @@ public sealed class AudioInputDeviceSelectionTests
     }
 
     [Fact]
-    public void ExplicitDeviceIsResolvedByStableId()
-    {
-        Assert.Equal("usb-123", AudioInputDeviceSelection.Resolve("usb-123", Devices));
-    }
+    public void ExplicitDeviceIsResolvedByStableId() => Assert.Equal("usb-123", AudioInputDeviceSelection.Resolve("usb-123", Devices));
 
     [Fact]
     public void MissingSavedDeviceFallsBackToSystemDefault()
@@ -59,8 +56,5 @@ public sealed class AudioInputDeviceSelectionTests
     }
 
     [Fact]
-    public void DeviceIdsAreCaseSensitive()
-    {
-        Assert.Null(AudioInputDeviceSelection.Resolve("USB-123", Devices));
-    }
+    public void DeviceIdsAreCaseSensitive() => Assert.Null(AudioInputDeviceSelection.Resolve("USB-123", Devices));
 }

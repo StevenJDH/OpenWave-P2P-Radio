@@ -116,5 +116,5 @@ public sealed class RecordingTrackTimeline
     }
 
     public RecordingTrack[]? Snapshot()
-        => _tracks.Count == 0 ? null : _tracks.ToArray();
+        => _tracks.Count == 0 ? null : [.. _tracks];
 }

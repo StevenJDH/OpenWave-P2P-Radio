@@ -47,7 +47,7 @@ public sealed class RecastPlaylist
     {
         FolderPath = folderPath;
         _entries = entries;
-        _tracks = entries.Select(entry => entry.Path).ToArray();
+        _tracks = [.. entries.Select(entry => entry.Path)];
     }
 
     internal string? FolderPath { get; }
@@ -71,7 +71,7 @@ public sealed class RecastPlaylist
         string path = Path.GetFullPath(source);
         var tracks = kind switch
         {
-            RecastSourceKind.SingleAudioFile => new[] { new RecastTrack(path) },
+            RecastSourceKind.SingleAudioFile => [new RecastTrack(path)],
             RecastSourceKind.Folder => FromFolder(path),
             RecastSourceKind.M3uPlaylist => FromM3u(path),
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
@@ -124,7 +124,7 @@ public sealed class RecastPlaylist
             throw new DirectoryNotFoundException($"Audio folder not found: {path}");
         }
 
-        return FolderTrack.Scan(path).Select(file => file.Track).ToArray();
+        return [.. FolderTrack.Scan(path).Select(file => file.Track)];
     }
 
     private static RecastTrack[] FromM3u(string path)
@@ -141,7 +141,7 @@ public sealed class RecastPlaylist
 
         string parent = Path.GetDirectoryName(path)!;
 
-        return ReadM3uEntries(path, parent).Take(MaximumTracks + 1).ToArray();
+        return [.. ReadM3uEntries(path, parent).Take(MaximumTracks + 1)];
     }
 
     private static IEnumerable<RecastTrack> ReadM3uEntries(string path, string parent)

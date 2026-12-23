@@ -38,7 +38,7 @@ internal sealed class UpstreamDnsRecovery(
         resolver ?? NetworkAddresses.ResolveAsync;
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
     private readonly Lock _gate = new();
-    private readonly Dictionary<(string Host, int Port), Source> _sources = new();
+    private readonly Dictionary<(string Host, int Port), Source> _sources = [];
     private long? _lastBatch;
 
     internal static bool IsHostname(string host)
@@ -191,7 +191,7 @@ internal sealed class UpstreamDnsRecovery(
                 }
             }
 
-            return result.ToArray();
+            return [.. result];
         }
     }
 

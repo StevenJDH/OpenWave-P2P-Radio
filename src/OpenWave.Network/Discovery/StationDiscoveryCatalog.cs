@@ -103,7 +103,7 @@ public sealed class DiscoveredStationGroup(Guid stationId, string publicKey)
     }
 
     public StationAnnouncement[] OrderedEndpoints(StationAnnouncement? preferred)
-        => PeerRouteSelection.Order(_endpoints, endpoint => endpoint, preferred).ToArray();
+        => [.. PeerRouteSelection.Order(_endpoints, endpoint => endpoint, preferred)];
 
     public static bool SameEndpoint(StationAnnouncement left, StationAnnouncement right)
         => left.Port == right.Port && string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase);
