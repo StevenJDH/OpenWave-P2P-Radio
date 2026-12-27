@@ -111,12 +111,19 @@ internal sealed partial class DesktopSessionCoordinator
         {
             // Use the frame selected by the jitter buffer, not the latest received
             // packet or metadata. PLC retains the preceding verified frame's mode.
-            var isRecast = frame is { IsRecast: true };
-            var track = isRecast ? _node?.CurrentTrackMetadata : null;
+            var isRecast = false;
+            TrackMetadataFrame? track = null;
 
-            if (track is { } metadata && (metadata.SessionEpoch != frame?.SessionEpoch || metadata.IsStandby != standby))
+            if (frame is { IsRecast: true } recastFrame)
             {
-                track = null;
+                isRecast = true;
+                track = _node?.CurrentTrackMetadata;
+
+                if (track is { } metadata &&
+                    (metadata.SessionEpoch != recastFrame.SessionEpoch || metadata.IsStandby != standby))
+                {
+                    track = null;
+                }
             }
 
             recording.TryAppend(samples, track, isRecast, standby);

@@ -104,6 +104,14 @@ internal sealed class FolderPlaybackSource : IAsyncDisposable
         Signal(_dirty);
     }
 
+    private void DisposeWatchers()
+    {
+        _watcher?.Dispose();
+        _parentWatcher?.Dispose();
+        _watcher = null;
+        _parentWatcher = null;
+    }
+
     private bool EnsureWatcher()
     {
         var failed = Interlocked.Exchange(ref _watcherFailed, 0) != 0;
@@ -113,10 +121,7 @@ internal sealed class FolderPlaybackSource : IAsyncDisposable
             return true;
         }
 
-        _watcher?.Dispose();
-        _parentWatcher?.Dispose();
-        _watcher = null;
-        _parentWatcher = null;
+        DisposeWatchers();
 
         try
         {
@@ -154,10 +159,7 @@ internal sealed class FolderPlaybackSource : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.ComponentModel.Win32Exception)
         {
-            _watcher?.Dispose();
-            _parentWatcher?.Dispose();
-            _watcher = null;
-            _parentWatcher = null;
+            DisposeWatchers();
 
             return false;
         }
@@ -196,8 +198,7 @@ internal sealed class FolderPlaybackSource : IAsyncDisposable
         finally
         {
             _initial.TrySetCanceled(ct);
-            _watcher?.Dispose();
-            _parentWatcher?.Dispose();
+            DisposeWatchers();
         }
     }
 

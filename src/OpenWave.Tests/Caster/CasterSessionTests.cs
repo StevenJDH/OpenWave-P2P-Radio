@@ -37,6 +37,8 @@ namespace OpenWave.Tests.Caster;
 
 public sealed class CasterSessionTests : IDisposable
 {
+    // Keep the LAN task alive until shutdown without multicasting the test station.
+    private static readonly LanAdvertiser LocalOnlyAdvertiser = static (_, ct, _) => Task.Delay(Timeout.Infinite, ct);
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("openwave caster ");
 
     [Fact(Timeout = 30000)]
@@ -56,7 +58,7 @@ public sealed class CasterSessionTests : IDisposable
             Repeat = true
         };
 
-        var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = KeepLocalAsync };
+        var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = LocalOnlyAdvertiser };
 
         await messages.RunUntilReadyAsync(session.RunAsync, async () =>
         {
@@ -110,7 +112,7 @@ public sealed class CasterSessionTests : IDisposable
 
         options = options with { UplinkHost = options.Host, UplinkPort = relay.Port, Repeat = true };
 
-        var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = KeepLocalAsync };
+        var session = new CasterSession(options, new CasterLog(factory)) { AdvertiseAsync = LocalOnlyAdvertiser };
 
         await messages.RunUntilReadyAsync(session.RunAsync, async () =>
         {
@@ -147,7 +149,7 @@ public sealed class CasterSessionTests : IDisposable
             {
                 local = announcement();
 
-                return KeepLocalAsync(announcement, token, active);
+                return LocalOnlyAdvertiser(announcement, token, active);
             }
         };
 
@@ -178,10 +180,6 @@ public sealed class CasterSessionTests : IDisposable
         MaxChildren = 3,
         PerPeerBytesPerSecond = 65536
     };
-
-    // Do not multicast the test station on the host network.
-    private static Task KeepLocalAsync(Func<StationAnnouncement> announcement, CancellationToken ct, Func<bool>? active)
-        => Task.Delay(Timeout.Infinite, ct);
 
     public void Dispose() => _root.Delete(recursive: true);
 }

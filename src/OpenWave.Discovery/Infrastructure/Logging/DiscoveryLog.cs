@@ -276,26 +276,26 @@ internal sealed partial class DiscoveryLog
     {
         StringBuilder? lines = null;
 
-        AddChange("Endpoint", Endpoint(previous), Endpoint(current));
-        AddChange("Station name", Name(previous), Name(current));
-        AddChange("Broadcast mode (advertised)", Mode(previous), Mode(current));
-        AddChange("Metadata", Metadata(previous), Metadata(current));
+        AddChange(ref lines, "Endpoint", Endpoint(previous), Endpoint(current));
+        AddChange(ref lines, "Station name", Name(previous), Name(current));
+        AddChange(ref lines, "Broadcast mode (advertised)", Mode(previous), Mode(current));
+        AddChange(ref lines, "Metadata", Metadata(previous), Metadata(current));
 
         if (HasDifferentAdvertisedName(previous) || HasDifferentAdvertisedName(current))
         {
-            AddChange("Advertised name", LogText.Quote(previous.Announcement.Name),
+            AddChange(ref lines, "Advertised name", LogText.Quote(previous.Announcement.Name),
                 LogText.Quote(current.Announcement.Name));
         }
 
         return lines?.ToString() ?? string.Empty;
+    }
 
-        void AddChange(string field, string before, string after)
+    private static void AddChange(ref StringBuilder? lines, string field, string before, string after)
+    {
+        if (!string.Equals(before, after, StringComparison.Ordinal))
         {
-            if (!string.Equals(before, after, StringComparison.Ordinal))
-            {
-                lines ??= new StringBuilder();
-                lines.Append($"\n{field} changed: {before} -> {after}");
-            }
+            lines ??= new StringBuilder();
+            lines.Append($"\n{field} changed: {before} -> {after}");
         }
     }
 

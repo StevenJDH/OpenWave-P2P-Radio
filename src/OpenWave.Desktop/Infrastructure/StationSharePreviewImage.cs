@@ -251,9 +251,9 @@ internal static partial class StationSharePreviewImage
 
         double scaleX = 1, scaleY = 1, x = 0, y = 0;
 
-        foreach (Match command in commands)
+        foreach (var groups in commands.Select(command => command.Groups))
         {
-            var args = NumberSeparatorRegex().Split(command.Groups[2].Value.Trim())
+            var args = NumberSeparatorRegex().Split(groups[2].Value.Trim())
                 .Select(arg => double.Parse(arg, Invariant)).ToArray();
 
             if (args.Length is < 1 or > 2)
@@ -261,7 +261,7 @@ internal static partial class StationSharePreviewImage
                 throw new InvalidDataException($"Invalid sharing SVG transform: {value}.");
             }
 
-            if (command.Groups[1].Value == "translate")
+            if (groups[1].Value == "translate")
             {
                 x += scaleX * args[0];
 
