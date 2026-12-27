@@ -92,6 +92,20 @@ public sealed partial class DiscoveryLoggingTests
         Assert.DoesNotContain(relay.PublicKey, provider.Output, StringComparison.Ordinal);
         Assert.DoesNotContain(challenge.Nonce, provider.Output, StringComparison.Ordinal);
 
+        var fields = provider.Fields(LogEventIds.RegistrationCreated);
+
+        Assert.Equal("Created", fields["EventHeading"]);
+        Assert.Equal("RELAY", fields["Role"]);
+        Assert.Equal("HTTP 201", fields["Outcome"]);
+        Assert.Equal(1.25, Assert.IsType<double>(fields["ElapsedMs"]), 2);
+        Assert.Equal(origin.StationId, Assert.IsType<Guid>(fields["StationId"]));
+        Assert.Equal(relay.Fingerprint[..16], fields["Publisher"]);
+        Assert.Equal(owner.EndpointId.ToString("N")[..8], fields["Lease"]);
+        Assert.Equal("\"Test station\"", fields["StationName"]);
+        Assert.Equal("Verified origin name", fields["Metadata"]);
+        Assert.Equal("LIVE", fields["Mode"]);
+        Assert.Contains("Relay alias", Assert.IsType<string>(fields["Changes"]), StringComparison.Ordinal);
+
         provider.Clear();
 
         var refresh = DirectoryRegistrationSignatures.Sign(listing, owner, relay, reply!.NextChallenge!);
@@ -102,6 +116,13 @@ public sealed partial class DiscoveryLoggingTests
         Assert.Contains(" - Lease: ", provider.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("Metadata:", provider.Output, StringComparison.Ordinal);
         Assert.Equal(2, provider.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+
+        var refreshFields = provider.Fields(LogEventIds.RegistrationRefreshed);
+
+        Assert.Equal("Refreshed", refreshFields["EventHeading"]);
+        Assert.Equal(fields["Lease"], refreshFields["Lease"]);
+        Assert.Equal("127.0.0.1:43122", refreshFields["Endpoint"]);
+        Assert.DoesNotContain("Changes", refreshFields.Keys);
 
         provider.Clear();
 
@@ -115,6 +136,13 @@ public sealed partial class DiscoveryLoggingTests
         Assert.Contains("    Endpoint changed: 127.0.0.1:43122 -> 127.0.0.1:43210", provider.Output, StringComparison.Ordinal);
         Assert.Contains("    Broadcast mode (advertised) changed: LIVE -> RECAST", provider.Output, StringComparison.Ordinal);
 
+        var updateFields = provider.Fields(LogEventIds.RegistrationRefreshed);
+
+        Assert.Equal("RECAST", updateFields["Mode"]);
+        Assert.Equal("127.0.0.1:43210", updateFields["Endpoint"]);
+        Assert.Contains("127.0.0.1:43122 -> 127.0.0.1:43210", Assert.IsType<string>(updateFields["Changes"]),
+            StringComparison.Ordinal);
+
         provider.Clear();
 
         // The signed withdrawal's submitted endpoint is not the stored endpoint being removed.
@@ -125,6 +153,7 @@ public sealed partial class DiscoveryLoggingTests
         Assert.Equal(changed, withdrawn.Previous!.Announcement);
         Assert.Contains("Withdrawn - RELAY - HTTP 204", provider.Output, StringComparison.Ordinal);
         Assert.Contains("Advertised endpoint: 127.0.0.1:43210", provider.Output, StringComparison.Ordinal);
+        Assert.Equal(updateFields["Endpoint"], provider.Fields(LogEventIds.RegistrationWithdrawn)["Endpoint"]);
     }
 
     private static DirectoryOperationDetails Submit(StationDirectory directory, DiscoveryLog log,
@@ -175,10 +204,87 @@ public sealed partial class DiscoveryLoggingTests
         Assert.Contains("Reason: No refresh within 42 seconds", provider.Output, StringComparison.Ordinal);
         Assert.Empty(directory.ListPage(clock: now.AddSeconds(42)).Items);
 
+        var fields = provider.Fields(LogEventIds.RegistrationExpired);
+
+        Assert.Equal(origin.StationId, Assert.IsType<Guid>(fields["StationId"]));
+        Assert.Equal(owner.EndpointId.ToString("N")[..8], fields["Lease"]);
+        Assert.Equal("No refresh within 42 seconds", fields["Reason"]);
+
         var next = new DirectoryOperationDetails();
 
         directory.SweepExpired(next, now.AddSeconds(44));
         Assert.Null(next.Expirations);
+    }
+
+    [Theory]
+    [InlineData(1, false, true)]
+    [InlineData(2, true, false)]
+    public void GroupedQueryLogsEndpointCountAndStationPagination(int page, bool continuation, bool more)
+    {
+        using var origin = StationIdentity.Create();
+        using var relay = StationIdentity.Create();
+        using var provider = new CaptureProvider();
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(provider));
+        var log = new DiscoveryLog(factory, new());
+        var group = new DirectoryStationGroup(origin.Fingerprint,
+            [new(Owner(origin, origin, "caster"), Listing(origin, "caster")), new(Owner(origin, relay), Listing(origin))], false);
+        var details = new DirectoryOperationDetails { StationPage = new([group], 2, page, 1) };
+
+        log.Complete(details, "GET /stations/browse", "HTTP 200", 200, 1.5);
+
+        var fields = provider.Fields(LogEventIds.DirectoryQueried);
+
+        Assert.Equal("GET /stations/browse", fields["Scope"]);
+        Assert.Equal(1, Assert.IsType<int>(fields["Limit"]));
+        Assert.Equal(2, Assert.IsType<int>(fields["Count"]));
+        Assert.Equal(continuation, Assert.IsType<bool>(fields["Continuation"]));
+        Assert.Equal(more, Assert.IsType<bool>(fields["More"]));
+    }
+
+    [Theory]
+    [InlineData(false, false, 1, "Client request limit reached (1 requests/min)")]
+    [InlineData(false, true, 2, "Global request limit reached (2 requests/min)")]
+    [InlineData(true, false, 3, "Query client request limit reached (3 requests/min)")]
+    [InlineData(true, true, 4, "Query global request limit reached (4 requests/min)")]
+    public void RateLimitWarningsIdentifyTheExhaustedQuota(bool query, bool distinctClients, int allowed, string reason)
+    {
+        using var provider = new CaptureProvider();
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(provider));
+        var limits = new DirectoryLimits
+        {
+            ClientPerMinute = 1,
+            GlobalPerMinute = 2,
+            QueryClientPerMinute = 3,
+            QueryGlobalPerMinute = 4
+        };
+        var log = new DiscoveryLog(factory, limits);
+        var directory = new StationDirectory(limits);
+        var now = DateTimeOffset.UtcNow;
+        var details = new DirectoryOperationDetails();
+
+        bool Admit(int index)
+        {
+            string client = distinctClients ? $"client-{index}" : "same-client";
+
+            return query ? directory.MayQuery(client, details, now) : directory.MayRegister(client, details, now);
+        }
+
+        for (var index = 0; index < allowed; index++)
+        {
+            Assert.True(Admit(index));
+        }
+
+        Assert.False(Admit(allowed));
+        string route = query ? "GET /stations" : "POST /stations";
+
+        log.Complete(details, route, "HTTP 429", 429, 1);
+
+        var fields = provider.Fields(LogEventIds.RequestRejected, LogLevel.Warning);
+
+        Assert.Equal(route, fields["Route"]);
+        Assert.Equal("HTTP 429", fields["Outcome"]);
+        Assert.Equal(reason, fields["Reason"]);
+        Assert.Empty(Assert.IsType<string>(fields["Identity"]));
     }
 
     [Fact]
@@ -267,7 +373,7 @@ public sealed partial class DiscoveryLoggingTests
         log.Complete(rejected, "POST /stations/challenge", "HTTP 429", 429, 1);
         Assert.Contains("Outstanding challenge capacity reached", provider.Output, StringComparison.Ordinal);
 
-        var signed = DirectoryRegistrationSignatures.Sign(Listing(origin), owner, relay, challenge!);
+        var signed = DirectoryRegistrationSignatures.Sign(Listing(origin), owner, relay, challenge);
         var invalid = new DirectoryOperationDetails();
 
         invalid.Result = directory.Register(signed with { Signature = "invalid" }, out _, now, invalid);
@@ -277,6 +383,14 @@ public sealed partial class DiscoveryLoggingTests
         log.Complete(invalid, "POST /stations", "HTTP 401", 401, 1);
         Assert.Contains("Claimed identity:", provider.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("Authenticated identity:", provider.Output, StringComparison.Ordinal);
+
+        var fields = provider.Fields(LogEventIds.RequestRejected, LogLevel.Warning);
+        string identity = Assert.IsType<string>(fields["Identity"]);
+
+        Assert.Contains("Claimed identity:", identity, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authenticated identity:", identity, StringComparison.Ordinal);
+        Assert.DoesNotContain(relay.PublicKey, identity, StringComparison.Ordinal);
+        Assert.DoesNotContain(challenge.Nonce, identity, StringComparison.Ordinal);
         Assert.DoesNotContain("Test station", provider.Output, StringComparison.Ordinal);
     }
 
@@ -762,14 +876,44 @@ public sealed partial class DiscoveryLoggingTests
         Assert.Contains("\u001B[95mTrack\u001B[39m 1/2: \"Example\"", caster.Output, StringComparison.Ordinal);
     }
 
+    [GeneratedRegex(@"\{(\w+)(?::[^}]+)?\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TemplateFieldRegex();
+
+    private sealed record CapturedEvent(int EventId, LogLevel Level, KeyValuePair<string, object?>[] Fields);
+
     private sealed class CaptureProvider(
         ConsoleLoggingProfile? profile = null,
         bool useColors = false) : ILoggerProvider
     {
         private readonly StringWriter _writer = new(CultureInfo.InvariantCulture);
+        private readonly List<CapturedEvent> _events = [];
         internal string Output => _writer.ToString();
-        internal void Clear() => _writer.GetStringBuilder().Clear();
-        public ILogger CreateLogger(string categoryName) => new CaptureLogger(categoryName, _writer, profile ?? DiscoveryLoggingProfile.Profile, useColors);
+
+        internal void Clear()
+        {
+            _writer.GetStringBuilder().Clear();
+            _events.Clear();
+        }
+
+        internal Dictionary<string, object?> Fields(int eventId, LogLevel level = LogLevel.Information)
+        {
+            var entry = Assert.Single(_events, item => item.EventId == eventId);
+
+            Assert.Equal(level, entry.Level);
+            Assert.NotEmpty(entry.Fields);
+            Assert.Equal("{OriginalFormat}", entry.Fields[^1].Key);
+
+            // Structured providers consume the template and its arguments independently of console text.
+            string template = Assert.IsType<string>(entry.Fields[^1].Value);
+            var placeholders = TemplateFieldRegex().Matches(template).Select(match => match.Groups[1].Value);
+
+            Assert.Equal(placeholders, entry.Fields.SkipLast(1).Select(field => field.Key));
+
+            return entry.Fields.ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal);
+        }
+
+        public ILogger CreateLogger(string categoryName)
+            => new CaptureLogger(categoryName, _writer, profile ?? DiscoveryLoggingProfile.Profile, useColors, _events);
         public void Dispose() => _writer.Dispose();
     }
 
@@ -777,7 +921,8 @@ public sealed partial class DiscoveryLoggingTests
         string category,
         TextWriter writer,
         ConsoleLoggingProfile profile,
-        bool useColors) : ILogger
+        bool useColors,
+        List<CapturedEvent> events) : ILogger
     {
         private readonly OpenWaveConsoleFormatter _formatter = new(profile, useColors);
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -785,6 +930,11 @@ public sealed partial class DiscoveryLoggingTests
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
+            if (state is IReadOnlyList<KeyValuePair<string, object?>> fields)
+            {
+                events.Add(new(eventId.Id, logLevel, [.. fields]));
+            }
+
             var entry = new LogEntry<TState>(logLevel, category, eventId, state, exception, formatter);
 
             _formatter.Write(in entry, null, writer);

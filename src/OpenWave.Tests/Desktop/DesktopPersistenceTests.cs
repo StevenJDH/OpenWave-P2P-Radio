@@ -246,6 +246,78 @@ public sealed class DesktopPersistenceTests
         }
     }
 
+    [Fact]
+    public void LoadingFavoritesPreservesTheFirstValidRouteAndOrderDespiteDamagedEntries()
+    {
+        using var first = StationIdentity.Create();
+        using var second = StationIdentity.Create();
+        var original = CreateFavorite(first, "Zulu", 43120);
+        var other = CreateFavorite(second, "Alpha", 43121);
+        var invalid = original.Copy();
+
+        // The stored identity and the station named by the invitation disagree.
+        invalid.OriginalInvite = other.OriginalInvite;
+
+        var duplicate = CreateFavorite(first, "Replacement", 43122);
+        var loaded = LoadFavorites([null!, invalid, original, duplicate, other]);
+
+        Assert.Collection(loaded,
+            favorite =>
+            {
+                Assert.Equal(original.StationId, favorite.StationId);
+                Assert.Equal(original.Name, favorite.Name);
+                Assert.Equal(original.OriginalInvite, favorite.OriginalInvite);
+            },
+            favorite => Assert.Equal(other.StationId, favorite.StationId));
+    }
+
+    [Fact]
+    public void InvalidAndDuplicateFavoritesDoNotConsumeTheLimit()
+    {
+        var entries = new List<FavoriteStation>();
+
+        for (var index = 0; index <= FavoriteStationStore.MaxFavorites; index++)
+        {
+            using var station = StationIdentity.Create();
+
+            entries.Add(CreateFavorite(station, $"Station {index}", 43120));
+        }
+
+        var loaded = LoadFavorites([new FavoriteStation(), entries[0], .. entries]);
+
+        Assert.Equal(entries.Take(FavoriteStationStore.MaxFavorites).Select(entry => entry.StationId),
+            loaded.Select(entry => entry.StationId));
+    }
+
+    private static FavoriteStation CreateFavorite(StationIdentity station, string name, int port)
+        => new()
+        {
+            StationId = station.StationId,
+            PublicKey = station.PublicKey,
+            Name = name,
+            OriginalInvite = station.CreateInvite("127.0.0.1", port).ToUri().ToString()
+        };
+
+    private static List<FavoriteStation> LoadFavorites(FavoriteStation[] entries)
+    {
+        string directory = CreateFolder();
+
+        try
+        {
+            // Save validates the collection. Write the on-disk input directly to exercise recovery during load.
+            string path = Path.Combine(directory, "favorites.json");
+            string json = JsonSerializer.Serialize(entries, FavoriteStationsJsonContext.Default.FavoriteStationArray);
+
+            File.WriteAllText(path, json);
+
+            return new FavoriteStationStore(path).Load();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static string CreateFolder()
     {
         string folder = Path.Combine(Path.GetTempPath(), $"openwave-desktop-persist-{Guid.NewGuid():N}");

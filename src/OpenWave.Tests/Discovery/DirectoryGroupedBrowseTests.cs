@@ -73,6 +73,67 @@ public sealed class DirectoryGroupedBrowseTests
         Assert.Empty(directory.Browse(string.Empty, 1, 50, now.AddSeconds(42), null, TestContext.Current.CancellationToken)!.Stations);
     }
 
+    [Theory]
+    [InlineData(1, "Caster title", "Relay title")]
+    [InlineData(2, "Relay title", "Caster title")]
+    public void DirectorySearchAndCatalogAgreeOnTheLatestSignedName(int relayRevision, string expected, string stale)
+    {
+        using var first = StationIdentity.Create();
+        using var second = StationIdentity.Create();
+        // Lease keys sort by publisher fingerprint within a station. Put the relay first to exercise ties.
+        var (relay, station) = string.CompareOrdinal(first.Fingerprint, second.Fingerprint) < 0
+            ? (first, second) : (second, first);
+        var directory = new StationDirectory();
+        var now = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+
+        Register(directory, station, relay, new Route("relay", "relay.example.net", 43122), "Relay title", now, (ulong)relayRevision);
+        Register(directory, station, station, new Route("caster", "origin.example.net", 43120), "Caster title", now, 1);
+
+        var group = Assert.Single(directory.Browse(expected, 1, 10, now, null, ct)!.Stations);
+
+        Assert.Empty(directory.Browse(stale, 1, 10, now, null, ct)!.Stations);
+        Assert.Equal("caster", group.Items[0].Announcement.Role);
+
+        var catalog = new StationDiscoveryCatalog();
+
+        foreach (var listing in group.Items)
+        {
+            catalog.Add(listing.Announcement);
+        }
+
+        var displayed = Assert.Single(catalog.Stations);
+
+        Assert.Equal(expected, displayed.Name);
+        Assert.Equal(2, displayed.Endpoints.Count);
+    }
+
+    [Theory]
+    [InlineData("Community radio")]
+    [InlineData("Community radio (unverified)")]
+    public void RelayOnlyStationWithoutADescriptorIsSearchableWithOneUnverifiedLabel(string name)
+    {
+        using var origin = StationIdentity.Create();
+        using var relay = StationIdentity.Create();
+        var directory = new StationDirectory();
+        var now = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+        var owner = Owner(origin, relay);
+        var announcement = Listing(origin) with { Name = name, Descriptor = null };
+        var registration = DirectoryRegistrationSignatures.Sign(announcement, owner, relay, Challenge(directory, owner, now));
+
+        Assert.Equal(DirectoryRegistrationResult.Created, directory.Register(registration, out _, now));
+
+        const string expected = "Community radio (unverified)";
+        var group = Assert.Single(directory.Browse(expected, 1, 10, now, null, ct)!.Stations);
+        var listing = Assert.Single(group.Items);
+
+        Assert.Equal(origin.Fingerprint, group.Fingerprint);
+        Assert.Equal("relay", listing.Announcement.Role);
+        Assert.Equal(expected, new StationDiscoveryCatalog().Add(listing.Announcement).Group.Name);
+        Assert.Empty(directory.Browse("(unverified) (unverified)", 1, 10, now, null, ct)!.Stations);
+    }
+
     [Fact]
     public void EmptySearchAndLargeEndpointGroupAreBounded()
     {
@@ -174,6 +235,36 @@ public sealed class DirectoryGroupedBrowseTests
         Assert.Single((await client.LookupAsync([(identity.StationId, identity.PublicKey)], ct)).Stations);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.LookupAsync([], ct));
         Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClientDiscardsForeignAndMismatchedListingsWithoutLosingValidRoutes(bool lookup)
+    {
+        using var station = StationIdentity.Create();
+        using var other = StationIdentity.Create();
+        var valid = new DirectoryListing(Owner(station, station, "caster"), Listing(station, "caster"));
+        var foreign = new DirectoryListing(Owner(other, other, "caster"), Listing(other, "caster"));
+        var mismatched = new DirectoryListing(valid.Owner, Listing(station, "relay"));
+        var group = new DirectoryStationGroup(station.Fingerprint, [foreign, mismatched, valid], false);
+        using var handler = new GroupHandler(new([group], 1, 1, 1));
+        using var http = new HttpClient(handler);
+        var client = new DirectoryClient(http, new Uri("https://directory.example/"));
+        var ct = TestContext.Current.CancellationToken;
+
+        Task<DirectoryStationPage> ReadAsync() => lookup
+            ? client.LookupAsync([(station.StationId, station.PublicKey)], ct)
+            : client.BrowseAsync(null, 1, 1, ct);
+
+        var result = await ReadAsync();
+
+        Assert.Equal(valid, Assert.Single(Assert.Single(result.Stations).Items));
+
+        handler.Page = new([group with { Items = [foreign, mismatched] }], 1, 1, 1);
+        var empty = await ReadAsync();
+
+        Assert.Empty(empty.Stations);
     }
 
     [Fact]

@@ -103,6 +103,95 @@ public sealed class LanDiscoveryTests
         }
     }
 
+    [Fact]
+    public async Task InactiveAdvertiserWaitsForCancellationWithoutRequestingStationData()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var checkedActivity = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var advertising = LanDiscovery.AdvertiseAsync(
+            () => throw new InvalidOperationException("An inactive station must not request an announcement."),
+            stop.Token, () =>
+            {
+                checkedActivity.TrySetResult();
+
+                return false;
+            });
+
+        try
+        {
+            await checkedActivity.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.False(advertising.IsCompleted);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => advertising.WaitAsync(TimeSpan.FromSeconds(5), ct));
+    }
+
+    // These integration tests require a multicast-capable IPv4 interface and the discovery port.
+    [Fact]
+    public async Task CancellingAnIdleListenerInterruptsThePendingReceive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var listening = ReceiveStationAsync(Guid.NewGuid(), stop.Token);
+
+        await stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening.WaitAsync(TimeSpan.FromSeconds(5), ct));
+    }
+
+    [Fact]
+    public async Task MulticastRoundTripPreservesSignedIdentityAndListeningPort()
+    {
+        using var origin = StationIdentity.Create();
+        var station = Announcement(origin);
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var listening = ReceiveStationAsync(station.StationId, stop.Token);
+        var advertising = LanDiscovery.AdvertiseAsync(station, stop.Token);
+
+        try
+        {
+            var received = await listening.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+            Assert.Equal(AddressFamily.InterNetwork, IPAddress.Parse(received.Host).AddressFamily);
+            Assert.Equal(station with { Host = received.Host }, received);
+            Assert.Equal(origin.CreateInvite(received.Host, station.Port), received.ToInvite());
+        }
+        finally
+        {
+            await stop.CancelAsync();
+
+            try
+            {
+                await Task.WhenAll(listening, advertising).WaitAsync(TimeSpan.FromSeconds(5), ct);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                // Both loops share the cancellation token and must finish before the test exits.
+            }
+        }
+    }
+
+    private static async Task<StationAnnouncement> ReceiveStationAsync(Guid stationId, CancellationToken ct)
+    {
+        await foreach (var station in LanDiscovery.ListenAsync(ct))
+        {
+            if (station.StationId == stationId)
+            {
+                return station;
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+
+        throw new InvalidOperationException("LAN discovery stopped before receiving the expected station.");
+    }
+
     private static StationAnnouncement Announcement(StationIdentity origin, string name = "Test radio")
         => new(origin.StationId, name, "station.example", 43120, origin.PublicKey, true, "caster")
         {

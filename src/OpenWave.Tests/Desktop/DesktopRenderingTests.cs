@@ -21,12 +21,18 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using OpenWave.Audio.Microphone;
 using OpenWave.Audio.Visualization;
 using OpenWave.Desktop.Controls;
 using OpenWave.Desktop.Infrastructure;
+using OpenWave.Desktop.ViewModels;
 using OpenWave.Desktop.Views;
+using OpenWave.Network.Discovery;
+using OpenWave.Protocol.Identity;
+using OpenWave.Tests.Discovery;
 using Xunit;
 
 namespace OpenWave.Tests.Desktop;
@@ -183,6 +189,89 @@ public sealed class DesktopRenderingTests(DesktopRenderingFixture fixture)
             }, meter.Clear);
             Assert.Equal(-35, meter.GateThresholdDb);
         }, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FavoriteStarKeepsRightClicksAndDoubleTapsOutOfTheStationTree(bool expanded)
+    {
+        await fixture.Session.Dispatch(() =>
+        {
+            var shell = new MainWindowViewModel(_ => Task.CompletedTask);
+            var first = CreateStationRow();
+            var second = CreateStationRow();
+            var clicks = 0;
+
+            shell.Discover.ToggleDiscoveredFavoriteCommand = new RelayCommand(() => clicks++);
+            shell.Discover.Stations = new[] { first, second };
+            shell.Discover.ShowStationEmptyMessage = false;
+
+            var view = new DiscoverView { DataContext = shell };
+            var window = new Window { Width = 1100, Height = 1000, Content = view };
+
+            try
+            {
+                window.Show();
+                var tree = Assert.IsType<TreeView>(view.FindControl<TreeView>("StationsList"));
+
+                shell.Discover.SelectedStation = first;
+                window.UpdateLayout();
+
+                Assert.Same(first, tree.SelectedItem);
+                var row = Assert.Single(tree.GetVisualDescendants().OfType<TreeViewItem>(),
+                    item => ReferenceEquals(item.DataContext, second));
+
+                row.IsExpanded = expanded;
+                window.UpdateLayout();
+
+                var star = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
+                    button => ReferenceEquals(button.CommandParameter, second));
+                var center = star.TranslatePoint(new Point(star.Bounds.Width / 2, star.Bounds.Height / 2), window)!.Value;
+                PointerPressedEventArgs? press = null;
+                PointerReleasedEventArgs? release = null;
+
+                star.AddHandler(InputElement.PointerPressedEvent, (_, e) => press = e, RoutingStrategies.Bubble, true);
+                star.AddHandler(InputElement.PointerReleasedEvent, (_, e) => release = e, RoutingStrategies.Bubble, true);
+                window.MouseMove(center);
+                window.MouseDown(center, MouseButton.Right);
+                window.MouseUp(center, MouseButton.Right);
+
+                Assert.NotNull(press);
+                Assert.NotNull(release);
+                Assert.True(press.Handled);
+                Assert.True(release.Handled);
+                Assert.Same(first, tree.SelectedItem);
+                Assert.Same(first, shell.Discover.SelectedStation);
+                Assert.Equal(0, clicks);
+
+                // Use a real click for hit testing, then route the gesture without relying on double-click timing.
+                window.MouseDown(center, MouseButton.Left);
+                window.MouseUp(center, MouseButton.Left);
+                Assert.Equal(1, clicks);
+
+                var gesture = new TappedEventArgs(InputElement.DoubleTappedEvent, press!);
+
+                star.RaiseEvent(gesture);
+                Assert.True(gesture.Handled);
+                Assert.Equal(expanded, row.IsExpanded);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    private static DiscoveryTreeItemViewModel CreateStationRow()
+    {
+        using var station = StationIdentity.Create();
+        var announcement = DirectoryRegistrationSecurityTests.Listing(station, "caster");
+        var row = new DiscoveryTreeItemViewModel(new StationDiscoveryCatalog().Add(announcement).Group);
+
+        row.Refresh();
+
+        return row;
     }
 
     [Fact]
