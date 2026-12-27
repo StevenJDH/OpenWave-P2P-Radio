@@ -42,7 +42,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task OnBroadcast()
     {
-        if (_transitioning)
+        if (IsTransitioning)
         {
             return;
         }
@@ -247,7 +247,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task OnBrowseRecastSource()
     {
-        if (_browsingRecastSource || (_transitioning && !_startingLive))
+        if (_browsingRecastSource || (IsTransitioning && !_startingLive))
         {
             return;
         }
@@ -263,7 +263,7 @@ internal sealed partial class DesktopSessionCoordinator
 
             if (path is not null && !_closing &&
                 (_sessionKind is SessionKind.Idle or SessionKind.Live) &&
-                (!_transitioning || _startingLive) && revision == _viewModel.Caster.RecastSourceRevision)
+                (!IsTransitioning || _startingLive) && revision == _viewModel.Caster.RecastSourceRevision)
             {
                 _viewModel.Caster.RecastPath = path;
             }

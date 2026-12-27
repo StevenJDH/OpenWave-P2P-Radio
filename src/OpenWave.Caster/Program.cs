@@ -71,11 +71,13 @@ internal static class Program
         }
 
         using var stop = new CancellationTokenSource();
+#pragma warning disable IDE0039 // Use local function
         ConsoleCancelEventHandler cancel = (_, eventArgs) =>
         {
             eventArgs.Cancel = true;
             stop.Cancel();
         };
+#pragma warning restore IDE0039 // Use local function
         Console.CancelKeyPress += cancel;
 
         // Docker stop sends SIGTERM on Linux. Cancel the session before exiting so its

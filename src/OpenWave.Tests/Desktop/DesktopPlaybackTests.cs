@@ -16,8 +16,11 @@
  * along with OpenWave P2P Radio.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Text.Json;
 using OpenWave.Media.FFmpeg;
+using OpenWave.Media.Files;
 using OpenWave.Media.Playback;
+using OpenWave.Recording;
 using OpenWave.Tests.Media;
 using Xunit;
 using static OpenWave.Tests.Desktop.DesktopSessionFixture;
@@ -91,6 +94,40 @@ public sealed class DesktopPlaybackTests
     }
 
     [Fact]
+    public async Task RecordingAnActiveRecastPreservesTheTrackAndLeavesPlaybackRunning()
+    {
+        await using var session = new DesktopSessionFixture();
+        await using var listener = new DesktopSessionFixture();
+        var caster = session.Shell.Caster;
+        var tuner = listener.Shell.Tuner;
+
+        caster.RecastPath = await FfmpegTestRuntime.CreateTrackAsync(session.Root);
+        caster.RepeatRecast = true;
+        await ExecuteAsync(caster.RecastCommand);
+        await session.WaitUntilAsync(() => session.Shell.ShowPlayingTrackPanel);
+        tuner.Invitation = session.Shell.Station.Invitation;
+        tuner.RecordingFormatIndex = 2;
+        await ExecuteAsync(tuner.JoinCommand);
+        await listener.WaitUntilAsync(() => listener.Audio.Audible > 0 &&
+            listener.Shell.PlayingTrackTitle == session.Shell.PlayingTrackTitle);
+
+        tuner.RecordingEnabled = true;
+        await ExecuteAsync(tuner.ToggleRecordingCommand);
+        var before = listener.Audio.Audible;
+
+        await listener.WaitUntilAsync(() => listener.Audio.Audible >= before + 12);
+        var tracks = await StopAndReadRecastRecordingAsync(listener);
+
+        Assert.False(tracks[0].IsStandby);
+        Assert.Equal(session.Shell.PlayingTrackTitle, tracks[0].Title);
+        Assert.Equal(session.Shell.PlayingTrackArtist, tracks[0].Artist);
+
+        var after = listener.Audio.Audible;
+
+        await listener.WaitUntilAsync(() => listener.Audio.Audible > after);
+    }
+
+    [Fact]
     public async Task ListeningToAnEmptyFolderRecastResumesWithTheNewTrackAndItsMetadata()
     {
         await using var session = new DesktopSessionFixture();
@@ -107,18 +144,31 @@ public sealed class DesktopPlaybackTests
         await ExecuteAsync(caster.RecastCommand);
         await session.WaitUntilAsync(() => session.Shell.PlayingMode?.Contains("STANDBY", StringComparison.Ordinal) == true);
         tuner.Tuner.Invitation = session.Shell.Station.Invitation;
+        tuner.Tuner.RecordingFormatIndex = 2;
+        tuner.Tuner.RecordingEnabled = true;
         await ExecuteAsync(tuner.Tuner.JoinCommand);
-        await listener.WaitUntilAsync(() => tuner.ModeBadgeText == "CONNECTED · STANDBY");
+        await listener.WaitUntilAsync(() => tuner.ModeBadgeText == "CONNECTED · STANDBY" &&
+            listener.Audio.Played >= 12);
         Assert.True(tuner.ShowPlayingTrackPanel);
         Assert.False(tuner.ShowPlayingTrackArtist);
+        Assert.True(tuner.Tuner.RecordingEnabled);
 
+        var standbyFrames = listener.Audio.Played;
         File.Move(track, Path.Combine(queue, Path.GetFileName(track)));
-        await listener.WaitUntilAsync(() => listener.Audio.Audible > 0 && session.Audio.Audible > 0 &&
+        await listener.WaitUntilAsync(() => listener.Audio.Audible >= 12 && session.Audio.Audible > 0 &&
             tuner.ShowPlayingTrackPanel && tuner.ModeBadgeText == "CONNECTED · PLAYING" &&
             tuner.PlayingTrackTitle == session.Shell.PlayingTrackTitle);
         Assert.Contains("RECAST", tuner.PlayingMode);
         Assert.Contains("Opening", tuner.PlayingTrackTitle);
         Assert.Equal(session.Shell.PlayingTrackArtist, tuner.PlayingTrackArtist);
+
+        var tracks = await StopAndReadRecastRecordingAsync(listener, standbyFrames);
+
+        Assert.Single(tracks, entry => entry.IsStandby);
+        Assert.True(tracks[0].IsStandby);
+        Assert.Equal(0, tracks[0].OffsetMilliseconds);
+        Assert.Contains(tracks, entry => !entry.IsStandby &&
+            entry.Title == tuner.PlayingTrackTitle && entry.Artist == tuner.PlayingTrackArtist);
     }
 
     [Theory]
@@ -181,5 +231,42 @@ public sealed class DesktopPlaybackTests
         await ExecuteAsync(caster.PreviewRecastCommand);
         Assert.Contains("No audio files", caster.RecastQueueInfoText);
         Assert.Empty(session.Audio.Attempts);
+    }
+
+    private static async Task<IReadOnlyList<RecordingTrack>> StopAndReadRecastRecordingAsync(
+        DesktopSessionFixture listener, int standbyFrames = 0)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tuner = listener.Shell.Tuner;
+
+        tuner.RecordingEnabled = false;
+        await ExecuteAsync(tuner.ToggleRecordingCommand);
+        Assert.False(tuner.HasRecordingError, tuner.RecordingError);
+
+        // Standby is played as silence but must not consume space in the saved audio.
+        var maximumFrames = listener.Audio.Played - standbyFrames;
+        string file = Assert.Single(Directory.GetFiles(listener.Recordings, "*.wav"));
+        var frames = 0;
+        var audible = false;
+
+        await foreach (var samples in AudioFileReader.ReadFramesAsync(file, ct))
+        {
+            frames++;
+            audible |= Array.Exists(samples, sample => sample != 0);
+        }
+
+        Assert.InRange(frames, 1, maximumFrames);
+        Assert.True(audible);
+
+        var bytes = await File.ReadAllBytesAsync($"{file}.openwave.json", ct);
+        var info = JsonSerializer.Deserialize(bytes, RecordingJsonContext.Default.RecordingInfo);
+
+        Assert.NotNull(info);
+        Assert.Equal(RecordingSource.Listener, info.Source);
+        Assert.True(info.WasRecast);
+        Assert.NotNull(info.Tracks);
+        Assert.NotEmpty(info.Tracks);
+
+        return info.Tracks;
     }
 }

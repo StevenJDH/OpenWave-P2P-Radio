@@ -233,6 +233,8 @@ public sealed class DesktopWindowTests(DesktopRenderingFixture fixture)
             }
 
             Assert.False(host.HasBadgeState(SessionBadgeState.Live));
+            Assert.Throws<ArgumentOutOfRangeException>(() => host.SetBadgeState((SessionBadgeState)int.MaxValue));
+            Assert.True(host.HasBadgeState(SessionBadgeState.Ready));
             text.Classes.Remove("status-ready");
             Assert.False(host.HasBadgeState(SessionBadgeState.Ready));
 

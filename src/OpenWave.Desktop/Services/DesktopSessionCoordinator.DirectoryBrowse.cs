@@ -45,7 +45,7 @@ internal sealed partial class DesktopSessionCoordinator
             _directoryPage + 1, debounce: false, manual: false) : Task.CompletedTask;
 
     private bool CanLoadMoreDirectory()
-        => !_closing && !_transitioning && _directoryBrowseCancellation is null && _directoryBrowseUrl is not null &&
+        => !_closing && !IsTransitioning && _directoryBrowseCancellation is null && _directoryBrowseUrl is not null &&
             _directoryPage < MaximumDirectoryBatches && _directoryTotal > _directoryPage * DirectoryBatchSize &&
             string.Equals(_directorySearch, CurrentDirectorySearch, StringComparison.Ordinal) &&
             string.Equals(_directoryBrowseUrl, CurrentDirectoryUrl, StringComparison.Ordinal);

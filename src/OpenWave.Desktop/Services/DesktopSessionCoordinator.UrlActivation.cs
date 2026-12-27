@@ -126,7 +126,7 @@ internal sealed partial class DesktopSessionCoordinator
             _host.ActivateWindow();
 
             var action = ask ? await _host.AskWhereToPlayAsync(
-                _sessionKind is not (SessionKind.Live or SessionKind.Recast) && !_transitioning) : LinkAction.Current;
+                _sessionKind is not (SessionKind.Live or SessionKind.Recast) && !IsTransitioning) : LinkAction.Current;
 
             if (_closing)
             {
@@ -145,7 +145,7 @@ internal sealed partial class DesktopSessionCoordinator
                 return;
             }
 
-            if (_sessionKind is SessionKind.Live or SessionKind.Recast || _transitioning)
+            if (_sessionKind is SessionKind.Live or SessionKind.Recast || IsTransitioning)
             {
                 ShowNotification("Caster active", "Stop broadcasting before tuning in this instance, " +
                     "or open the invitation in a new instance.",

@@ -38,7 +38,7 @@ public sealed class AudioRecorder : IAsyncDisposable
     private readonly IAudioRecordingFormat _format;
     private readonly string _file;
     private readonly string _partialFile;
-    private readonly object _metadataLock = new();
+    private readonly Lock _metadataLock = new();
     private readonly RecordingTrackTimeline _trackTimeline;
     private long _submittedSamples;
     private RecordingInfo _info;

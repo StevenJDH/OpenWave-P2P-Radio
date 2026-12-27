@@ -33,7 +33,7 @@ internal sealed partial class DesktopSessionCoordinator
     private bool _scanningCasterInputs;
 
     // RECAST does not capture microphone audio, so prepare the input for the next LIVE session.
-    private bool CanConfigureCasterInput => !_closing && !_transitioning &&
+    private bool CanConfigureCasterInput => !_closing && !IsTransitioning &&
         (_sessionKind is SessionKind.Idle or SessionKind.Recast);
 
     private void InitializeCasterInputDevices()

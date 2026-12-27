@@ -308,13 +308,13 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void UpdateDiscoverSelectionUi()
     {
-        var hasSelection = !_transitioning && _viewModel.Discover.SelectedStation is DiscoveryTreeItemViewModel;
+        var hasSelection = !IsTransitioning && _viewModel.Discover.SelectedStation is DiscoveryTreeItemViewModel;
 
         _viewModel.Discover.CanTuneSelectedStation = hasSelection;
 
         foreach (var item in _stationItems.Values)
         {
-            item.SetFavoriteActionEnabled(!_transitioning);
+            item.SetFavoriteActionEnabled(!IsTransitioning);
         }
     }
 }

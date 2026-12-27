@@ -49,7 +49,6 @@ internal sealed partial class DesktopSessionCoordinator
     private readonly AdvertisedHostPreference _stationAdvertisedHost = new();
     private SessionKind _sessionKind;
     private readonly SessionTransitionGate _transitions = new();
-    private bool _transitioning => _transitions.IsActive;
     // Checkbox state is published to playback workers without accessing Avalonia controls off-thread.
     private int _recastShuffleEnabled;
     private int _recastRepeatEnabled;
@@ -213,6 +212,7 @@ internal sealed partial class DesktopSessionCoordinator
     }
 
     internal bool IsClosing => _closing;
+    private bool IsTransitioning => _transitions.IsActive;
 
     internal void OnOpened()
     {
@@ -607,7 +607,7 @@ internal sealed partial class DesktopSessionCoordinator
     private void UpdateSessionUi()
     {
         var idle = _sessionKind == SessionKind.Idle;
-        var available = !_transitioning;
+        var available = !IsTransitioning;
         var editable = idle && available;
 
         UpdateCasterSessionControls(available, editable);

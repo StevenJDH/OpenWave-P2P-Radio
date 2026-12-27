@@ -53,7 +53,7 @@ internal sealed partial class DesktopSessionCoordinator
         var changed = _registrationSettings.ShouldShowApply(HasActiveSession, station.RegistrationDirectoryUrl);
 
         station.ShowApplyRegistrationDirectoryUrl = changed;
-        station.CanApplyRegistrationDirectoryUrl = changed && !_transitioning && !_closing &&
+        station.CanApplyRegistrationDirectoryUrl = changed && !IsTransitioning && !_closing &&
             RegistrationDirectorySettings.Parse(station.RegistrationDirectoryUrl) is not null;
     }
 

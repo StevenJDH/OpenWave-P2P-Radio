@@ -40,7 +40,7 @@ public partial class MainWindow
         => Dispatcher.UIThread.Post(() =>
         {
             // Opened runs after attachment. Defer until the notification adorner is ready.
-            if (!_closing)
+            if (!_coordinator.IsClosing)
             {
                 _notificationManager?.Show(new Notification(title, message, type, TimeSpan.FromSeconds(8)));
             }

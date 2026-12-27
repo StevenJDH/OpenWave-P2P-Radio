@@ -51,17 +51,17 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void UpdateFavoritesUi()
     {
-        _viewModel.Favorites.CanFavoriteAdd = !_transitioning;
-        _viewModel.Favorites.CanFavoriteRefresh = !_transitioning &&
+        _viewModel.Favorites.CanFavoriteAdd = !IsTransitioning;
+        _viewModel.Favorites.CanFavoriteRefresh = !IsTransitioning &&
             _favoriteRefreshCancellation is null && _favoriteRows.Count > 0;
         UpdateTunerFavoriteStar();
         _viewModel.Favorites.ShowFavoritesEmptyText = _favoriteRows.Count == 0;
 
-        var canJoin = !_transitioning && _sessionKind is not (SessionKind.Live or SessionKind.Recast);
+        var canJoin = !IsTransitioning && _sessionKind is not (SessionKind.Live or SessionKind.Recast);
 
         foreach (var row in _favoriteRows)
         {
-            row.SetActions(canJoin, !_transitioning);
+            row.SetActions(canJoin, !IsTransitioning);
         }
     }
 
@@ -78,7 +78,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         var isFavorite = _favoriteRows.Any(row => row.Station.Matches(invite));
 
-        _viewModel.Tuner.CanTunerFavorite = !_transitioning;
+        _viewModel.Tuner.CanTunerFavorite = !IsTransitioning;
         _host.SetTunerFavoriteVisual(isFavorite, isFavorite ? "Remove from Favorites" : "Add to Favorites");
     }
 

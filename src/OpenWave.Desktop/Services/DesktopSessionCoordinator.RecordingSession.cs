@@ -136,7 +136,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private void CheckSessionRecordingHealth()
     {
-        if (_transitioning || _recording.Current is not { HasFailed: true })
+        if (IsTransitioning || _recording.Current is not { HasFailed: true })
         {
             return;
         }

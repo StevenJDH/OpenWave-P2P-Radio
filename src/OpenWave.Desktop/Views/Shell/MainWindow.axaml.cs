@@ -29,7 +29,6 @@ public partial class MainWindow : Window, IDesktopSessionHost
 {
     private readonly MainWindowViewModel _viewModel;
     private readonly DesktopSessionCoordinator _coordinator;
-    private bool _closing => _coordinator.IsClosing;
     private readonly WindowsScrollInputStabilizer? _scrollInputStabilizer;
     private readonly WindowsScrollInputStabilizer? _navigationScrollInputStabilizer;
     private readonly WindowsScrollInputStabilizer? _statusScrollInputStabilizer;

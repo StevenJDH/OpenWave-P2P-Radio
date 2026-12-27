@@ -327,7 +327,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task OnBrowseLocalSource()
     {
-        if (_browsingLocalSource || _transitioning)
+        if (_browsingLocalSource || IsTransitioning)
         {
             return;
         }
@@ -341,7 +341,7 @@ internal sealed partial class DesktopSessionCoordinator
             string? path = await _host.PickAudioSourceAsync(
                 (RecastSourceKind)_viewModel.Tuner.LocalSourceIndex, "Choose an OpenWave local playback source");
 
-            if (path is not null && !_closing && _sessionKind == SessionKind.Idle && !_transitioning &&
+            if (path is not null && !_closing && _sessionKind == SessionKind.Idle && !IsTransitioning &&
                 revision == _viewModel.Tuner.LocalSourceRevision)
             {
                 _viewModel.Tuner.LocalFilePath = path;
@@ -361,7 +361,7 @@ internal sealed partial class DesktopSessionCoordinator
 
     private async Task OnPlayLocal()
     {
-        if (_transitioning)
+        if (IsTransitioning)
         {
             return;
         }

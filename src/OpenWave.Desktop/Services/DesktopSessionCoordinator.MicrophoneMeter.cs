@@ -126,16 +126,15 @@ internal sealed partial class DesktopSessionCoordinator
         RefreshMicrophoneNoiseSuppressionStatus(isLive: true);
 
         var audio = _audio;
-        var levels = audio?.InputLevels;
 
-        if (levels is null)
+        if (audio?.InputLevels is not { } levels)
         {
             return;
         }
 
         // Display the same gain used for the mono broadcast while retaining separate
         // raw L/R measurements where stereo capture is available. Audio is untouched.
-        var gain = audio?.CaptureDiagnostics?.MicrophoneGain ?? 1f;
+        var gain = audio.CaptureDiagnostics?.MicrophoneGain ?? 1f;
 
         _host.SetMicrophoneLevels(MicrophoneInputLevelMeter.AdjustForGain(levels, gain));
         _viewModel.Caster.MicrophoneLevelsTitleText = levels.IsStereo

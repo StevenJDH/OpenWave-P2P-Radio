@@ -173,7 +173,7 @@ internal sealed partial class DesktopSessionCoordinator
         var ready = service.Ready;
         var children = node.Status.Children;
 
-        relay.CanCopy = ready && !_transitioning;
+        relay.CanCopy = ready && !IsTransitioning;
 
         var endpoint = service.Endpoint;
 
@@ -190,7 +190,7 @@ internal sealed partial class DesktopSessionCoordinator
     private async Task OnCopyRelayInvitation()
     {
         if (_tunerRelay is not { } service || !service.Ready || _sessionKind != SessionKind.Listening ||
-            _transitioning)
+            IsTransitioning)
         {
             return;
         }
