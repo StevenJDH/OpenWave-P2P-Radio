@@ -65,6 +65,8 @@ vsspell_section_id = 9f07c577adcd4fd7a93a42a503828225
 vsspell_ignored_words_9f07c577adcd4fd7a93a42a503828225 = File:IgnoredWords.dic
 
 [src/*.Tests/**/*.cs]
+# Allow System.Range-based indexer on byte[] instead of AsSpan for brevity.
+dotnet_diagnostic.CA1832.severity = none
 # Allow constant array arguments if the called method is called repeatedly.
 dotnet_diagnostic.CA1861.severity = none
 # Allow the naming of Assert.IsAssignableFrom instead of Assert.IsType is available with an exact match false flag.

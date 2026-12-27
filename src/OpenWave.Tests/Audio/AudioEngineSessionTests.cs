@@ -34,7 +34,7 @@ public sealed class AudioEngineSessionTests
         backend.Failures.Enqueue(new InvalidOperationException("Unsupported stream configuration"));
         await using var engine = new AudioEngine(backend);
 
-        await engine.StartAsync(true, TestContext.Current.CancellationToken, "usb");
+        await engine.StartAsync(true, "usb", TestContext.Current.CancellationToken);
 
         Assert.False(engine.InputDeviceFallbackUsed);
         Assert.Equal(1, backend.Stops);
@@ -51,7 +51,7 @@ public sealed class AudioEngineSessionTests
         var backend = new MemoryAudioBackend { FailEnumeration = fail };
         await using var engine = new AudioEngine(backend);
 
-        await engine.StartAsync(true, TestContext.Current.CancellationToken, "disconnected");
+        await engine.StartAsync(true, "disconnected", TestContext.Current.CancellationToken);
         Assert.True(engine.InputDeviceFallbackUsed);
         Assert.Equal("mic", Assert.Single(backend.Attempts).Device);
     }
@@ -69,7 +69,7 @@ public sealed class AudioEngineSessionTests
 
         await using var engine = new AudioEngine(backend);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => engine.StartAsync(true, TestContext.Current.CancellationToken));
+            () => engine.StartAsync(true, ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("No supported microphone capture format", error.Message);
         Assert.Equal(formats.Count, backend.Stops);
@@ -83,9 +83,9 @@ public sealed class AudioEngineSessionTests
         backend.Failures.Enqueue(new UnauthorizedAccessException("Microphone access denied."));
         await using var engine = new AudioEngine(backend);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.StartAsync(true, new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.StartAsync(true, ct: new CancellationToken(true)));
         Assert.Empty(backend.Attempts);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => engine.StartAsync(true, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => engine.StartAsync(true, ct: TestContext.Current.CancellationToken));
         Assert.Single(backend.Attempts);
         Assert.Equal(1, backend.Stops);
     }
@@ -102,7 +102,7 @@ public sealed class AudioEngineSessionTests
         stop.CancelAfter(TimeSpan.FromSeconds(10));
         engine.ConfigureNoiseGate(tone, -70);
         engine.ConfigureNoiseSuppression(false, 80);
-        await engine.StartAsync(true, stop.Token);
+        await engine.StartAsync(true, ct: stop.Token);
         var audible = false;
         var count = 0;
         var frames = new List<short[]>();
@@ -141,7 +141,7 @@ public sealed class AudioEngineSessionTests
 
         engine.Play([1234]);
         Assert.Equal(0, backend.Played);
-        await engine.StartAsync(false, ct);
+        await engine.StartAsync(false, ct: ct);
         backend.Output = replacement;
         backend.NotifyOutputChange();
         backend.NotifyOutputChange();

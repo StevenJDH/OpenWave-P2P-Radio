@@ -22,6 +22,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32;
 using OpenWave.Persistence.Infrastructure;
+using OpenWave.Protocol.Identity;
 using static OpenWave.Desktop.Infrastructure.DesktopApplicationMetadata;
 
 namespace OpenWave.Desktop.Infrastructure;
@@ -33,6 +34,8 @@ internal static partial class UrlSchemeRegistration
 {
     private static string ProductName => DesktopApplicationMetadata.Instance.Product;
     private static string StationInvitationName => $"{ProductName} Station Invitation";
+    private const string UrlProtocolValueName = "URL Protocol";
+    private const string FriendlyAppNameValueName = "FriendlyAppName";
     private const uint AssociationChanged = 0x08000000;
     private const uint ShellNotifyIdList = 0x0000;
 
@@ -40,7 +43,7 @@ internal static partial class UrlSchemeRegistration
     [SupportedOSPlatform("windows")]
     private static partial void SHChangeNotify(uint eventId, uint flags, nint item1, nint item2);
     private const string DesktopId = ApplicationPaths.DesktopLinuxEntryName;
-    private const string SchemeMime = "x-scheme-handler/openwave";
+    private const string SchemeMime = $"x-scheme-handler/{StationInvite.Scheme}";
     private const string MacLsRegister =
         "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
@@ -133,12 +136,12 @@ internal static partial class UrlSchemeRegistration
         using var associations = capabilities?.OpenSubKey("UrlAssociations");
         using var command = id?.OpenSubKey(@"shell\open\command");
 
-        bool owned = scheme?.GetValue("URL Protocol") is not null &&
+        bool owned = scheme?.GetValue(UrlProtocolValueName) is not null &&
             id?.GetValue(WindowsOwnerValue) as string == WindowsProgId &&
-            id.GetValue("URL Protocol") as string == string.Empty &&
+            id.GetValue(UrlProtocolValueName) as string == string.Empty &&
             capabilities?.GetValue("ApplicationName") as string == ProductName &&
             capabilities.GetValue(WindowsOwnerValue) as string == WindowsProgId &&
-            associations?.GetValue("openwave") as string == WindowsProgId &&
+            associations?.GetValue(StationInvite.Scheme) as string == WindowsProgId &&
             string.Equals(registered as string, WindowsCapabilitiesKey, StringComparison.OrdinalIgnoreCase);
 
         return UrlHandlerRegistration.Windows(owned, command?.GetValue(null) as string, UrlHandlerProcess.WindowsCommand());
@@ -182,7 +185,7 @@ internal static partial class UrlSchemeRegistration
             throw new IOException($"Unable to register the {ProductName} URL ProgID."))
         {
             id.SetValue(null, StationInvitationName);
-            id.SetValue("URL Protocol", "");
+            id.SetValue(UrlProtocolValueName, "");
             id.SetValue(WindowsOwnerValue, WindowsProgId);
 
             using var command = id.CreateSubKey(@"shell\open\command") ??
@@ -205,12 +208,12 @@ internal static partial class UrlSchemeRegistration
             capabilities.SetValue(WindowsOwnerValue, WindowsProgId);
             capabilities.SetValue("ApplicationName", ProductName);
             capabilities.SetValue("ApplicationDescription",
-                "Listen to signed peer-to-peer radio streams using openwave:// station invitations.");
+                $"Listen to signed peer-to-peer radio streams using {StationInvite.Scheme}:// station invitations.");
 
             using var associations = capabilities.CreateSubKey("UrlAssociations") ??
                 throw new IOException($"Unable to register {ProductName} URL associations.");
 
-            associations.SetValue("openwave", WindowsProgId);
+            associations.SetValue(StationInvite.Scheme, WindowsProgId);
         }
 
         using (var registered = Registry.CurrentUser.CreateSubKey(WindowsRegisteredAppsKey) ??
@@ -226,7 +229,7 @@ internal static partial class UrlSchemeRegistration
             using var app = Registry.CurrentUser.CreateSubKey(DesktopApplicationMetadata.Instance.WindowsAppClassKey) ??
                 throw new IOException($"Unable to register the {ProductName} friendly name.");
 
-            app.SetValue("FriendlyAppName", ProductName);
+            app.SetValue(FriendlyAppNameValueName, ProductName);
         }
 
         SHChangeNotify(AssociationChanged, ShellNotifyIdList, 0, 0);
@@ -266,7 +269,7 @@ internal static partial class UrlSchemeRegistration
 
         using var app = Registry.CurrentUser.OpenSubKey(DesktopApplicationMetadata.Instance.WindowsAppClassKey);
 
-        if (app?.GetValue("FriendlyAppName") is string friendly &&
+        if (app?.GetValue(FriendlyAppNameValueName) is string friendly &&
             !string.Equals(friendly, ProductName, StringComparison.Ordinal))
         {
             throw new IOException("Another application owns this Windows friendly-name entry.");
@@ -280,9 +283,9 @@ internal static partial class UrlSchemeRegistration
 
         if (existing is not null)
         {
-            if (existing.GetValue("URL Protocol") is null)
+            if (existing.GetValue(UrlProtocolValueName) is null)
             {
-                throw new IOException("The openwave registry key is not a URL protocol registration.");
+                throw new IOException($"The {StationInvite.Scheme} registry key is not a URL protocol registration.");
             }
 
             // Another application may already declare this scheme. Do not overwrite it.
@@ -290,10 +293,10 @@ internal static partial class UrlSchemeRegistration
         }
 
         using var scheme = Registry.CurrentUser.CreateSubKey(WindowsSchemeKey) ??
-            throw new IOException("Unable to declare the openwave URL scheme.");
+            throw new IOException($"Unable to declare the {StationInvite.Scheme} URL scheme.");
 
         scheme.SetValue(null, $"URL:{StationInvitationName}");
-        scheme.SetValue("URL Protocol", "");
+        scheme.SetValue(UrlProtocolValueName, "");
         scheme.SetValue(WindowsOwnerValue, WindowsProgId);
     }
 
@@ -328,7 +331,7 @@ internal static partial class UrlSchemeRegistration
             using var associations = capabilities?.OpenSubKey("UrlAssociations");
             removeCapabilities = string.Equals(capabilities?.GetValue(WindowsOwnerValue) as string,
                     WindowsProgId, StringComparison.Ordinal) &&
-                string.Equals(associations?.GetValue("openwave") as string,
+                string.Equals(associations?.GetValue(StationInvite.Scheme) as string,
                     WindowsProgId, StringComparison.Ordinal);
         }
 
@@ -353,13 +356,13 @@ internal static partial class UrlSchemeRegistration
 
         using var app = Registry.CurrentUser.OpenSubKey(DesktopApplicationMetadata.Instance.WindowsAppClassKey, writable: true);
 
-        if (!string.Equals(app?.GetValue("FriendlyAppName") as string,
+        if (!string.Equals(app?.GetValue(FriendlyAppNameValueName) as string,
             ProductName, StringComparison.Ordinal))
         {
             return;
         }
 
-        app!.DeleteValue("FriendlyAppName", throwOnMissingValue: false);
+        app!.DeleteValue(FriendlyAppNameValueName, throwOnMissingValue: false);
 
         if (app.SubKeyCount != 0 || app.ValueCount != 0)
         {
@@ -390,7 +393,7 @@ internal static partial class UrlSchemeRegistration
         var names = scheme.GetValueNames();
 
         if (names.Length != 3 || !names.Contains("", StringComparer.Ordinal) ||
-            !names.Contains("URL Protocol", StringComparer.Ordinal) ||
+            !names.Contains(UrlProtocolValueName, StringComparer.Ordinal) ||
             !names.Contains(WindowsOwnerValue, StringComparer.Ordinal) ||
             !string.Equals(scheme.GetValue(null) as string,
                 $"URL:{StationInvitationName}", StringComparison.Ordinal))
@@ -755,7 +758,7 @@ internal static partial class UrlSchemeRegistration
     private static void UnregisterMac()
     {
         string bundle = FindMacBundle() ?? throw new InvalidOperationException(
-            $"On macOS, launch {ProductName} from the packaged .app bundle to unregister openwave:// links.");
+            $"On macOS, launch {ProductName} from the packaged .app bundle to unregister {StationInvite.Scheme}:// links.");
 
         if (MacLaunchServices.GetDefault() != MacBundleId)
         {
@@ -870,7 +873,7 @@ internal static partial class UrlSchemeRegistration
 
         public static string? GetDefault()
         {
-            var scheme = NewString("openwave");
+            var scheme = NewString(StationInvite.Scheme);
 
             try
             {
@@ -886,7 +889,7 @@ internal static partial class UrlSchemeRegistration
         {
             const uint allRoles = uint.MaxValue;
             const int posixPathStyle = 0;
-            var text = NewString("openwave://join/");
+            var text = NewString(StationInvite.Scheme + "://join/");
             nint url = 0;
             nint application = 0;
 
@@ -966,7 +969,7 @@ internal static partial class UrlSchemeRegistration
 
         public static void SetDefault(string bundleId)
         {
-            var scheme = NewString("openwave");
+            var scheme = NewString(StationInvite.Scheme);
             var handler = NewString(bundleId);
 
             try

@@ -17,6 +17,7 @@
  */
 
 using OpenWave.Persistence.Infrastructure;
+using OpenWave.Protocol.Identity;
 
 namespace OpenWave.Desktop.Infrastructure;
 
@@ -29,9 +30,9 @@ public sealed class DesktopApplicationMetadata : ApplicationMetadata
     public const string UrlPipePrefix = "openwave-p2p-radio-url-";
     public const string MacBundleId = "io.github.stevenjdh.openwave-p2p-radio";
     public const string ManagedDesktopMarker = "# OpenWave P2P Radio managed URL handler\n";
-    public const string WindowsSchemeKey = @"Software\Classes\openwave";
+    public const string WindowsSchemeKey = @$"Software\Classes\{StationInvite.Scheme}";
     public const string WindowsProgId = "OpenWaveP2PRadio.Url";
-    public const string WindowsProgIdKey = @"Software\Classes\" + WindowsProgId;
+    public const string WindowsProgIdKey = @$"Software\Classes\{WindowsProgId}";
     public const string WindowsCapabilitiesKey = @"Software\StevenJDH\OpenWaveP2PRadio\Capabilities";
     public const string WindowsRegisteredAppsKey = @"Software\RegisteredApplications";
     public const string WindowsApplicationsKey = @"Software\Classes\Applications";

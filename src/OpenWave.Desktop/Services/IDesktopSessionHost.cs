@@ -42,6 +42,11 @@ internal enum ConnectivityState
     Hidden, Pending, Info, Success, Error
 }
 
+internal enum SessionBadgeState
+{
+    Ready, Live, Recast, Connecting, Connected, LocalPlayback
+}
+
 internal enum ShareFormat
 {
     Url, Markdown, Html
@@ -84,11 +89,11 @@ internal interface IDesktopSessionHost
 
     void InitializeShareImages();
     void SetShareSelection(ShareFormat format, MarkdownShareStyle markdownStyle, HtmlShareStyle htmlStyle);
-    void SetRegistrationVisualClass(string visualClass);
+    void SetRegistrationVisualState(RegistrationVisualState state);
     void SetConnectivityIndicator(bool stun, string tooltip, ConnectivityState state);
     void SetTunerFavoriteVisual(bool isFavorite, string tooltip);
-    bool HasBadgeState(string state);
-    void SetBadgeState(string state);
+    bool HasBadgeState(SessionBadgeState state);
+    void SetBadgeState(SessionBadgeState state);
 
     void SubscribeMicrophoneThreshold(Action<int> handler);
     void SetMicrophoneGateThreshold(int threshold);

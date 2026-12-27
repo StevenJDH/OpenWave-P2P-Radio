@@ -18,6 +18,7 @@
 
 using OpenWave.Audio.Microphone;
 using OpenWave.Desktop.Models;
+using OpenWave.Desktop.Services;
 using OpenWave.Network.Nodes;
 using OpenWave.Protocol.Identity;
 using Xunit;
@@ -133,12 +134,12 @@ public sealed class DesktopSessionTests
         await using var session = new DesktopSessionFixture();
         var station = session.Shell.Station;
 
-        Assert.Equal("registration-disabled", session.RegistrationClass);
+        Assert.Equal(RegistrationVisualState.Disabled, session.RegistrationState);
         station.RegisterInDirectory = true;
         station.RegistrationDirectoryUrl = "http://directory.example";
-        Assert.Equal("registration-error", session.RegistrationClass);
+        Assert.Equal(RegistrationVisualState.Error, session.RegistrationState);
         station.RegistrationDirectoryUrl = "https://directory.example";
-        Assert.Equal("registration-ready", session.RegistrationClass);
+        Assert.Equal(RegistrationVisualState.Ready, session.RegistrationState);
         Assert.Contains("broadcasting starts", station.RegistrationStatus);
         station.RegisterTunerRelays = true;
         Assert.Contains("broadcasting or relaying", station.RegistrationStatus);

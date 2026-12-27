@@ -39,23 +39,14 @@ internal sealed partial class DesktopSessionCoordinator
     private void DisplayRegistrationStatus(string status, RegistrationVisualState state)
     {
         _viewModel.Station.RegistrationStatus = status;
+        _host.SetRegistrationVisualState(state);
 
-        string visualClass = state switch
-        {
-            RegistrationVisualState.Ready => "registration-ready",
-            RegistrationVisualState.Pending => "registration-pending",
-            RegistrationVisualState.Success => "registration-success",
-            RegistrationVisualState.Error => "registration-error",
-            _ => "registration-disabled"
-        };
-
-        _host.SetRegistrationVisualClass(visualClass);
         // Success uses the same outlined check as the Caster STUN/uplink indicators.
         _viewModel.Station.ShowRegistrationStatusDot = state != RegistrationVisualState.Success;
         _viewModel.Station.ShowRegistrationStatusCheck = state == RegistrationVisualState.Success;
     }
 
-    private void StartAnnouncements(StationAnnouncement station, CancellationToken ct, int localPort)
+    private void StartAnnouncements(StationAnnouncement station, int localPort, CancellationToken ct)
     {
         var node = _node!;
 

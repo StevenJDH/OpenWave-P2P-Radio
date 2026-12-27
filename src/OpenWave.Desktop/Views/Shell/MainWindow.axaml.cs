@@ -173,15 +173,5 @@ public partial class MainWindow : Window, IDesktopSessionHost
     }
 
     private static void SetNavigationState(Button button, bool selected)
-    {
-        if (selected && !button.Classes.Contains("active"))
-        {
-            button.Classes.Add("active");
-        }
-
-        if (!selected && button.Classes.Contains("active"))
-        {
-            button.Classes.Remove("active");
-        }
-    }
+        => button.Classes.Set("active", selected);
 }

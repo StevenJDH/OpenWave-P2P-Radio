@@ -26,7 +26,7 @@ The OpenWave track metadata packet (`OM`) is independent of audio and control pa
 
 ## LAN discovery and peer control
 
-LAN multicast advertises the original station identity and current local endpoint. The receiver uses the datagram sender IP rather than trusting an advertised external address for LAN discovery. Only recent verified audio makes a relay eligible to advertise. LAN advertisements supply hints, not authenticated proof of reachability.
+LAN multicast advertises the original station identity and current local endpoint using IPv4 multicast group `239.255.42.10` on UDP port `43121`. The receiver uses the datagram sender IP rather than trusting an advertised external address for LAN discovery. Only recent verified audio makes a relay eligible to advertise. LAN advertisements supply hints, not authenticated proof of reachability.
 
 `RadioNode` associates JOIN acknowledgements with the expected endpoint and random nonce, and subsequent PING and LEAVE messages with the established session. A new nonce clears the previous child queue. JOIN admission and signature-verification budgets bound work before expensive processing. The library permits zero downstream connections for leaf peers, although application peer settings require at least one. Ordinary UDP control remains unencrypted and lacks full peer authentication.
 

@@ -83,25 +83,18 @@ public static class TrackMetadataWire
         ArgumentOutOfRangeException.ThrowIfZero(sessionEpoch);
         ArgumentOutOfRangeException.ThrowIfZero(sequence);
 
-        if (isStandby)
-        {
-            title = StandbyTitle;
-            artist = null;
-            album = null;
-        }
+        string frameTitle = isStandby ? StandbyTitle : SanitizeText(title, MaxTitleBytes);
+        string frameArtist = isStandby ? string.Empty : SanitizeText(artist, MaxArtistBytes);
+        string frameAlbum = isStandby ? string.Empty : SanitizeText(album, MaxAlbumBytes);
 
-        title = SanitizeText(title, MaxTitleBytes);
-        artist = SanitizeText(artist, MaxArtistBytes);
-        album = SanitizeText(album, MaxAlbumBytes);
-
-        if (title.Length == 0)
+        if (frameTitle.Length == 0)
         {
             throw new ArgumentException("A track title is required.", nameof(title));
         }
 
-        var titleBytes = StrictUtf8.GetBytes(title);
-        var artistBytes = StrictUtf8.GetBytes(artist);
-        var albumBytes = StrictUtf8.GetBytes(album);
+        var titleBytes = StrictUtf8.GetBytes(frameTitle);
+        var artistBytes = StrictUtf8.GetBytes(frameArtist);
+        var albumBytes = StrictUtf8.GetBytes(frameAlbum);
         var packet = new byte[HeaderSize + titleBytes.Length + artistBytes.Length + albumBytes.Length];
 
         packet[0] = (byte)'O';

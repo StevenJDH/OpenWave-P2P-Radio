@@ -110,8 +110,7 @@ public sealed class AudioEngine : IAsyncDisposable
     public static Task<IReadOnlyList<AudioInputDevice>> GetInputDevicesAsync()
         => new OwnAudioBackend().GetInputDevicesAsync(CancellationToken.None);
 
-    public async Task StartAsync(bool capture, CancellationToken ct = default,
-        string? inputDeviceId = null)
+    public async Task StartAsync(bool capture, string? inputDeviceId = null, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         InputDeviceFallbackUsed = false;

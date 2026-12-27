@@ -32,7 +32,7 @@ public sealed class AudioEngineStartupTests
         var ct = new CancellationToken(canceled: true);
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => engine.StartAsync(capture, ct, inputDeviceId: "unavailable-input"));
+            () => engine.StartAsync(capture, inputDeviceId: "unavailable-input", ct: ct));
 
         Assert.Equal(ct, error.CancellationToken);
         Assert.False(engine.InputDeviceFallbackUsed);

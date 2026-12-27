@@ -1076,16 +1076,13 @@ public sealed partial class RadioNode : IAsyncDisposable
     {
         IPEndPoint? upstream;
         byte depth;
+        Guid frameNonce;
 
         lock (_stateLock)
         {
             upstream = _parent;
             depth = _depth;
-
-            if (kind is ControlKind.Ping or ControlKind.Leave)
-            {
-                nonce = _parentNonce;
-            }
+            frameNonce = kind is ControlKind.Ping or ControlKind.Leave ? _parentNonce : nonce;
         }
 
         var alternative = kind switch
@@ -1094,7 +1091,7 @@ public sealed partial class RadioNode : IAsyncDisposable
             ControlKind.Busy when allowReferral => SelectReferral(endpoint, upstream),
             _ => null
         };
-        var frame = new ControlFrame(_stationId, kind, depth, alternative, nonce);
+        var frame = new ControlFrame(_stationId, kind, depth, alternative, frameNonce);
         var bytes = ControlWire.Encode(frame);
 
         await _socket.SendAsync(bytes, endpoint, ct);

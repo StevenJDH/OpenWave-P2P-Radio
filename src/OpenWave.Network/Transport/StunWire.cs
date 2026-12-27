@@ -120,8 +120,9 @@ public static class StunWire
     private static bool TryReadBindingAttribute(ReadOnlySpan<byte> message, ushort attribute, out ReadOnlySpan<byte> value)
     {
         value = default;
+        var offset = 20;
 
-        for (var offset = 20; offset < message.Length;)
+        while (offset < message.Length)
         {
             if (message.Length - offset < 4)
             {

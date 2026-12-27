@@ -175,7 +175,7 @@ internal sealed partial class DesktopSessionCoordinator
         }
 
         StartCasterStream(_node, _audio, playlist, ct);
-        StartAnnouncements(announcement, ct, _node.Port);
+        StartAnnouncements(announcement, _node.Port, ct);
         StartReverseUplink(ct);
         StartLiveStunRefresh(ct);
         SetSessionKind(recast ? SessionKind.Recast : SessionKind.Live);
@@ -204,7 +204,7 @@ internal sealed partial class DesktopSessionCoordinator
         {
             if (!recast || monitorRecast)
             {
-                await audio.StartAsync(capture: !recast, ct, inputDeviceId: inputDeviceId);
+                await audio.StartAsync(capture: !recast, inputDeviceId: inputDeviceId, ct: ct);
             }
 
             if (monitorRecast)
@@ -320,9 +320,9 @@ internal sealed partial class DesktopSessionCoordinator
             () => Volatile.Read(ref _recastShuffleEnabled) != 0,
             () => Volatile.Read(ref _recastRepeatEnabled) != 0,
             new RecastPlaybackCallbacks(BroadcastTrackMetadataAsync,
-                (samples, token) => BroadcastRecastFrameAsync(samples, token, false),
+                (samples, token) => BroadcastRecastFrameAsync(samples, false, token),
                 StandbyStarted: BroadcastStandbyAsync,
-                StandbyFrameReady: (samples, token) => BroadcastRecastFrameAsync(samples, token, true),
+                StandbyFrameReady: (samples, token) => BroadcastRecastFrameAsync(samples, true, token),
                 Diagnostic: message => System.Diagnostics.Trace.TraceWarning(message)), ct);
 
     private async Task BroadcastStandbyAsync(string reason, CancellationToken ct)
@@ -372,7 +372,7 @@ internal sealed partial class DesktopSessionCoordinator
         });
     }
 
-    private async Task BroadcastRecastFrameAsync(short[] samples, CancellationToken ct, bool standby)
+    private async Task BroadcastRecastFrameAsync(short[] samples, bool standby, CancellationToken ct)
     {
         var opus = _audio!.Encode(samples);
 
@@ -405,7 +405,7 @@ internal sealed partial class DesktopSessionCoordinator
     {
         try
         {
-            await audio.StartAsync(capture: false, ct);
+            await audio.StartAsync(capture: false, ct: ct);
             Volatile.Write(ref _recastMonitorReady, 1);
         }
         catch (Exception error)

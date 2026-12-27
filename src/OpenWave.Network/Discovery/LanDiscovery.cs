@@ -34,12 +34,16 @@ public delegate Task LanAdvertiser(Func<StationAnnouncement> announcement, Cance
 /// <summary>
 /// Best-effort IPv4 LAN multicast. Binds multicast membership and outbound announcements
 /// to every active LAN interface, instead of relying on the OS's default route.
-/// Multicast still depends on firewall, Wi-Fi isolation and network configuration.
+/// Multicast still depends on firewall, WiFi isolation and network configuration.
 /// </summary>
 public static class LanDiscovery
 {
     private const int MaximumAnnouncementBytes = 1400;
-    private static readonly IPAddress Group = IPAddress.Parse("239.42.10.10");
+    // Shared IPv4 local-scope multicast group for LAN station discovery.
+    // All participants must use the same group and UDP port (RFC 2365).
+#pragma warning disable S1313
+    private static readonly IPAddress Group = IPAddress.Parse("239.255.42.10");
+#pragma warning restore S1313
     public const int Port = 43121;
 
     public static Task AdvertiseAsync(StationAnnouncement station, CancellationToken ct)
@@ -51,7 +55,9 @@ public static class LanDiscovery
         using var sender = new UdpClient(AddressFamily.InterNetwork);
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
 
-        sender.Ttl = 1;
+        // Restrict multicast station announcements to the local network segment.
+        // Prevent routers from forwarding discovery packets to other subnets.
+        sender.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 1);
 
         do
         {
@@ -197,7 +203,7 @@ public static class LanDiscovery
     }
 
     private static IPAddress[] LocalIpv4Interfaces()
-        => NetworkInterface.GetAllNetworkInterfaces()
+        => [.. NetworkInterface.GetAllNetworkInterfaces()
             .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up &&
                 adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
                 adapter.SupportsMulticast)
@@ -206,6 +212,5 @@ public static class LanDiscovery
             .Where(address => address.AddressFamily == AddressFamily.InterNetwork &&
                 !IPAddress.IsLoopback(address) &&
                 !address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
-            .Distinct()
-            .ToArray();
+            .Distinct()];
 }

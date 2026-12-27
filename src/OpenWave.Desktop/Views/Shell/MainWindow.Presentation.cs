@@ -25,6 +25,7 @@ using Avalonia.Threading;
 using OpenWave.Audio.Microphone;
 using OpenWave.Desktop.Infrastructure;
 using OpenWave.Desktop.Services;
+using OpenWave.Desktop.Styles;
 using OpenWave.Desktop.ViewModels;
 using OpenWave.Media.Playback;
 
@@ -32,11 +33,10 @@ namespace OpenWave.Desktop.Views.Shell;
 
 public partial class MainWindow
 {
-    private static readonly string[] BadgeStates =
-        ["status-ready", "status-live", "status-recast", "status-connecting", "status-connected", "status-local"];
+    private static readonly string[] BadgeClasses =
+        Array.ConvertAll(Enum.GetValues<SessionBadgeState>(), SessionBadgeStyles.ClassFor);
     private static readonly string[] RegistrationVisualClasses =
-        ["registration-disabled", "registration-ready", "registration-pending",
-         "registration-success", "registration-error"];
+        Array.ConvertAll(Enum.GetValues<RegistrationVisualState>(), RegistrationStatusStyles.ClassFor);
     private static readonly string[] ConnectivityDotStates =
         ["connection-pending", "connection-info", "connection-success", "connection-error"];
     private static readonly IBrush TunerFavoriteGold = new SolidColorBrush(Color.FromRgb(255, 217, 120));
@@ -169,8 +169,10 @@ public partial class MainWindow
         SetNavigationState(ShareHtmlCompact2Button, htmlStyle == HtmlShareStyle.Compact2);
     }
 
-    void IDesktopSessionHost.SetRegistrationVisualClass(string visualClass)
+    void IDesktopSessionHost.SetRegistrationVisualState(RegistrationVisualState state)
     {
+        string visualClass = RegistrationStatusStyles.ClassFor(state);
+
         foreach (var className in RegistrationVisualClasses)
         {
             RegistrationStatusCard.Classes.Remove(className);
@@ -228,18 +230,25 @@ public partial class MainWindow
         ToolTip.SetTip(TunerFavoriteButton, tooltip);
     }
 
-    bool IDesktopSessionHost.HasBadgeState(string state) => ModeBadgeBorder.Classes.Contains(state);
-
-    void IDesktopSessionHost.SetBadgeState(string state)
+    bool IDesktopSessionHost.HasBadgeState(SessionBadgeState state)
     {
-        foreach (var badgeState in BadgeStates)
+        string style = SessionBadgeStyles.ClassFor(state);
+
+        return ModeBadgeBorder.Classes.Contains(style) && ModeBadge.Classes.Contains(style);
+    }
+
+    void IDesktopSessionHost.SetBadgeState(SessionBadgeState state)
+    {
+        string style = SessionBadgeStyles.ClassFor(state);
+
+        foreach (var badgeClass in BadgeClasses)
         {
-            ModeBadgeBorder.Classes.Remove(badgeState);
-            ModeBadge.Classes.Remove(badgeState);
+            ModeBadgeBorder.Classes.Remove(badgeClass);
+            ModeBadge.Classes.Remove(badgeClass);
         }
 
-        ModeBadgeBorder.Classes.Add(state);
-        ModeBadge.Classes.Add(state);
+        ModeBadgeBorder.Classes.Add(style);
+        ModeBadge.Classes.Add(style);
     }
 
     void IDesktopSessionHost.SubscribeMicrophoneThreshold(Action<int> handler)

@@ -171,10 +171,70 @@ public sealed class DesktopWindowTests(DesktopRenderingFixture fixture)
                 Assert.DoesNotContain("connection-success", dot.Classes);
             }
 
-            host.SetBadgeState("status-live");
-            host.SetBadgeState("status-ready");
-            Assert.True(host.HasBadgeState("status-ready"));
-            Assert.False(host.HasBadgeState("status-live"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task RegistrationStateReplacesTheStyleOnTheCardDotAndText()
+        => WithWindowAsync((window, _) =>
+        {
+            static bool IsRegistrationClass(string name) => name.StartsWith("registration-", StringComparison.Ordinal);
+
+            IDesktopSessionHost host = window;
+            var station = Find<StationView>(window, "StationView");
+            var card = Find<Border>(station, "RegistrationStatusCard");
+            var dot = Find<Control>(station, "RegistrationStatusDot");
+            var text = Find<TextBlock>(station, "RegistrationStatus");
+            (RegistrationVisualState State, string Style)[] transitions =
+            [
+                (RegistrationVisualState.Ready, "registration-ready"),
+                (RegistrationVisualState.Pending, "registration-pending"),
+                (RegistrationVisualState.Success, "registration-success"),
+                (RegistrationVisualState.Error, "registration-error"),
+                (RegistrationVisualState.Disabled, "registration-disabled")
+            ];
+
+            foreach (var (state, style) in transitions)
+            {
+                host.SetRegistrationVisualState(state);
+                Assert.Equal(style, Assert.Single(card.Classes, IsRegistrationClass));
+                Assert.Equal(style, Assert.Single(dot.Classes, IsRegistrationClass));
+                Assert.Equal(style, Assert.Single(text.Classes, IsRegistrationClass));
+            }
+
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task SessionBadgeReplacesTheStyleOnBothBorderAndText()
+        => WithWindowAsync((window, _) =>
+        {
+            static bool IsBadgeClass(string name) => name.StartsWith("status-", StringComparison.Ordinal);
+
+            IDesktopSessionHost host = window;
+            var border = Find<Border>(window, "ModeBadgeBorder");
+            var text = Find<TextBlock>(window, "ModeBadge");
+            (SessionBadgeState State, string Style)[] transitions =
+            [
+                (SessionBadgeState.Live, "status-live"),
+                (SessionBadgeState.Recast, "status-recast"),
+                (SessionBadgeState.Connecting, "status-connecting"),
+                (SessionBadgeState.Connected, "status-connected"),
+                (SessionBadgeState.LocalPlayback, "status-local"),
+                (SessionBadgeState.Ready, "status-ready")
+            ];
+
+            foreach (var (state, style) in transitions)
+            {
+                host.SetBadgeState(state);
+                Assert.True(host.HasBadgeState(state));
+                Assert.Equal(style, Assert.Single(border.Classes, IsBadgeClass));
+                Assert.Equal(style, Assert.Single(text.Classes, IsBadgeClass));
+            }
+
+            Assert.False(host.HasBadgeState(SessionBadgeState.Live));
+            text.Classes.Remove("status-ready");
+            Assert.False(host.HasBadgeState(SessionBadgeState.Ready));
 
             return Task.CompletedTask;
         });

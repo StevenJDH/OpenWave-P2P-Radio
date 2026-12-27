@@ -313,18 +313,8 @@ internal static class Program
 
     private static async Task WithdrawRelayAsync(DirectoryPublisher publisher, RelayLog log)
     {
-        var failed = false;
-
-        await publisher.WithdrawBestEffortAsync(error =>
-        {
-            failed = true;
-            log.DirectoryWarning("Directory lease withdrawal failed", $": {error.Message}");
-        });
-
-        if (!failed)
-        {
-            log.Withdrawal(publisher.LastOperationStatusCode);
-        }
+        await publisher.WithdrawBestEffortAsync(error => log.DirectoryWarning("Directory lease withdrawal failed", $": {error.Message}"));
+        log.Withdrawal(publisher.LastOperationStatusCode);
     }
 
     private static DirectoryCandidateRefreshService? CreateCandidateDiscovery(RadioNode node,

@@ -694,25 +694,25 @@ internal sealed partial class DesktopSessionCoordinator
         switch (_sessionKind)
         {
             case SessionKind.Idle:
-                SetBadge("READY TO CONNECT", "status-ready");
+                SetBadge("READY TO CONNECT", SessionBadgeState.Ready);
                 break;
             case SessionKind.Live:
-                SetBadge("ON AIR · LIVE", "status-live");
+                SetBadge("ON AIR · LIVE", SessionBadgeState.Live);
                 break;
             case SessionKind.Recast:
-                SetBadge("ON AIR · RECAST", "status-recast");
+                SetBadge("ON AIR · RECAST", SessionBadgeState.Recast);
                 break;
             case SessionKind.Listening:
                 // The status timer classifies first packet, buffering, playout and stalls.
                 RefreshListeningState();
                 break;
             case SessionKind.LocalPlayback:
-                SetBadge("PLAYING LOCALLY", "status-local");
+                SetBadge("PLAYING LOCALLY", SessionBadgeState.LocalPlayback);
                 break;
         }
     }
 
-    private void SetBadge(string text, string state)
+    private void SetBadge(string text, SessionBadgeState state)
     {
         if (_viewModel.ModeBadgeText == text && _host.HasBadgeState(state))
         {

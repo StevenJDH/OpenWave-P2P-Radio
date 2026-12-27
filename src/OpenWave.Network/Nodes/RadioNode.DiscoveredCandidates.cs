@@ -57,7 +57,7 @@ public sealed partial class RadioNode
                 deadline.Token.ThrowIfCancellationRequested();
                 RememberUpstreamHostname(candidate.Host, candidate.Port);
 
-                var endpoint = await ResolveDiscoveredEndpointAsync(candidate, deadline.Token, diagnostic);
+                var endpoint = await ResolveDiscoveredEndpointAsync(candidate, diagnostic, deadline.Token);
 
                 deadline.Token.ThrowIfCancellationRequested();
 
@@ -83,7 +83,7 @@ public sealed partial class RadioNode
         => announcement.StationId == _stationId && announcement.PublicKey == _stationPublicKey && announcement.IsValid();
 
     private static async Task<IPEndPoint?> ResolveDiscoveredEndpointAsync(StationAnnouncement candidate,
-        CancellationToken ct, Action<string>? diagnostic)
+        Action<string>? diagnostic, CancellationToken ct)
     {
         try
         {

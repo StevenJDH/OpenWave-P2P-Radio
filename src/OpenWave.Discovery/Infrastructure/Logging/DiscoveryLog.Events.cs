@@ -27,6 +27,35 @@ namespace OpenWave.Discovery.Infrastructure.Logging;
 
 internal sealed partial class DiscoveryLog
 {
+    private static class FieldKeys
+    {
+        internal const string EventHeading = "EventHeading";
+        internal const string Outcome = "Outcome";
+        internal const string ElapsedMs = "ElapsedMs";
+        internal const string Reason = "Reason";
+        internal const string OriginalFormat = "{OriginalFormat}";
+
+        internal const string StationRole = "Role";
+        internal const string StationName = "StationName";
+        internal const string BroadcastMode = "Mode";
+        internal const string MetadataStatus = "Metadata";
+        internal const string StationId = "StationId";
+        internal const string PublisherFingerprint = "Publisher";
+        internal const string LeaseId = "Lease";
+        internal const string AdvertisedEndpoint = "Endpoint";
+        internal const string LeaseChanges = "Changes";
+
+        internal const string Scope = "Scope";
+        internal const string QueryLimit = "Limit";
+        internal const string Continuation = "Continuation";
+        internal const string Count = "Count";
+        internal const string More = "More";
+
+        internal const string Route = "Route";
+        internal const string RejectionIdentity = "Identity";
+        internal const string Repeated = "Repeated";
+    }
+
     // Keep large events strongly typed until a provider requests individual fields.
     private static void Write<TEvent>(ILogger logger, LogLevel level, TEvent entry) where TEvent : struct, ILogEvent
         => logger.Log(level, entry.Id, entry, null, static (state, _) => state.ToString()!);
@@ -71,19 +100,19 @@ internal sealed partial class DiscoveryLog
 
         public LogField this[int index] => index switch
         {
-            0 => new("EventHeading", _operation.Heading),
-            1 => new("Role", _role),
-            2 => new("Outcome", outcome),
-            3 => new("ElapsedMs", elapsedMs),
-            4 => new("StationName", _stationName),
-            5 => new("Mode", _mode),
-            6 => new("Metadata", _metadata),
-            7 => new("StationId", _stationId),
-            8 => new("Publisher", _publisher),
-            9 => new("Lease", _lease),
-            10 => new("Endpoint", _endpoint),
-            11 => new("Changes", changes),
-            12 => new("{OriginalFormat}", Template),
+            0 => new(FieldKeys.EventHeading, _operation.Heading),
+            1 => new(FieldKeys.StationRole, _role),
+            2 => new(FieldKeys.Outcome, outcome),
+            3 => new(FieldKeys.ElapsedMs, elapsedMs),
+            4 => new(FieldKeys.StationName, _stationName),
+            5 => new(FieldKeys.BroadcastMode, _mode),
+            6 => new(FieldKeys.MetadataStatus, _metadata),
+            7 => new(FieldKeys.StationId, _stationId),
+            8 => new(FieldKeys.PublisherFingerprint, _publisher),
+            9 => new(FieldKeys.LeaseId, _lease),
+            10 => new(FieldKeys.AdvertisedEndpoint, _endpoint),
+            11 => new(FieldKeys.LeaseChanges, changes),
+            12 => new(FieldKeys.OriginalFormat, Template),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
 
@@ -106,15 +135,15 @@ internal sealed partial class DiscoveryLog
 
         public LogField this[int index] => index switch
         {
-            0 => new("EventHeading", EventHeading),
-            1 => new("Role", _role),
-            2 => new("Outcome", outcome),
-            3 => new("ElapsedMs", elapsedMs),
-            4 => new("StationName", _stationName),
-            5 => new("StationId", _stationId),
-            6 => new("Lease", _lease),
-            7 => new("Endpoint", _endpoint),
-            8 => new("{OriginalFormat}", Template),
+            0 => new(FieldKeys.EventHeading, EventHeading),
+            1 => new(FieldKeys.StationRole, _role),
+            2 => new(FieldKeys.Outcome, outcome),
+            3 => new(FieldKeys.ElapsedMs, elapsedMs),
+            4 => new(FieldKeys.StationName, _stationName),
+            5 => new(FieldKeys.StationId, _stationId),
+            6 => new(FieldKeys.LeaseId, _lease),
+            7 => new(FieldKeys.AdvertisedEndpoint, _endpoint),
+            8 => new(FieldKeys.OriginalFormat, Template),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
 
@@ -140,17 +169,17 @@ internal sealed partial class DiscoveryLog
 
         public LogField this[int index] => index switch
         {
-            0 => new("EventHeading", EventHeading),
-            1 => new("Role", _role),
-            2 => new("StationName", _stationName),
-            3 => new("Mode", _mode),
-            4 => new("Metadata", _metadata),
-            5 => new("StationId", _stationId),
-            6 => new("Publisher", _publisher),
-            7 => new("Lease", _lease),
-            8 => new("Endpoint", _endpoint),
-            9 => new("Reason", reason),
-            10 => new("{OriginalFormat}", Template),
+            0 => new(FieldKeys.EventHeading, EventHeading),
+            1 => new(FieldKeys.StationRole, _role),
+            2 => new(FieldKeys.StationName, _stationName),
+            3 => new(FieldKeys.BroadcastMode, _mode),
+            4 => new(FieldKeys.MetadataStatus, _metadata),
+            5 => new(FieldKeys.StationId, _stationId),
+            6 => new(FieldKeys.PublisherFingerprint, _publisher),
+            7 => new(FieldKeys.LeaseId, _lease),
+            8 => new(FieldKeys.AdvertisedEndpoint, _endpoint),
+            9 => new(FieldKeys.Reason, reason),
+            10 => new(FieldKeys.OriginalFormat, Template),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
 
@@ -168,15 +197,15 @@ internal sealed partial class DiscoveryLog
 
         public LogField this[int index] => index switch
         {
-            0 => new("EventHeading", EventHeading),
-            1 => new("Outcome", outcome),
-            2 => new("ElapsedMs", elapsedMs),
-            3 => new("Scope", scope),
-            4 => new("Limit", limit),
-            5 => new("Continuation", continuation),
-            6 => new("Count", count),
-            7 => new("More", more),
-            8 => new("{OriginalFormat}", Template),
+            0 => new(FieldKeys.EventHeading, EventHeading),
+            1 => new(FieldKeys.Outcome, outcome),
+            2 => new(FieldKeys.ElapsedMs, elapsedMs),
+            3 => new(FieldKeys.Scope, scope),
+            4 => new(FieldKeys.QueryLimit, limit),
+            5 => new(FieldKeys.Continuation, continuation),
+            6 => new(FieldKeys.Count, count),
+            7 => new(FieldKeys.More, more),
+            8 => new(FieldKeys.OriginalFormat, Template),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
 
@@ -194,14 +223,14 @@ internal sealed partial class DiscoveryLog
 
         public LogField this[int index] => index switch
         {
-            0 => new("EventHeading", EventHeading),
-            1 => new("Route", route),
-            2 => new("Outcome", outcome),
-            3 => new("ElapsedMs", elapsedMs),
-            4 => new("Reason", reason),
-            5 => new("Identity", identity),
-            6 => new("Repeated", repeated),
-            7 => new("{OriginalFormat}", Template),
+            0 => new(FieldKeys.EventHeading, EventHeading),
+            1 => new(FieldKeys.Route, route),
+            2 => new(FieldKeys.Outcome, outcome),
+            3 => new(FieldKeys.ElapsedMs, elapsedMs),
+            4 => new(FieldKeys.Reason, reason),
+            5 => new(FieldKeys.RejectionIdentity, identity),
+            6 => new(FieldKeys.Repeated, repeated),
+            7 => new(FieldKeys.OriginalFormat, Template),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
 

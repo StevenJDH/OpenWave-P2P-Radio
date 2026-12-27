@@ -26,6 +26,7 @@ Dotnet
 downmix
 Exe
 Expirations
+failover
 Failovers
 Ffmetadata
 FFmpeg
@@ -55,6 +56,7 @@ multicast
 Muxer
 Muxers
 Nonfinite
+Nuget
 Ok
 OpenWave
 Opus
@@ -76,6 +78,7 @@ RNNoise
 Routable
 Runtimeconfig
 stderr
+subnets
 tmpfs
 Tooltip
 truecolor

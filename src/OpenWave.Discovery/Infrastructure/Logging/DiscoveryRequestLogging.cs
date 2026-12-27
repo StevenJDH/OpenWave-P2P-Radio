@@ -39,26 +39,33 @@ internal static class DiscoveryRequestLogging
 
         var started = Stopwatch.GetTimestamp();
 
-        string? failure = null;
-
         try
         {
             await next(context);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            failure = "Response cancelled";
+            Complete("Response cancelled");
 
             throw;
         }
         catch (Exception exception)
         {
-            failure = "Response failed";
-            log.Failed(route, exception);
+            try
+            {
+                log.Failed(route, exception);
+            }
+            finally
+            {
+                Complete("Response failed");
+            }
 
             throw;
         }
-        finally
+
+        Complete();
+
+        void Complete(string? failure = null)
         {
             int? status = null;
             string outcome;

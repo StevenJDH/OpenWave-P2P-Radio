@@ -48,7 +48,7 @@ internal sealed class DesktopSessionFixture : IDesktopSessionHost, IAsyncDisposa
     private readonly DesktopPreferencesStore _store;
     private readonly List<SessionTimer> _timers = [];
     private bool _closed;
-    private string? _badge;
+    private SessionBadgeState? _badge;
 
     internal MainWindowViewModel Shell { get; } = new(_ => Task.CompletedTask);
     internal string Root => _root.FullName;
@@ -59,7 +59,7 @@ internal sealed class DesktopSessionFixture : IDesktopSessionHost, IAsyncDisposa
     internal int ScrollResets { get; private set; }
     internal int RegistrationScrolls { get; private set; }
     internal string? Clipboard { get; private set; }
-    internal string? RegistrationClass { get; private set; }
+    internal RegistrationVisualState? RegistrationState { get; private set; }
     internal string? WindowMode { get; private set; }
     internal int SpectrumStyle { get; private set; }
     internal int Threshold { get; private set; }
@@ -271,10 +271,10 @@ internal sealed class DesktopSessionFixture : IDesktopSessionHost, IAsyncDisposa
         return Task.FromResult(true);
     }
 
-    public void SetRegistrationVisualClass(string visualClass) => RegistrationClass = visualClass;
+    public void SetRegistrationVisualState(RegistrationVisualState state) => RegistrationState = state;
     public void SetTunerFavoriteVisual(bool isFavorite, string tooltip) => Starred = isFavorite;
-    public bool HasBadgeState(string state) => _badge == state;
-    public void SetBadgeState(string state) => _badge = state;
+    public bool HasBadgeState(SessionBadgeState state) => _badge == state;
+    public void SetBadgeState(SessionBadgeState state) => _badge = state;
     public void SubscribeMicrophoneThreshold(Action<int> handler) => SetThreshold = handler;
     public void SetMicrophoneGateThreshold(int threshold) => Threshold = threshold;
     public void SetSpectrumStyle(int style) => SpectrumStyle = style;

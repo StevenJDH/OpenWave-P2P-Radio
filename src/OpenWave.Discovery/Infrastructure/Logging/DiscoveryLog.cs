@@ -32,6 +32,8 @@ internal sealed partial class DiscoveryLog
 {
     internal const string CategoryPrefix = "OpenWave.Discovery.";
 
+    private const string RequestsPerMinuteSuffix = " requests/min";
+
     private static readonly CategoryLogEvents Events = new() { Information = Text };
 
     private readonly CategoryLogger _server;
@@ -78,11 +80,11 @@ internal sealed partial class DiscoveryLog
 
         var limitsLogger = _limitsLog.Logger;
 
-        Limit(limitsLogger, "Client", _limits.ClientPerMinute, " requests/min");
+        Limit(limitsLogger, "Client", _limits.ClientPerMinute, RequestsPerMinuteSuffix);
         Limit(limitsLogger, "Publisher", _limits.PublisherPerMinute, " mutations/min");
-        Limit(limitsLogger, "Global", _limits.GlobalPerMinute, " requests/min");
-        Limit(limitsLogger, "Query client", _limits.QueryClientPerMinute, " requests/min");
-        Limit(limitsLogger, "Query global", _limits.QueryGlobalPerMinute, " requests/min");
+        Limit(limitsLogger, "Global", _limits.GlobalPerMinute, RequestsPerMinuteSuffix);
+        Limit(limitsLogger, "Query client", _limits.QueryClientPerMinute, RequestsPerMinuteSuffix);
+        Limit(limitsLogger, "Query global", _limits.QueryGlobalPerMinute, RequestsPerMinuteSuffix);
         Limit(limitsLogger, "Maximum tracked query clients", _limits.MaxQueryClients, string.Empty);
         Limit(limitsLogger, "Maximum registrations", _limits.MaxEntries, string.Empty);
         Limit(limitsLogger, "Maximum challenges", _limits.MaxChallenges, string.Empty);
@@ -332,11 +334,11 @@ internal sealed partial class DiscoveryLog
 
     private string AdmissionReason(DirectoryAdmissionRejection reason) => reason switch
     {
-        DirectoryAdmissionRejection.ClientRate => $"Client request limit reached ({_limits.ClientPerMinute} requests/min)",
-        DirectoryAdmissionRejection.GlobalRate => $"Global request limit reached ({_limits.GlobalPerMinute} requests/min)",
+        DirectoryAdmissionRejection.ClientRate => $"Client request limit reached ({_limits.ClientPerMinute}{RequestsPerMinuteSuffix})",
+        DirectoryAdmissionRejection.GlobalRate => $"Global request limit reached ({_limits.GlobalPerMinute}{RequestsPerMinuteSuffix})",
         DirectoryAdmissionRejection.ClientCapacity => $"Tracked client capacity reached ({_limits.MaxClients})",
-        DirectoryAdmissionRejection.QueryClientRate => $"Query client request limit reached ({_limits.QueryClientPerMinute} requests/min)",
-        DirectoryAdmissionRejection.QueryGlobalRate => $"Query global request limit reached ({_limits.QueryGlobalPerMinute} requests/min)",
+        DirectoryAdmissionRejection.QueryClientRate => $"Query client request limit reached ({_limits.QueryClientPerMinute}{RequestsPerMinuteSuffix})",
+        DirectoryAdmissionRejection.QueryGlobalRate => $"Query global request limit reached ({_limits.QueryGlobalPerMinute}{RequestsPerMinuteSuffix})",
         DirectoryAdmissionRejection.QueryClientCapacity => $"Tracked query client capacity reached ({_limits.MaxQueryClients})",
         DirectoryAdmissionRejection.BrowseConcurrency => "Concurrent grouped directory read limit reached",
         DirectoryAdmissionRejection.PublisherRate => $"Publisher mutation limit reached ({_limits.PublisherPerMinute} mutations/min)",

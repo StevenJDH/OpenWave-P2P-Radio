@@ -94,7 +94,7 @@ internal sealed partial class DesktopSessionCoordinator
 
         try
         {
-            await _audio.StartAsync(capture: false, ct);
+            await _audio.StartAsync(capture: false, ct: ct);
         }
         catch
         {
@@ -204,14 +204,14 @@ internal sealed partial class DesktopSessionCoordinator
                 _viewModel.PlayingMode = "Connected · awaiting first packet";
                 _viewModel.PlayingDetail = "No signed audio has arrived from this station yet.";
                 _viewModel.ConnectionStatus = "Peer connected · awaiting first verified frame";
-                SetBadge("CONNECTED · AWAITING AUDIO", "status-connecting");
+                SetBadge("CONNECTED · AWAITING AUDIO", SessionBadgeState.Connecting);
                 break;
             case PlaybackHealth.Buffering:
                 _viewModel.PlayingMode = "Connected · buffering audio";
                 _viewModel.PlayingDetail = $"Verified frames arriving · {_jitter?.BufferedFrames ?? 0} queued, and " +
                     "waiting for the playback buffer to start.";
                 _viewModel.ConnectionStatus = $"Connected · {status.AudioPackets:N0} verified frames received";
-                SetBadge("CONNECTED · BUFFERING", "status-connecting");
+                SetBadge("CONNECTED · BUFFERING", SessionBadgeState.Connecting);
                 break;
             case PlaybackHealth.Playing:
                 _viewModel.PlayingMode = Volatile.Read(ref _lastAnnouncedAudioMode) == 2
@@ -219,13 +219,13 @@ internal sealed partial class DesktopSessionCoordinator
                 _viewModel.PlayingDetail = $"Verified packets: {status.AudioPackets:N0} · " +
                     $"Played: {playout.PlayedFrames:N0} · Concealed: {playout.ConcealedFrames:N0}";
                 _viewModel.ConnectionStatus = "Connected · receiving verified audio and playing";
-                SetBadge("CONNECTED · PLAYING", "status-connected");
+                SetBadge("CONNECTED · PLAYING", SessionBadgeState.Connected);
                 break;
             case PlaybackHealth.Stalled:
                 _viewModel.PlayingMode = "Connected · audio stalled";
                 _viewModel.PlayingDetail = "No verified audio received recently. Awaiting new packets or upstream recovery.";
                 _viewModel.ConnectionStatus = "Peer connected · verified audio stream interrupted";
-                SetBadge("CONNECTED · AUDIO STALLED", "status-connecting");
+                SetBadge("CONNECTED · AUDIO STALLED", SessionBadgeState.Connecting);
                 break;
         }
     }
@@ -239,7 +239,7 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.ConnectionStatus = _tunerWasConnected
             ? "Upstream disconnected · attempting failover"
             : "No reachable upstream yet · connecting automatically";
-        SetBadge(_tunerWasConnected ? "RECONNECTING" : "CONNECTING", "status-connecting");
+        SetBadge(_tunerWasConnected ? "RECONNECTING" : "CONNECTING", SessionBadgeState.Connecting);
     }
 
     private void ShowStandbyTitle()
@@ -258,7 +258,7 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.PlayingMode = "↻ RECAST";
         _viewModel.PlayingDetail = "The station is currently in standby. Playback will resume automatically.";
         _viewModel.ConnectionStatus = $"Connected · station in standby{(_recording.Current is null ? string.Empty : " · recording paused")}";
-        SetBadge("CONNECTED · STANDBY", "status-connected");
+        SetBadge("CONNECTED · STANDBY", SessionBadgeState.Connected);
     }
 
     private void RefreshRemoteTrack(PlaybackHealth health)
@@ -396,7 +396,7 @@ internal sealed partial class DesktopSessionCoordinator
                 var ct = _session.Token;
 
                 _audio = _createAudioEngine();
-                await _audio.StartAsync(false, ct);
+                await _audio.StartAsync(false, ct: ct);
                 _viewModel.PlayingMode = "OFFLINE RECORDING";
                 _viewModel.PlayingDetail = $"{playlist.Count} local audio track(s) queued.";
                 _viewModel.ConnectionStatus = "Playing locally · no network station";
@@ -434,7 +434,7 @@ internal sealed partial class DesktopSessionCoordinator
                     }
 
                     _viewModel.ConnectionStatus = "Local playback finished. Stop to close the session.";
-                    SetBadge("PLAYBACK FINISHED", "status-ready");
+                    SetBadge("PLAYBACK FINISHED", SessionBadgeState.Ready);
                 });
             }
         }
@@ -470,7 +470,7 @@ internal sealed partial class DesktopSessionCoordinator
             _viewModel.ShowPlayingTrackPanel = true;
             _viewModel.PlayingDetail = $"Local file · Track {position} of {total}";
             _viewModel.ConnectionStatus = "Playing locally · no network station";
-            SetBadge("PLAYING LOCALLY", "status-local");
+            SetBadge("PLAYING LOCALLY", SessionBadgeState.LocalPlayback);
         });
 
         return Task.CompletedTask;
@@ -489,7 +489,7 @@ internal sealed partial class DesktopSessionCoordinator
             _viewModel.PlayingMode = "OFFLINE RECORDING · WAITING";
             _viewModel.PlayingDetail = "Waiting for playable audio in the selected folder.";
             _viewModel.ConnectionStatus = "Local playback paused · no network station";
-            SetBadge("PLAYBACK WAITING", "status-local");
+            SetBadge("PLAYBACK WAITING", SessionBadgeState.LocalPlayback);
             ResetSpectrum();
         });
 

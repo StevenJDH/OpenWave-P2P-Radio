@@ -172,7 +172,7 @@ internal sealed partial class DesktopSessionCoordinator
             }
 
             ApplyDirectoryPage(url, search, result);
-            await TryImportDirectoryBrowseRoutesAsync(directory, result, listener, sessionToken, request.Token, manual);
+            await TryImportDirectoryBrowseRoutesAsync(directory, result, listener, manual, sessionToken, request.Token);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -271,11 +271,11 @@ internal sealed partial class DesktopSessionCoordinator
             group.Items[0].Announcement.PublicKey == listener.StationPublicKey);
 
     private async Task TryImportDirectoryBrowseRoutesAsync(DirectoryClient directory, DirectoryStationPage result,
-        RadioNode? listener, CancellationToken sessionToken, CancellationToken requestToken, bool manual)
+        RadioNode? listener, bool manual, CancellationToken sessionToken, CancellationToken requestToken)
     {
         try
         {
-            await ImportDirectoryBrowseRoutesAsync(directory, result, listener, sessionToken, requestToken, manual);
+            await ImportDirectoryBrowseRoutesAsync(directory, result, listener, manual, sessionToken, requestToken);
         }
         catch (OperationCanceledException) when (sessionToken.IsCancellationRequested || requestToken.IsCancellationRequested)
         {
@@ -288,7 +288,7 @@ internal sealed partial class DesktopSessionCoordinator
     }
 
     private async Task ImportDirectoryBrowseRoutesAsync(DirectoryClient directory, DirectoryStationPage result,
-        RadioNode? listener, CancellationToken sessionToken, CancellationToken requestToken, bool manual)
+        RadioNode? listener, bool manual, CancellationToken sessionToken, CancellationToken requestToken)
     {
         if (listener is null || _closing || sessionToken.IsCancellationRequested || !ReferenceEquals(listener, _node))
         {

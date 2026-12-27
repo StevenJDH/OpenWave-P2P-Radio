@@ -149,7 +149,7 @@ public sealed class MicrophoneNoiseGate
 
         // Only discard the decayed residual of actual zero-valued PCM when the
         // gate is closed. Nonzero input, however quiet, must remain measurable.
-        if (!IsOpen && rms == 0d && _detectorRms <= DetectorSilenceFloorRms)
+        if (!IsOpen && rms <= 0d && _detectorRms <= DetectorSilenceFloorRms)
         {
             _detectorRms = 0d;
         }

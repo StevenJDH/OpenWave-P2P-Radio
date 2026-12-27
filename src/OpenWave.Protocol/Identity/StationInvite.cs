@@ -23,8 +23,10 @@ namespace OpenWave.Protocol.Identity;
 /// </summary>
 public sealed record StationInvite(Guid StationId, string Host, int Port, string PublicKey)
 {
+    public const string Scheme = "openwave";
+
     public Uri ToUri()
-        => new($"openwave://join/{StationId:D}?host={Uri.EscapeDataString(Host)}&port={Port}&pub={Uri.EscapeDataString(PublicKey)}");
+        => new($"{Scheme}://join/{StationId:D}?host={Uri.EscapeDataString(Host)}&port={Port}&pub={Uri.EscapeDataString(PublicKey)}");
 
     public bool IsValid()
     {
@@ -39,7 +41,7 @@ public sealed record StationInvite(Guid StationId, string Host, int Port, string
         invite = null;
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-            !string.Equals(uri.Scheme, "openwave", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(uri.Scheme, Scheme, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(uri.Host, "join", StringComparison.OrdinalIgnoreCase) ||
             !Guid.TryParse(uri.AbsolutePath.Trim('/'), out var id))
         {
