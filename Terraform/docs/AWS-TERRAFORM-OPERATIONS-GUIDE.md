@@ -6,7 +6,7 @@ Run local Terraform and AWS CLI commands from the repository's `Terraform` direc
 
 ## Estimated operating costs
 
-The estimates cover the default deployment in Paris (`eu-west-3`) with a Linux On-Demand `t4g.micro` instance and an 8 GiB gp3 EBS root disk. Both tables show totals with and without the monthly Route 53 hosted zone fee. When Route 53 DNS is enabled, Terraform adds records to an existing public hosted zone without creating another one. All amounts are in USD for a 24-hour day or a 30-day month (720 hours). Totals are rounded after adding the individual charges.
+Estimates for the default deployment are in USD for a 24-hour day and a 30-day month (720 hours). Totals are rounded after adding the individual charges. Both tables show totals with and without the monthly Route 53 hosted zone fee. When Route 53 DNS is enabled, Terraform adds records to an existing public hosted zone without creating another one.
 
 ### Running instance
 
