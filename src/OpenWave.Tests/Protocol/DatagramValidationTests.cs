@@ -35,23 +35,33 @@ public sealed class DatagramValidationTests
 
         Assert.Equal(AudioWire.MaxDatagram, packet.Length);
         Assert.True(AudioWire.TryDecode(packet, verifier, out var frame));
+        Assert.False(frame.IsProtected);
         Assert.Equal(payload, frame.Opus);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioWire.Encode(origin, 1, [.. payload, 0], false));
         Assert.Throws<ArgumentException>(() => AudioWire.Encode(origin, 1, [], false));
         Assert.Throws<ArgumentException>(() => AudioWire.Encode(origin, 1, [1], false, isStandby: true));
+        Assert.Throws<ArgumentException>(() => AudioWire.Encode(origin, 1, [1], isRecast: false,
+            sessionEpoch: 1, isStandby: true, isProtected: true));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioWire.Encode(origin, 1, [1], false, sessionEpoch: 0));
     }
 
     [Theory]
-    [InlineData(false, false, 0)]
-    [InlineData(true, false, 1)]
-    [InlineData(true, true, 3)]
-    public void AudioFlagsRoundTripWithTheirSignedValues(bool isRecast, bool isStandby, byte expectedFlags)
+    [InlineData(false, false, false, 0)]
+    [InlineData(true, false, false, 1)]
+    [InlineData(true, true, false, 3)]
+    [InlineData(false, false, true, 4)]
+    [InlineData(true, false, true, 5)]
+    [InlineData(true, true, true, 7)]
+    public void AudioFlagsRoundTripWithTheirSignedValues(bool isRecast, bool isStandby, bool isProtected,
+        byte expectedFlags)
     {
         using var identity = StationIdentity.Create();
         using var verifier = AudioWire.CreateVerifier(identity.PublicKey);
-        var packet = AudioWire.Encode(identity, 42, [1], isRecast, sessionEpoch: 17, isStandby: isStandby);
+        var packet = isProtected
+            ? AudioWire.Encode(identity, 42, [1], isRecast, 17, isStandby, isProtected: true)
+            : AudioWire.Encode(identity, 42, [1], isRecast, 17, isStandby);
 
+        Assert.Equal(104, packet.Length);
         Assert.Equal(expectedFlags, packet[4]);
         Assert.True(AudioWire.TryDecode(packet, verifier, out var frame));
         Assert.Equal(identity.StationId, frame.StationId);
@@ -59,14 +69,36 @@ public sealed class DatagramValidationTests
         Assert.Equal(17UL, frame.SessionEpoch);
         Assert.Equal(isRecast, frame.IsRecast);
         Assert.Equal(isStandby, frame.IsStandby);
+        Assert.Equal(isProtected, frame.IsProtected);
+        Assert.Equal([1], frame.Opus);
     }
 
     [Theory]
-    [InlineData(3, 0)]  // Unknown frame type.
-    [InlineData(4, 2)]  // Standby without RECAST.
-    [InlineData(4, 4)]  // Reserved flag.
-    [InlineData(30, 2)] // Incorrect payload length.
-    [InlineData(38, 0)] // Zero session epoch.
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingOrRemovingRecordingProtectionInvalidatesTheSignature(bool isProtected)
+    {
+        using var origin = StationIdentity.Create();
+        using var verifier = AudioWire.CreateVerifier(origin.PublicKey);
+        var packet = AudioWire.Encode(origin, 1, [1], isRecast: false, sessionEpoch: 1,
+            isStandby: false, isProtected: isProtected);
+
+        packet[4] ^= 0x04;
+
+        // Both flag values are valid framing, but only the original value was signed.
+        Assert.True(AudioWire.TryReadPrefix(packet, out _, out _, out _));
+        Assert.False(AudioWire.TryDecode(packet, verifier, out var frame));
+        Assert.Equal(default, frame);
+    }
+
+    [Theory]
+    [InlineData(3, 0)]    // Unknown frame type.
+    [InlineData(4, 2)]    // Standby without RECAST.
+    [InlineData(4, 6)]    // Protected standby without RECAST.
+    [InlineData(4, 8)]    // Reserved flag.
+    [InlineData(4, 0x87)] // Reserved flag combined with protected RECAST standby.
+    [InlineData(30, 2)]   // Incorrect payload length.
+    [InlineData(38, 0)]   // Zero session epoch.
     public void AudioPrefixAndDecoderRejectInvalidFraming(int offset, byte value)
     {
         using var identity = StationIdentity.Create();

@@ -10,7 +10,7 @@ A signed origin epoch identifies each broadcast session. `SequenceWindow` reject
 
 ## Packet formats
 
-The current OpenWave audio packet (`OW`) has a maximum size of 1,200 bytes and contains, in order: magic (2 bytes), wire discriminator (1), kind (1), signed audio flags (1, where 0 = LIVE, 1 = RECAST, 3 = RECAST standby), station GUID (16), big-endian sequence (4), timestamp (4, equal to sequence × 960), big-endian Opus length (2), signed session epoch (8), fixed-format P-256 ECDSA signature (64), and Opus payload (1–1,097). The total header is 103 bytes (39 bytes of fields followed by the 64-byte signature). ECDSA/SHA-256 signs the header fields (excluding the signature itself) and the Opus payload. Audio is not encrypted.
+The OpenWave audio packet (`OW`) has a maximum size of 1,200 bytes. Its fields, in order, are magic (2 bytes), wire discriminator (1), kind (1), signed audio flags (1), station GUID (16), big-endian sequence (4), timestamp (4, equal to sequence × 960), big-endian Opus length (2), signed session epoch (8), fixed-format P-256 ECDSA signature (64), and Opus payload (1–1,097). The total header is 103 bytes (39 bytes of fields followed by the 64-byte signature). Byte 4 identifies LIVE (0), RECAST (1), or RECAST standby (3). With the recording protection bit (`0x04`) set, these values become 4, 5, and 7, respectively. ECDSA/SHA-256 signs the header fields (excluding the signature itself) and the Opus payload. Audio is not encrypted.
 
 ![OpenWave audio packet (OW) fields, byte offsets, and signature coverage](../images/packet-audio.svg)
 

@@ -23,27 +23,45 @@ using OpenWave.Protocol.Identity;
 namespace OpenWave.Protocol.Wire;
 
 public readonly record struct AudioFrame(Guid StationId, uint Sequence, uint Timestamp,
-    bool IsRecast, byte[] Opus, ulong SessionEpoch = 0, bool IsStandby = false);
+    bool IsRecast, byte[] Opus, ulong SessionEpoch = 0, bool IsStandby = false)
+{
+    /// <summary>
+    /// The origin requests a recording restriction. This flag alone does not enforce it.
+    /// </summary>
+    public bool IsProtected { get; init; }
+}
 
 /// <summary>
 /// Signed audio: 39-byte header, 64-byte signature, Opus payload.
 /// </summary>
 /// <remarks>
-/// Recast and standby flags are signed into every audio packet and cannot be changed by relays.
+/// Recast, standby, and recording protection flags are signed into every audio packet and cannot be changed by relays.
 /// </remarks>
 public static class AudioWire
 {
     public const int MaxDatagram = 1200;
     public const int HeaderSize = 103;
     public const int SamplesPerFrame = 960;
-    private const byte WireVersion = 1;
+    private const byte WireVersion = 0x01;
     private const int SignedHeaderSize = 39;
-    private const byte LiveFlags = 0;
-    private const byte RecastFlags = 1;
-    private const byte StandbyFlags = 3;
+
+    private const byte RecastFlag = 0x01;
+    private const byte StandbyFlag = 0x02;
+    private const byte ProtectedFlag = 0x04;
+
+    private const byte LiveMode = 0x00;
+    private const byte RecastMode = RecastFlag;
+    private const byte RecastStandbyMode = RecastFlag | StandbyFlag;
 
     public static byte[] Encode(StationIdentity identity, uint sequence,
         ReadOnlySpan<byte> payload, bool isRecast, ulong sessionEpoch = 1, bool isStandby = false)
+        => Encode(identity, sequence, payload, isRecast, sessionEpoch, isStandby, isProtected: false);
+
+    /// <summary>
+    /// Encodes a signed audio frame with the specified recording protection flag.
+    /// </summary>
+    public static byte[] Encode(StationIdentity identity, uint sequence, ReadOnlySpan<byte> payload,
+        bool isRecast, ulong sessionEpoch, bool isStandby, bool isProtected)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Length, MaxDatagram - HeaderSize);
 
@@ -54,7 +72,13 @@ public static class AudioWire
 
         ArgumentOutOfRangeException.ThrowIfZero(sessionEpoch);
 
-        var flags = EncodeFlags(isRecast, isStandby);
+        var flags = EncodeMode(isRecast, isStandby);
+
+        if (isProtected)
+        {
+            flags |= ProtectedFlag;
+        }
+
         var packet = new byte[HeaderSize + payload.Length];
 
         packet[0] = (byte)'O';
@@ -73,14 +97,17 @@ public static class AudioWire
         return packet;
     }
 
-    private static byte EncodeFlags(bool isRecast, bool isStandby)
+    private static byte EncodeMode(bool isRecast, bool isStandby)
         => (isRecast, isStandby) switch
         {
-            (false, false) => LiveFlags,
-            (true, false) => RecastFlags,
-            (true, true) => StandbyFlags,
+            (false, false) => LiveMode,
+            (true, false) => RecastMode,
+            (true, true) => RecastStandbyMode,
             _ => throw new ArgumentException("Standby requires RECAST.", nameof(isStandby))
         };
+
+    // Strip only the independent protection bit so unknown bits still fail validation.
+    private static byte GetMode(byte flags) => (byte)(flags & ~ProtectedFlag);
 
     /// <summary>
     /// Checks unsigned packet framing before the expensive ECDSA operation.
@@ -97,7 +124,7 @@ public static class AudioWire
 
         if (packet.Length is <= HeaderSize or > MaxDatagram ||
             packet[0] != 'O' || packet[1] != 'W' || packet[2] != WireVersion || packet[3] != 1 ||
-            packet[4] is not (LiveFlags or RecastFlags or StandbyFlags) ||
+            GetMode(packet[4]) is not (LiveMode or RecastMode or RecastStandbyMode) ||
             BinaryPrimitives.ReadUInt16BigEndian(packet.Slice(29, 2)) != packet.Length - HeaderSize)
         {
             return false;
@@ -126,9 +153,15 @@ public static class AudioWire
             return false;
         }
 
+        var flags = packet[4];
+        var mode = GetMode(flags);
+
         frame = new AudioFrame(stationId, sequence,
             BinaryPrimitives.ReadUInt32BigEndian(packet.Slice(25, 4)),
-            packet[4] != LiveFlags, packet[HeaderSize..].ToArray(), epoch, packet[4] == StandbyFlags);
+            mode != LiveMode, packet[HeaderSize..].ToArray(), epoch, mode == RecastStandbyMode)
+        {
+            IsProtected = (flags & ProtectedFlag) != 0
+        };
 
         return true;
     }
