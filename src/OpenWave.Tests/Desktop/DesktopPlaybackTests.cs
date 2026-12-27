@@ -42,6 +42,8 @@ public sealed class DesktopPlaybackTests
         await session.WaitUntilAsync(() => session.Audio.Audible > 24);
 
         Assert.Equal("OFFLINE RECORDING", shell.PlayingMode);
+        Assert.Equal("Track 1 of 1", shell.PlayingDetail);
+        Assert.Equal("Local playback. No network connection required.", shell.ConnectionStatus);
         Assert.True(shell.ShowPlayingTrackPanel);
         Assert.Contains("Opening", shell.PlayingTrackTitle);
         Assert.False(tuner.Relay.CanCopy);
@@ -149,6 +151,11 @@ public sealed class DesktopPlaybackTests
         await ExecuteAsync(tuner.Tuner.JoinCommand);
         await listener.WaitUntilAsync(() => tuner.ModeBadgeText == "CONNECTED · STANDBY" &&
             listener.Audio.Played >= 12);
+        Assert.Equal("Connected. Station in standby. Recording paused.", tuner.ConnectionStatus);
+        Assert.Equal("Playback will resume automatically.", tuner.PlayingDetail);
+        Assert.Contains("Verified packets:", tuner.PeerDetails);
+        Assert.Contains("Played:", tuner.PeerDetails);
+        Assert.Contains("Concealed:", tuner.PeerDetails);
         Assert.True(tuner.ShowPlayingTrackPanel);
         Assert.False(tuner.ShowPlayingTrackArtist);
         Assert.True(tuner.Tuner.RecordingEnabled);
@@ -158,7 +165,10 @@ public sealed class DesktopPlaybackTests
         await listener.WaitUntilAsync(() => listener.Audio.Audible >= 12 && session.Audio.Audible > 0 &&
             tuner.ShowPlayingTrackPanel && tuner.ModeBadgeText == "CONNECTED · PLAYING" &&
             tuner.PlayingTrackTitle == session.Shell.PlayingTrackTitle);
-        Assert.Contains("RECAST", tuner.PlayingMode);
+        Assert.Equal("↻ RECAST", tuner.PlayingMode);
+        Assert.Equal("Connected. Receiving verified audio and playing.", tuner.ConnectionStatus);
+        Assert.Null(tuner.PlayingDetail);
+        Assert.Contains("Played:", tuner.PeerDetails);
         Assert.Contains("Opening", tuner.PlayingTrackTitle);
         Assert.Equal(session.Shell.PlayingTrackArtist, tuner.PlayingTrackArtist);
 
@@ -189,6 +199,8 @@ public sealed class DesktopPlaybackTests
         tuner.RepeatLocal = true;
         await ExecuteAsync(tuner.PlayLocalCommand);
         await session.WaitUntilAsync(() => shell.ModeBadgeText == "PLAYBACK WAITING");
+        Assert.Equal("OFFLINE RECORDING", shell.PlayingMode);
+        Assert.Equal("Local playback is paused.", shell.ConnectionStatus);
         Assert.Equal(0, session.Audio.Played);
         Assert.False(tuner.Relay.CanCopy);
 

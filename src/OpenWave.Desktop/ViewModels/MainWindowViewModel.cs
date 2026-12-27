@@ -111,7 +111,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         set => SetProperty(ref _canNavAbout, value);
     }
 
-    private string? _connectionStatus = "Idle · no connection";
+    private string? _connectionStatus = "Idle. No connection.";
     public string? ConnectionStatus
     {
         get => _connectionStatus;

@@ -56,8 +56,13 @@ public sealed class DesktopBroadcastTests
         await listener.WaitUntilAsync(() => listener.Audio.Audible > 0 && tuner.Tuner.Relay.CanCopy &&
             tuner.ModeBadgeText == "CONNECTED · PLAYING");
 
-        Assert.Contains("LIVE", tuner.PlayingMode);
-        Assert.Contains("Verified", tuner.PeerDetails);
+        Assert.Equal("● LIVE", tuner.PlayingMode);
+        Assert.Equal("Connected. Receiving verified audio and playing.", tuner.ConnectionStatus);
+        Assert.Null(tuner.PlayingDetail);
+        Assert.Contains("  |  Verified packets: ", tuner.PeerDetails);
+        Assert.Contains("  |  Played: ", tuner.PeerDetails);
+        Assert.Contains("  |  Concealed: ", tuner.PeerDetails);
+        Assert.Contains("Jitter target:", tuner.PeerDetails);
         Assert.False(tuner.CanNavCaster);
         Assert.True(tuner.CanNavDiscover);
         await ExecuteAsync(tuner.Tuner.Relay.CopyInvitationCommand);
@@ -72,6 +77,7 @@ public sealed class DesktopBroadcastTests
         Assert.Empty(listener.Favorites.Load());
 
         await ExecuteAsync(tuner.StopCommand);
+        Assert.Equal("Idle. No connection.", tuner.ConnectionStatus);
         Assert.False(tuner.Tuner.Relay.CanCopy);
         Assert.True(tuner.CanNavCaster);
         Assert.False(tuner.CanStopSession);

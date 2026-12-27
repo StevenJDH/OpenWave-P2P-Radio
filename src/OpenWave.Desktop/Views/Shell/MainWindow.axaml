@@ -279,7 +279,8 @@
                 <TextBlock Name="PlayingTrackArtist" Classes="hint" TextWrapping="Wrap" IsVisible="{Binding ShowPlayingTrackArtist, Mode=OneWay}" Text="{Binding PlayingTrackArtist, Mode=OneWay}"/>
                 <TextBlock Name="PlayingTrackAlbum" Classes="hint" TextWrapping="Wrap" IsVisible="{Binding ShowPlayingTrackAlbum, Mode=OneWay}" Text="{Binding PlayingTrackAlbum, Mode=OneWay}"/>
               </StackPanel>
-              <TextBlock Name="PlayingDetail" Classes="hint" Text="{Binding PlayingDetail, Mode=OneWay}"/>
+              <TextBlock Name="PlayingDetail" Classes="hint" Text="{Binding PlayingDetail, Mode=OneWay}"
+                         IsVisible="{Binding PlayingDetail, Mode=OneWay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
             <Border Grid.Row="2" Background="#26324C" Height="1" Margin="0,23,0,20"/>
             <StackPanel Grid.Row="3" Spacing="10">

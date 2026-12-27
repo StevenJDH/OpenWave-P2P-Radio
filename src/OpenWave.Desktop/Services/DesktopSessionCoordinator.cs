@@ -446,11 +446,16 @@ internal sealed partial class DesktopSessionCoordinator
         {
             var playout = _playoutCounters.Snapshot();
 
-            _viewModel.PeerDetails = $"Upstream: {stats.Parent ?? "searching"}  |  Children: {stats.Children}  |  " +
-                $"Depth: {stats.Depth}  |  Verified: {stats.AudioPackets}  |  " +
-                $"Played / Concealed: {playout.PlayedFrames:N0} / {playout.ConcealedFrames:N0}  |  " +
-                $"Rejected/duplicate: {stats.RejectedPackets}  |  Failovers: {stats.Failovers}  |  " +
-                $"Jitter target: {_jitter?.TargetFrames ?? 0} frames";
+            _viewModel.PeerDetails = string.Join("  |  ",
+                $"Upstream: {stats.Parent ?? "searching"}",
+                $"Children: {stats.Children}",
+                $"Depth: {stats.Depth}",
+                $"Verified packets: {stats.AudioPackets:N0}",
+                $"Played: {playout.PlayedFrames:N0}",
+                $"Concealed: {playout.ConcealedFrames:N0}",
+                $"Rejected/duplicate: {stats.RejectedPackets}",
+                $"Failovers: {stats.Failovers}",
+                $"Jitter target: {_jitter?.TargetFrames ?? 0} frames");
         }
 
         var capture = _audio?.CaptureDiagnostics;
@@ -561,7 +566,7 @@ internal sealed partial class DesktopSessionCoordinator
         _viewModel.PeerDetails = "No peers connected yet.";
         _viewModel.MicDetails = string.Empty;
         _viewModel.ShowMicDetails = false;
-        _viewModel.ConnectionStatus = "Idle · no connection";
+        _viewModel.ConnectionStatus = "Idle. No connection.";
         UnlockNavigation();
 
         if (recordingError is not null)

@@ -79,6 +79,22 @@ public sealed class DesktopWindowTests(DesktopRenderingFixture fixture)
         });
 
     [Fact]
+    public Task PlayingDetailHidesDuringPlaybackAndReturnsWhenBuffering()
+        => WithWindowAsync((window, shell) =>
+        {
+            var detail = Find<TextBlock>(window, "PlayingDetail");
+
+            shell.PlayingDetail = null;
+            Assert.False(detail.IsVisible);
+
+            shell.PlayingDetail = "Buffered frames: 3";
+            Assert.True(detail.IsVisible);
+            Assert.Equal(shell.PlayingDetail, detail.Text);
+
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task SwitchingVisualizersLeavesOnlyTheSelectedDisplayVisible()
         => WithWindowAsync((window, shell) =>
         {
