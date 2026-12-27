@@ -153,28 +153,41 @@ public sealed class LanDiscoveryTests
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var listening = ReceiveStationAsync(station.StationId, stop.Token);
         var advertising = LanDiscovery.AdvertiseAsync(station, stop.Token);
+        var timeout = Task.Delay(TimeSpan.FromSeconds(10), stop.Token);
+
+        // A failed advertiser cannot deliver a packet. Stop the other task immediately.
+        var first = await Task.WhenAny(listening, advertising, timeout);
+
+        await stop.CancelAsync();
 
         try
         {
-            var received = await listening.WaitAsync(TimeSpan.FromSeconds(10), ct);
-
-            Assert.Equal(AddressFamily.InterNetwork, IPAddress.Parse(received.Host).AddressFamily);
-            Assert.Equal(station with { Host = received.Host }, received);
-            Assert.Equal(origin.CreateInvite(received.Host, station.Port), received.ToInvite());
+            await Task.WhenAll(listening, advertising).WaitAsync(TimeSpan.FromSeconds(5), ct);
         }
-        finally
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            await stop.CancelAsync();
-
-            try
-            {
-                await Task.WhenAll(listening, advertising).WaitAsync(TimeSpan.FromSeconds(5), ct);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-                // Both loops share the cancellation token and must finish before the test exits.
-            }
+            // The shared token stops the pending receive or the periodic advertiser.
         }
+        catch (SocketException error) when (OperatingSystem.IsMacOS() &&
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+            first == advertising && listening.IsCanceled && !ct.IsCancellationRequested &&
+            error.SocketErrorCode == SocketError.NetworkUnreachable)
+        {
+            Assert.Skip("The macOS runner could not send IPv4 multicast on any LAN interface.");
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (first == timeout)
+        {
+            Assert.Fail("No matching multicast announcement arrived within 10 seconds.");
+        }
+
+        Assert.Same(listening, first);
+        var received = await listening;
+
+        Assert.Equal(AddressFamily.InterNetwork, IPAddress.Parse(received.Host).AddressFamily);
+        Assert.Equal(station with { Host = received.Host }, received);
+        Assert.Equal(origin.CreateInvite(received.Host, station.Port), received.ToInvite());
     }
 
     private static async Task<StationAnnouncement> ReceiveStationAsync(Guid stationId, CancellationToken ct)
