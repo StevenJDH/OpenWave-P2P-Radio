@@ -35,5 +35,5 @@ export function parseShareFragment(fragment) {
   const rawName = options.get("name");
   const name = rawName && rawName.length <= 80 && !/[\u0000-\u001F\u007F]/.test(rawName)
     ? rawName.trim() : "";
-  return { invitation, name: name || "OpenWave station" };
+  return { invitation, name: name || "My OpenWave Station" };
 }

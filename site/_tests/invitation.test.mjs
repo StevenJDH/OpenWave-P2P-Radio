@@ -6,7 +6,7 @@ const invitation = "openwave://join/550e8400-e29b-41d4-a716-446655440000?host=ra
 const fragment = "#invite=" + encodeURIComponent(invitation);
 
 test("accepts a valid encoded invitation without a name", () => {
-  assert.deepEqual(parseShareFragment(fragment), { invitation, name: "OpenWave station" });
+  assert.deepEqual(parseShareFragment(fragment), { invitation, name: "My OpenWave Station" });
 });
 
 test("accepts and preserves a safely encoded station name", () => {
@@ -35,5 +35,6 @@ test("rejects extra URL paths and fragments", () => {
 });
 
 test("drops unsafe display names while retaining the invitation", () => {
-  assert.equal(parseShareFragment(fragment + "&name=" + encodeURIComponent("Bad\nname"))?.name, "OpenWave station");
+  const unsafeName = encodeURIComponent("Bad\nname");
+  assert.equal(parseShareFragment(`${fragment}&name=${unsafeName}`)?.name, "My OpenWave Station");
 });

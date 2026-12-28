@@ -11,7 +11,7 @@ function showInvitation() {
     stationName.textContent = "Station invitation unavailable";
     openLink.hidden = true;
     openLink.removeAttribute("href");
-    status.textContent = "This link has no valid station invitation. Ask the broadcaster for a new share link.";
+    status.textContent = "This link has no valid station invitation. Ask the broadcaster for a new shareable link.";
     return;
   }
 
@@ -19,7 +19,7 @@ function showInvitation() {
   document.title = `Listen to ${share.name} | OpenWave P2P Radio`;
   openLink.href = share.invitation;
   openLink.hidden = false;
-  status.textContent = "If the app did not open, select the button above. Your browser may ask for permission.";
+  status.textContent = "If the application did not open, select the button above. Your browser may ask for permission.";
 
   // External-protocol launch from a page load may be blocked by browser policy.
   // Try once per invitation; the visible link provides a user-initiated fallback.
