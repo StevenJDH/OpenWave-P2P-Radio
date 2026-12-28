@@ -13,13 +13,13 @@
   <!-- Share URL paths live in the project metadata; repository identity comes from Directory.Build.props. -->
   <PropertyGroup>
       <StationShareLandingPath>listen/</StationShareLandingPath>
-      <StationShareLogoAssetPath>site/assets/openwave-radio-tower.svg</StationShareLogoAssetPath>
-      <StationShareButtonAssetPath>site/assets/openwave-listen.svg</StationShareButtonAssetPath>
-      <StationShareButton2AssetPath>site/assets/openwave-listen-st.svg</StationShareButton2AssetPath>
-      <StationShareBannerButtonAssetPath>site/assets/openwave-listen-banner.svg</StationShareBannerButtonAssetPath>
-      <StationShareBanner2ButtonAssetPath>site/assets/openwave-listen-banner-st.svg</StationShareBanner2ButtonAssetPath>
-      <StationShareCompactButtonAssetPath>site/assets/openwave-listen-compact.svg</StationShareCompactButtonAssetPath>
-      <StationShareCompact2ButtonAssetPath>site/assets/openwave-listen-compact-st.svg</StationShareCompact2ButtonAssetPath>
+      <StationShareLogoAssetPath>site/assets/icons/openwave-radio-tower.svg</StationShareLogoAssetPath>
+      <StationShareButtonAssetPath>site/assets/images/openwave-listen.svg</StationShareButtonAssetPath>
+      <StationShareButton2AssetPath>site/assets/images/openwave-listen-st.svg</StationShareButton2AssetPath>
+      <StationShareBannerButtonAssetPath>site/assets/images/openwave-listen-banner.svg</StationShareBannerButtonAssetPath>
+      <StationShareBanner2ButtonAssetPath>site/assets/images/openwave-listen-banner-st.svg</StationShareBanner2ButtonAssetPath>
+      <StationShareCompactButtonAssetPath>site/assets/images/openwave-listen-compact.svg</StationShareCompactButtonAssetPath>
+      <StationShareCompact2ButtonAssetPath>site/assets/images/openwave-listen-compact-st.svg</StationShareCompact2ButtonAssetPath>
       <StationShareAssetBranch>main</StationShareAssetBranch>
   </PropertyGroup>
 

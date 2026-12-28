@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseShareFragment } from "../assets/invitation.mjs";
-import { checkInvitation, shareLink } from "../assets/share-link.mjs";
+import { parseShareFragment } from "../assets/js/invitation.mjs";
+import { checkInvitation, shareLink } from "../assets/js/share-link.mjs";
 
 const landing = new URL("listen/", "https://example.org/OpenWave-P2P-Radio/");
 const id = "ffd69a66-0547-d43b-e30d-627cfd64872e";

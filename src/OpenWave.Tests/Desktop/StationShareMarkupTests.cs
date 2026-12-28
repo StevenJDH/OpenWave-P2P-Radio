@@ -35,7 +35,7 @@ public sealed class StationShareMarkupTests
 
         Assert.Equal(repository, links.RepositoryUrl);
         Assert.Equal("https://exampleorg.github.io/OtherRadio/listen/", links.LandingPageUrl);
-        Assert.Equal("https://raw.githubusercontent.com/ExampleOrg/OtherRadio/main/site/assets/openwave-radio-tower.svg",
+        Assert.Equal("https://raw.githubusercontent.com/ExampleOrg/OtherRadio/main/site/assets/icons/openwave-radio-tower.svg",
             links.LogoImageUrl);
     }
 
@@ -47,15 +47,15 @@ public sealed class StationShareMarkupTests
     }
 
     [Theory]
-    [InlineData((int)CompactHtmlShareStyle.Compact, "site/assets/openwave-listen-compact.svg")]
-    [InlineData((int)CompactHtmlShareStyle.Compact2, "site/assets/openwave-listen-compact-st.svg")]
+    [InlineData((int)CompactHtmlShareStyle.Compact, "site/assets/images/openwave-listen-compact.svg")]
+    [InlineData((int)CompactHtmlShareStyle.Compact2, "site/assets/images/openwave-listen-compact-st.svg")]
     public void HtmlCompactStylesUseExpectedImageAndSameGateway(int styleValue, string asset)
     {
         var invite = MakeInvite();
         string html = StationShareMarkup.HtmlCompact(invite, "My station", Links,
             (CompactHtmlShareStyle)styleValue);
 
-        Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/" + asset, html);
+        Assert.Contains($"raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/{asset}", html);
         Assert.Contains("https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", html);
         Assert.Contains("&amp;name=My%20station", html);
     }
@@ -76,7 +76,7 @@ public sealed class StationShareMarkupTests
     {
         string markdown = StationShareMarkup.Markdown(MakeInvite(), "Radio", Links);
 
-        Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/site/assets/openwave-listen.svg", markdown);
+        Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/site/assets/images/openwave-listen.svg", markdown);
         Assert.Contains("](https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", markdown);
         Assert.DoesNotContain("Don't have OpenWave?", markdown);
         Assert.DoesNotContain(Links.RepositoryUrl, markdown);
@@ -84,16 +84,16 @@ public sealed class StationShareMarkupTests
     }
 
     [Theory]
-    [InlineData((int)MarkdownShareStyle.Button, "site/assets/openwave-listen.svg")]
-    [InlineData((int)MarkdownShareStyle.Button2, "site/assets/openwave-listen-st.svg")]
-    [InlineData((int)MarkdownShareStyle.Banner, "site/assets/openwave-listen-banner.svg")]
-    [InlineData((int)MarkdownShareStyle.Banner2, "site/assets/openwave-listen-banner-st.svg")]
+    [InlineData((int)MarkdownShareStyle.Button, "site/assets/images/openwave-listen.svg")]
+    [InlineData((int)MarkdownShareStyle.Button2, "site/assets/images/openwave-listen-st.svg")]
+    [InlineData((int)MarkdownShareStyle.Banner, "site/assets/images/openwave-listen-banner.svg")]
+    [InlineData((int)MarkdownShareStyle.Banner2, "site/assets/images/openwave-listen-banner-st.svg")]
     public void MarkdownStyleUsesExpectedImageAndSameGateway(int styleValue, string asset)
     {
         var invite = MakeInvite();
         string markup = StationShareMarkup.Markdown(invite, "My station", Links, (MarkdownShareStyle)styleValue);
 
-        Assert.Contains("raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/" + asset, markup);
+        Assert.Contains($"raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/{asset}", markup);
         Assert.Contains(StationShareMarkup.LandingUrl(invite, "My station", Links), markup);
     }
 
@@ -119,7 +119,7 @@ public sealed class StationShareMarkupTests
         Assert.Contains("https://stevenjdh.github.io/OpenWave-P2P-Radio/listen/#invite=", html);
         Assert.Contains("&amp;name=", html);
 
-        string image = card ? "site/assets/openwave-radio-tower.svg" : "site/assets/openwave-listen-compact.svg";
+        string image = card ? "site/assets/icons/openwave-radio-tower.svg" : "site/assets/images/openwave-listen-compact.svg";
 
         Assert.Contains($"raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/{image}", html);
         Assert.Contains("Download the application", html);
@@ -135,7 +135,7 @@ public sealed class StationShareMarkupTests
             Assert.Contains("<img src=\"https://raw.githubusercontent.com/", html);
             Assert.Contains("alt=\"Listen with OpenWave P2P Radio\"", html);
             Assert.Contains("width=\"329\" height=\"54\"", html);
-            Assert.DoesNotContain("site/assets/openwave-radio-tower.svg", html);
+            Assert.DoesNotContain("site/assets/icons/openwave-radio-tower.svg", html);
             Assert.DoesNotContain("padding:12px 18px", html);
         }
     }

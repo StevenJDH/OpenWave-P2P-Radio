@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseShareFragment } from "../assets/invitation.mjs";
+import { parseShareFragment } from "../assets/js/invitation.mjs";
 
 const invitation = "openwave://join/550e8400-e29b-41d4-a716-446655440000?host=radio.example&port=43120&pub=" + "A".repeat(120);
 const fragment = "#invite=" + encodeURIComponent(invitation);
