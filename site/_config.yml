@@ -1,4 +1,3 @@
-# GitHub Pages builds this site's root-level site/ directory with Jekyll.
 title: OpenWave P2P Radio
 shortname: OpenWave Gateway
 description: Create a shareable link from a station invitation that opens a page with options to launch or download the OpenWave P2P Radio desktop application.
@@ -18,10 +17,28 @@ social:
     - https://twitter.com/steventhecoder
     - https://github.com/StevenJDH
 
-# Keep the Google verification value in sync with the static homepage.
 webmaster_verifications:
   google: wEH3mXyWNAVSTO5yGEheye_nM9FC8mjawJB-JlzYsdw
 
-# Tests are kept alongside the site but are not published.
+plugins:
+  - jekyll-seo-tag
+
+# Both pages use the same artwork for Open Graph and Twitter Cards.
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      image:
+        path: /assets/icons/social-preview.png
+        width: 1280
+        height: 640
+        alt: OpenWave P2P Radio logo
+
 exclude:
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor
+  - .gitignore
   - _tests
