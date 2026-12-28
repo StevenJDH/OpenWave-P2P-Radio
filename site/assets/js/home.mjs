@@ -4,19 +4,28 @@ const landingPage = new URL("listen/", document.baseURI);
 const invitation = document.getElementById("invitation");
 const stationName = document.getElementById("station-name");
 const output = document.getElementById("share-link");
+const nativeShare = document.getElementById("native-share");
 const copy = document.getElementById("copy");
 const testLink = document.getElementById("test-link");
 const copyStatus = document.getElementById("copy-status");
 const validation = document.getElementById("validation");
 const error = document.getElementById("invitation-error");
+const linkError = document.getElementById("link-error");
 const networkNote = document.getElementById("network-note");
 let validInvitation = "";
+let sharing = false;
+
+function clearLinkFeedback() {
+  copyStatus.textContent = "";
+  linkError.textContent = "";
+}
 
 function updateLink() {
   output.value = validInvitation ? shareLink(landingPage, validInvitation, stationName.value) : "";
+  nativeShare.disabled = nativeShare.hidden || !output.value || sharing;
   copy.disabled = !output.value;
   testLink.disabled = !output.value;
-  copyStatus.textContent = "";
+  clearLinkFeedback();
 }
 
 async function updateInvitation() {
@@ -43,9 +52,33 @@ async function updateInvitation() {
   updateLink();
 }
 
+async function shareStation() {
+  const url = output.value;
+  if (!url || sharing || nativeShare.hidden) return;
+
+  clearLinkFeedback();
+  const data = { title: document.title, url };
+  sharing = true;
+  nativeShare.disabled = true;
+  try {
+    if (navigator.canShare?.(data) !== false) {
+      await navigator.share(data);
+      return;
+    }
+  } catch (failure) {
+    if (failure?.name === "AbortError") return;
+  } finally {
+    sharing = false;
+    nativeShare.disabled = !output.value;
+  }
+
+  if (output.value === url) linkError.textContent = "Sharing is unavailable. Use Copy instead.";
+}
+
 async function copyLink() {
   const link = output.value;
   if (!link) return;
+  clearLinkFeedback();
   try {
     await navigator.clipboard.writeText(link);
     if (output.value === link) copyStatus.textContent = "Copied";
@@ -53,12 +86,14 @@ async function copyLink() {
     if (output.value !== link) return;
     output.focus();
     output.select();
-    copyStatus.textContent = "Copy the selected link manually.";
+    linkError.textContent = "Copy the selected link manually.";
   }
 }
 
+nativeShare.hidden = !window.isSecureContext || typeof navigator.share !== "function";
 invitation.addEventListener("input", updateInvitation);
 stationName.addEventListener("input", updateLink);
+nativeShare.addEventListener("click", shareStation);
 copy.addEventListener("click", copyLink);
 testLink.addEventListener("click", () => {
   if (output.value) window.open(output.value, "_blank", "noopener,noreferrer");
