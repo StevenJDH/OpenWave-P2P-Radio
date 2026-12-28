@@ -4,6 +4,10 @@ const landingPage = new URL("listen/", document.baseURI);
 const invitation = document.getElementById("invitation");
 const stationName = document.getElementById("station-name");
 const output = document.getElementById("share-link");
+const qrButton = document.getElementById("show-qr");
+const qrDialog = document.getElementById("qr-dialog");
+const qrImage = document.getElementById("qr-image");
+const qrDownload = document.getElementById("qr-download");
 const nativeShare = document.getElementById("native-share");
 const copy = document.getElementById("copy");
 const testLink = document.getElementById("test-link");
@@ -22,6 +26,7 @@ function clearLinkFeedback() {
 
 function updateLink() {
   output.value = validInvitation ? shareLink(landingPage, validInvitation, stationName.value) : "";
+  qrButton.disabled = !output.value;
   nativeShare.disabled = nativeShare.hidden || !output.value || sharing;
   copy.disabled = !output.value;
   testLink.disabled = !output.value;
@@ -50,6 +55,26 @@ async function updateInvitation() {
   validation.textContent = "Valid invitation";
   networkNote.textContent = result.note;
   updateLink();
+}
+
+async function showQrCode() {
+  const url = output.value;
+  if (!url || qrDialog.open) return;
+
+  clearLinkFeedback();
+  try {
+    const { drawQrCode } = await import("./qr-code.mjs");
+    // The invitation or station name may have changed while the module loaded.
+    if (url !== output.value || qrDialog.open) return;
+
+    drawQrCode(qrImage, url);
+    qrDownload.href = qrImage.toDataURL("image/png");
+    document.getElementById("qr-station").textContent = stationName.value.trim() || stationName.placeholder;
+    document.getElementById("qr-note").textContent = networkNote.textContent;
+    qrDialog.showModal();
+  } catch {
+    if (url === output.value) linkError.textContent = "Could not create a QR code. You can still copy the shareable link.";
+  }
 }
 
 async function shareStation() {
@@ -90,9 +115,20 @@ async function copyLink() {
   }
 }
 
+qrButton.hidden = typeof qrDialog.showModal !== "function";
 nativeShare.hidden = !window.isSecureContext || typeof navigator.share !== "function";
 invitation.addEventListener("input", updateInvitation);
 stationName.addEventListener("input", updateLink);
+qrButton.addEventListener("click", showQrCode);
+document.getElementById("qr-close").addEventListener("click", () => qrDialog.close());
+qrDialog.addEventListener("click", event => {
+  if (event.target === qrDialog) qrDialog.close();
+});
+qrDialog.addEventListener("close", () => {
+  if (qrDialog.open) return;
+  qrDownload.removeAttribute("href");
+  qrImage.width = 0;
+});
 nativeShare.addEventListener("click", shareStation);
 copy.addEventListener("click", copyLink);
 testLink.addEventListener("click", () => {

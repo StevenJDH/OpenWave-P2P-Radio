@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseShareFragment } from "../assets/js/invitation.mjs";
+import { drawQrCode } from "../assets/js/qr-code.mjs";
 import { checkInvitation, shareLink } from "../assets/js/share-link.mjs";
 
 const landing = new URL("listen/", "https://example.org/OpenWave-P2P-Radio/");
@@ -20,6 +21,36 @@ test("uses the listener's default name when the optional field is blank", () => 
   const link = shareLink(landing, invitation, "  ");
   assert.equal(link, `${landing}#invite=${encodeURIComponent(invitation)}`);
   assert.equal(parseShareFragment(new URL(link).hash).name, "My OpenWave Station");
+});
+
+test("keeps a four-module white border and whole pixels for short and long QR links", t => {
+  for (const name of ["", "音".repeat(80)]) {
+    const fills = [];
+    const context = {
+      fillRect(x, y, width, height) {
+        fills.push({ color: this.fillStyle, x, y, width, height });
+      }
+    };
+    const canvas = { getContext: () => context, style: { setProperty: t.mock.fn() } };
+    drawQrCode(canvas, shareLink(landing, invitation, name));
+
+    assert.ok(canvas.width >= 1024);
+    assert.equal(canvas.height, canvas.width);
+    const [background, ...modules] = fills;
+    assert.deepEqual(background, { color: "#fff", x: 0, y: 0, width: canvas.width, height: canvas.height });
+    const cell = modules[0].width;
+    assert.ok(Number.isInteger(cell) && cell > 0);
+    const border = 4 * cell;
+    const last = canvas.width - border - cell;
+    assert.ok(modules.some(({ x, y }) => x === border && y === border));
+    for (const { color, x, y, width, height } of modules) {
+      assert.equal(color, "#000");
+      assert.equal(width, cell);
+      assert.equal(height, cell);
+      assert.ok(x % cell === 0 && x >= border && x <= last);
+      assert.ok(y % cell === 0 && y >= border && y <= last);
+    }
+  }
 });
 
 test("keeps local invitations usable and warns about reachability", async () => {

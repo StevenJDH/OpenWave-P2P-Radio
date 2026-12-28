@@ -99,6 +99,9 @@ p { line-height: 1.55; }
 .field-heading label, #validation { font-size: 15px; }
 .field-heading label { margin-right: auto; font-weight: 600; color: #f4f7ff; }
 .field-heading label span { color: #aebdd6; font-size: 13px; font-weight: 400; }
+.link-heading { flex-wrap: wrap; row-gap: 0; }
+.link-heading label { white-space: nowrap; }
+#copy-status:empty { display: none; }
 .home-card :is(input, textarea) {
   display: block;
   width: 100%;
@@ -143,6 +146,45 @@ p { line-height: 1.55; }
 .link-action:hover:enabled { background: #2c3d5d; }
 .link-action:disabled { opacity: 0.4; cursor: default; }
 
+html:has(#qr-dialog[open]) { overflow: hidden; }
+#qr-dialog:not([open]) { display: none; }
+#qr-dialog {
+  width: min(390px, 100vw - 28px);
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  border-color: #3a4b68;
+  box-shadow: 0 22px 84px #0008;
+  overscroll-behavior: contain;
+}
+
+#qr-dialog::backdrop { background: rgb(3 9 23 / 74%); backdrop-filter: blur(3px); }
+.qr-content { padding: clamp(18px, 5vw, 28px); }
+.qr-header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.qr-header div { flex: 1; min-width: 0; }
+#qr-title { margin: 0 0 3px; font-size: clamp(18px, 5vw, 22px); letter-spacing: -0.02em; }
+#qr-station { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+#qr-close { align-self: flex-start; margin: -4px -6px 0 0; }
+#qr-close:focus-visible { outline: 2px solid #c0caff; outline-offset: 1px; }
+#qr-image {
+  display: block;
+  margin: auto;
+  width: 100%;
+  /* Use whole CSS pixels per module where the browser supports rounding. */
+  max-width: max(var(--qr-grid), round(down, 100%, var(--qr-grid)));
+  height: auto;
+  border-radius: 12px;
+  image-rendering: pixelated;
+  background: white;
+}
+
+#qr-caption { color: #ced9ed; text-align: center; margin: 15px 0 0; }
+#qr-note:empty { display: none; }
+#qr-note { margin: 8px 0 0; color: #b6c6e2; }
+#qr-download { margin-top: 22px; min-height: 50px; font-size: 16px; }
+
 @media (max-width: 430px) {
   .card { padding: 23px 20px; }
   .station-heading { gap: 12px; }
@@ -151,4 +193,32 @@ p { line-height: 1.55; }
   .field-heading { gap: 4px; }
   .home-card textarea { font-size: 16px; }
   .primary-action { font-size: 16px; }
+}
+
+@media (max-width: 380px) {
+  #copy-status:not(:empty) { order: 1; flex: 1 0 100%; text-align: right; }
+  .qr-content { padding-inline: 15px; }
+  .qr-header { gap: 8px; }
+  .qr-header img { width: 34px; height: 34px; }
+  #qr-station, #qr-caption { font-size: 13px; }
+}
+
+@media (max-width: 309px) {
+  .link-heading label { flex-basis: 100%; }
+}
+
+@media (max-height: 520px) and (min-width: 620px) {
+  #qr-dialog { width: min(672px, 94vw); }
+  .qr-content {
+    display: grid;
+    grid-template-columns: min(68dvh, 268px) 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    gap: 10px 24px;
+    align-items: center;
+    padding: 20px;
+  }
+  .qr-header { margin: 0; align-self: end; }
+  #qr-image { grid-area: 1 / 1 / 5 / 2; }
+  #qr-caption, #qr-note { margin: 0; text-align: left; }
+  #qr-download { grid-area: 4 / 2; align-self: start; margin: 0; }
 }

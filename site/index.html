@@ -47,9 +47,19 @@ layout: null
           <label for="station-name">Station name <span>(optional)</span></label>
         </div>
         <input id="station-name" type="text" maxlength="80" placeholder="My OpenWave Station" autocomplete="off">
-        <div class="field-heading">
+        <div class="field-heading link-heading">
           <label for="share-link">Shareable link</label>
           <span id="copy-status" role="status"></span>
+          <button type="button" class="link-action" id="show-qr" aria-label="Show QR code" title="Show QR code"
+                  aria-controls="qr-dialog" aria-haspopup="dialog" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="6.5" height="6.5" rx=".7"/>
+              <rect x="14.5" y="3" width="6.5" height="6.5" rx=".7"/>
+              <rect x="3" y="14.5" width="6.5" height="6.5" rx=".7"/>
+              <path d="M13.5 17v-3.5H17 M20.8 12.5v4H17V20h-4 M20 20h1.7" stroke-width="2.3"/>
+            </svg>
+          </button>
           <button type="button" class="link-action" id="native-share" aria-label="Share station link"
                   title="Share station link" hidden disabled>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -83,5 +93,31 @@ layout: null
       <noscript><p>Enable JavaScript to create a shareable link for your station.</p></noscript>
     </section>
   </main>
+
+  <dialog id="qr-dialog" class="card" aria-labelledby="qr-title" aria-describedby="qr-station qr-caption qr-note">
+    <div class="qr-content">
+      <header class="qr-header">
+        <img alt="" src="assets/images/openwave-logo.png" width="44" height="44">
+        <div>
+          <h2 id="qr-title">Station QR code</h2>
+          <p id="qr-station" class="subtitle" dir="auto"></p>
+        </div>
+        <button id="qr-close" type="button" class="link-action" aria-label="Close" title="Close" autofocus>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </header>
+      <canvas id="qr-image" role="img" aria-label="QR code for the shareable station link"></canvas>
+      <p class="subtitle" id="qr-caption">Scan to open the station invitation.</p>
+      <p class="helper-text" id="qr-note"></p>
+      <a class="primary-action" id="qr-download" download="openwave-station-qr.png">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+        </svg>
+        Download PNG
+      </a>
+    </div>
+  </dialog>
 </body>
 </html>
