@@ -6,7 +6,13 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="{{ page.robots | default: 'index, follow' | escape }}">
-  {% include head-custom.html %}
+  {%- capture custom_head %}{% include head-custom.html %}{% endcapture %}
+  {%- assign newline = '%0A' | url_decode %}
+  {%- assign head_lines = custom_head | strip | split: newline %}
+  {%- for line in head_lines %}
+    {{- line | prepend: '  ' | rstrip | prepend: newline }}
+  {%- endfor %}
+
   <link rel="icon" href="{{ '/assets/icons/favicon.ico' | relative_url }}">
   {%- assign icon_sizes = '16,32,192,512' | split: ',' %}
   {%- for size in icon_sizes %}

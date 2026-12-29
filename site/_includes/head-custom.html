@@ -1,9 +1,9 @@
 <title>{{ page.title | default: site.title | escape }}</title>
 <meta name="keywords" content="{{ site.title | escape }}, {{ site.application_name | escape }}, broadcasting, decentralized, p2p, radio, streaming, station invitations, shareable links, QR codes">
 <meta name="theme-color" content="{{ site.theme_color | escape }}">
-{% if page.image.path -%}
+{%- if page.image.path %}
 <meta itemprop="image" content="{{ page.image.path | absolute_url | escape }}">
-{% endif -%}
+{%- endif %}
 
 <!-- Mobile and Apple web apps -->
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <meta name="msapplication-config" content="{{ '/assets/icons/browserconfig.xml' | relative_url }}">
 
 {% capture seo_tags %}{% seo title=false %}{% endcapture -%}
-{{ seo_tags }}
+{{ seo_tags | strip }}
 
 {% if site.url -%}
 <meta name="twitter:domain" content="{{ site.url | split: '://' | last | escape }}">
