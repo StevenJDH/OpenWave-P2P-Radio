@@ -24,14 +24,19 @@ FROM ruby:3.4-alpine
 WORKDIR /srv/jekyll
 COPY Gemfile ./
 
-# Compile native gems and remove the build tools in the same layer.
+# Compile native gems, remove the build tools, and give Jekyll write access to _site.
 RUN apk add --no-cache libstdc++ \
     && apk add --no-cache --virtual .build-deps g++ make openssl-dev \
     && gem install bundler \
     && bundle install \
     && apk del .build-deps \
     && rm -rf "$GEM_HOME/cache" \
-    && bundle exec jekyll --version
+    && addgroup -S jekyll \
+    && adduser -S -G jekyll jekyll \
+    && install -d -o jekyll -g jekyll _site
+
+USER jekyll:jekyll
+RUN bundle exec jekyll --version
 
 # The site mount has no .git directory. Let the service worker use site.time.
 ENV JEKYLL_BUILD_REVISION=""
