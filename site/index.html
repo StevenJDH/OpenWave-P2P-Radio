@@ -6,7 +6,7 @@ script: /assets/js/home.mjs
     <section class="card home-card" aria-labelledby="page-title">
       <header class="station-heading">
         <a class="repository-link" href="{{ site.github.repository_url | escape }}">
-          <img class="station-logo" alt="{{ site.title | escape }} GitHub repository"
+          <img class="station-logo" alt="{{ site.application_name | escape }} GitHub repository"
                src="{{ '/assets/images/openwave-logo.png' | relative_url }}" width="68" height="68">
         </a>
         <div class="station-info">
@@ -17,7 +17,7 @@ script: /assets/js/home.mjs
       <section id="share" aria-labelledby="share-title" hidden>
         <h2 id="share-title">Share a station</h2>
         <p class="subtitle">Paste an invitation to create a shareable link that also works in Markdown.
-          The link opens a page with options to launch or <a href="{{ site.github.releases_url | escape }}">download</a> the {{ site.title | escape }} desktop application.</p>
+          The link opens a page with options to launch or <a href="{{ site.github.releases_url | escape }}">download</a> the {{ site.application_name | escape }} desktop application.</p>
         <div class="field-heading">
           <label for="invitation">Invitation URL</label>
           <span id="validation" role="status"></span>

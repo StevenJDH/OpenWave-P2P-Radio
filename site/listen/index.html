@@ -1,6 +1,5 @@
 ---
 layout: default
-title: Listen with OpenWave P2P Radio
 description: Launch or download the OpenWave P2P Radio desktop application to listen to this station.
 robots: noindex, follow
 script: /assets/js/listen.mjs
@@ -8,11 +7,11 @@ script: /assets/js/listen.mjs
   <main class="page">
     <section class="card station-card" aria-labelledby="station-name">
       <div class="station-heading">
-        <img class="station-logo" alt="{{ site.title | escape }} logo"
+        <img class="station-logo" alt="{{ site.application_name | escape }} logo"
              src="{{ '/assets/images/openwave-logo.png' | relative_url }}" width="64" height="64">
         <div class="station-info">
           <h1 id="station-name">My OpenWave Station</h1>
-          <p class="subtitle">Listen through the {{ site.title | escape }} desktop application</p>
+          <p class="subtitle">Listen through the {{ site.application_name | escape }} desktop application</p>
         </div>
       </div>
       <a class="primary-action" id="open-application" hidden>

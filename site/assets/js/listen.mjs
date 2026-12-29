@@ -1,5 +1,6 @@
 import { parseShareFragment } from "./invitation.mjs";
 
+const siteTitle = document.title;
 const openLink = document.getElementById("open-application");
 const stationName = document.getElementById("station-name");
 const status = document.getElementById("launch-status");
@@ -8,6 +9,7 @@ let lastAttemptedInvitation = null;
 function showInvitation() {
   const share = parseShareFragment(window.location.hash);
   if (share === null) {
+    document.title = siteTitle;
     stationName.textContent = "Station invitation unavailable";
     openLink.hidden = true;
     openLink.removeAttribute("href");
@@ -16,7 +18,7 @@ function showInvitation() {
   }
 
   stationName.textContent = share.name;
-  document.title = `Listen to ${share.name} | OpenWave P2P Radio`;
+  document.title = `Listen to ${share.name} | ${siteTitle}`;
   openLink.href = share.invitation;
   openLink.hidden = false;
   status.textContent = "If the application did not open, select the button above. Your browser may ask for permission.";

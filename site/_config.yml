@@ -1,5 +1,6 @@
-title: OpenWave P2P Radio
+title: OpenWave Link Gateway
 shortname: OpenWave Links
+application_name: OpenWave P2P Radio
 repository: StevenJDH/OpenWave-P2P-Radio
 theme_color: "#090f1e"
 description: Create a shareable link from a station invitation that opens a page with options to launch or download the OpenWave P2P Radio desktop application.
