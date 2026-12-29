@@ -1,7 +1,18 @@
 ---
 layout: null
 ---
-// GitHub Pages projects share an origin. Only retire this project's cache versions.
+/**
+ * A2HS Service Worker for a GitHub Pages Site
+ *
+ * Features:
+ * - Pre-caches core assets listed in ASSETS during install to guarantee offline availability.
+ * - Runtime caching restricted to predefined public URLs, excluding invitations and station names.
+ * - Implements Stale-While-Revalidate pattern: serves cached responses immediately, and updates cache in background.
+ * - Eager update strategy: skipWaiting() + clients.claim() ensures new SW activates and controls pages immediately.
+ * - Automatically removes old project-specific caches during activation, keeping only the current CACHE version.
+ * - Handles fetch safely: clones responses before caching, ignores non-HTTP(S) requests, provides offline fallback.
+ */
+ 
 const CACHE_PREFIX = "openwave-p2p-radio:";
 const REVISION = {{ site.github.build_revision | default: site.time | jsonify }};
 const CACHE = `${CACHE_PREFIX}${REVISION}`;
