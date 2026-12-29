@@ -1,5 +1,6 @@
 title: OpenWave P2P Radio
 shortname: OpenWave Gateway
+repository: StevenJDH/OpenWave-P2P-Radio
 description: Create a shareable link from a station invitation that opens a page with options to launch or download the OpenWave P2P Radio desktop application.
 tagline: Broadcast openly. Listen together. Powered by peers.
 

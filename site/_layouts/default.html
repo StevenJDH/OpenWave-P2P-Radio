@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090f1e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="{{ page.robots | default: 'index, follow' | escape }}">
+  {% include head-custom.html %}
+  <link rel="icon" href="{{ '/assets/icons/favicon.ico' | relative_url }}">
+  {%- assign icon_sizes = '16,32,192,512' | split: ',' %}
+  {%- for size in icon_sizes %}
+  <link rel="icon" type="image/png" sizes="{{ size }}x{{ size }}" href="{{ '/assets/icons' | relative_url }}/favicon-{{ size }}.png">
+  {%- endfor %}
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ '/assets/icons/favicon-180.png' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+  {%- if page.script %}
+  <script type="module" src="{{ page.script | relative_url | escape }}"></script>
+  {%- endif %}
+</head>
+<body>
+{{ content }}
+</body>
+</html>

@@ -1,41 +1,23 @@
 ---
-layout: null
+layout: default
+script: /assets/js/home.mjs
 ---
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#090f1e">
-  <meta name="referrer" content="no-referrer">
-  <meta name="robots" content="index, follow">
-  {% include head-custom.html %}
-  <link rel="icon" href="assets/icons/favicon.ico">
-  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/favicon-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/favicon-512.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/favicon-180.png">
-  <link rel="stylesheet" href="assets/css/site.css">
-  <script type="module" src="assets/js/home.mjs"></script>
-</head>
-<body>
   <main class="page">
     <section class="card home-card" aria-labelledby="page-title">
       <header class="station-heading">
-        <a class="repository-link" href="https://github.com/StevenJDH/OpenWave-P2P-Radio">
-          <img class="station-logo" src="assets/images/openwave-logo.png" alt="OpenWave P2P Radio GitHub repository" width="68" height="68">
+        <a class="repository-link" href="{{ site.github.repository_url | escape }}">
+          <img class="station-logo" alt="{{ site.title | escape }} GitHub repository"
+               src="{{ '/assets/images/openwave-logo.png' | relative_url }}" width="68" height="68">
         </a>
         <div class="station-info">
-          <h1 id="page-title">OpenWave P2P Radio</h1>
-          <p class="subtitle">Broadcast openly. Listen together. Powered by peers.</p>
+          <h1 id="page-title">{{ site.title | escape }}</h1>
+          <p class="subtitle">{{ site.tagline | escape }}</p>
         </div>
       </header>
       <section id="share" aria-labelledby="share-title" hidden>
         <h2 id="share-title">Share a station</h2>
         <p class="subtitle">Paste an invitation to create a shareable link that also works in Markdown.
-          The link opens a page with options to launch or download the OpenWave P2P Radio desktop application.</p>
+          The link opens a page with options to launch or download the {{ site.title | escape }} desktop application.</p>
         <div class="field-heading">
           <label for="invitation">Invitation URL</label>
           <span id="validation" role="status"></span>
@@ -97,7 +79,7 @@ layout: null
   <dialog id="qr-dialog" class="card" aria-labelledby="qr-title" aria-describedby="qr-station qr-caption qr-note">
     <div class="qr-content">
       <header class="qr-header">
-        <img alt="" src="assets/images/openwave-logo.png" width="44" height="44">
+        <img alt="" src="{{ '/assets/images/openwave-logo.png' | relative_url }}" width="44" height="44">
         <div>
           <h2 id="qr-title">Station QR code</h2>
           <p id="qr-station" class="subtitle" dir="auto"></p>
@@ -119,5 +101,3 @@ layout: null
       </a>
     </div>
   </dialog>
-</body>
-</html>

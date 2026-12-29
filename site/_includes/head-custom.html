@@ -1,7 +1,11 @@
 <title>{{ page.title | default: site.title | escape }}</title>
-{% seo title=false %}
+{% capture seo_tags %}{% seo title=false %}{% endcapture -%}
+{{ seo_tags }}
 
-<!-- Twitter Card fields not supplied by jekyll-seo-tag -->
+{% if site.url -%}
 <meta name="twitter:domain" content="{{ site.url | split: '://' | last | escape }}">
 <meta name="twitter:url" content="{{ page.url | absolute_url | escape }}">
+{% endif -%}
+{% unless seo_tags contains 'name="twitter:description"' -%}
 <meta name="twitter:description" content="{{ page.description | default: site.description | escape }}">
+{% endunless -%}
