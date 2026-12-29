@@ -1,0 +1,3 @@
+# Only the Gemfile is needed at build time. Compose mounts the site at runtime.
+*
+!Gemfile

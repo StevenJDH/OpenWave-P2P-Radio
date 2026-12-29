@@ -43,4 +43,5 @@ exclude:
   - node_modules
   - vendor
   - .gitignore
+  - _local
   - _tests

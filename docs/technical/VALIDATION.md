@@ -63,7 +63,7 @@ cd site
 bundle exec jekyll serve
 ```
 
-Service worker registration is disabled on `localhost`, `127.0.0.1`, and `[::1]`. Use http://openwave.localhost:4000/ to test the worker locally. Visit the local `/listen/#invite=...` route with a fully encoded valid invitation and a registered desktop application. Check the manual launch fallback and Pages deployment separately in supported browsers.
+For a Docker Compose preview with live reload, run `make start-site` from the repository root and open http://localhost:4000/. Use `make start-site clean=1` to rebuild without cached layers, `make logs-site` to follow Jekyll logs, and `make stop-site` to stop the preview. The service worker registration is disabled on `localhost`, `127.0.0.1`, and `[::1]`. Use http://openwave.localhost:4000/ to test the worker locally. Visit the local `/listen/#invite=...` route with a fully encoded valid invitation and a registered desktop application. Check the manual launch fallback and Pages deployment separately in supported browsers.
 
 ## Audio and recording
 
