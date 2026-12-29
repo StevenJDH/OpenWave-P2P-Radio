@@ -1,8 +1,8 @@
 ---
 layout: null
 ---
-// GitHub Pages projects share an origin. Only retire versions owned by this scope.
-const CACHE_PREFIX = `openwave-p2p-radio:${self.registration.scope}:`;
+// GitHub Pages projects share an origin. Only retire this project's cache versions.
+const CACHE_PREFIX = "openwave-p2p-radio:";
 const REVISION = {{ site.github.build_revision | default: site.time | jsonify }};
 const CACHE = `${CACHE_PREFIX}${REVISION}`;
 
