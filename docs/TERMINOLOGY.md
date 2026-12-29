@@ -25,7 +25,8 @@ Use OpenWave P2P Radio for the overall project rather than shortening the projec
 | Peer | Network participant. An upstream peer supplies audio, and a downstream peer receives audio. Parent and child refer to the immediate upstream and downstream connections, respectively. |
 | Station | Logical broadcast identified by the Caster's station identity, independent of the number of relaying endpoints. |
 | Station invitation | Shareable connection information containing the station identity, public verification key, and an endpoint. |
-| Shareable link | A Markdown-compatible HTTPS wrapper for an `openwave://join/...` station invitation. It opens the [GitHub Pages gateway](OPENWAVE-P2P-RADIO.md#invitations-and-website-sharing), which offers options to launch or download the desktop application. |
+| Shareable link | A Markdown-compatible HTTPS wrapper for an `openwave://join/...` station invitation. It opens the [Link Gateway](OPENWAVE-P2P-RADIO.md#invitations-and-website-sharing), which offers options to launch or download the desktop application. |
+| Link Gateway | A tool that generates shareable links from station invitations and acts as a gateway for tuning in to the target station or downloading the OpenWave P2P Radio desktop application. The tool is also an installable PWA with Add to Home Screen (A2HS) support for offline use. |
 | LIVE | Broadcast sourced from a microphone. |
 | RECAST | Broadcast sourced from local audio files. |
 

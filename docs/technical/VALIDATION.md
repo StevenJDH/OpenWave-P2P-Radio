@@ -52,17 +52,18 @@ Open `coverage.cobertura.xml` at the path shown in the test output. Multiply the
 | Identity persistence | Restart Desktop, Caster, and Relay. Keys persist independently. Regeneration changes only the selected station identity and invalidates earlier invitations. Simulate failed writes and stale temporary files without overwriting committed files. |
 | Capacity and numeric controls | Test default/invalid/minimum/maximum values, zero recommendations, reverse-uplink reservation, and aggregate calculations against the [Capacity Examples](../CAPACITY-ESTIMATOR.md). Applying changes only the next session's peer limit. Numeric wheel input scrolls the page without changing values. |
 | URL handler | Register, select default where required, open valid and malformed invitations from browser/OS with no instance, idle Tuner, active Tuner, and active Caster. Test Cancel, Current, and New, explicit new instance, and unregistration. Move the application, check that an outdated OpenWave registration offers `Update URL handler`, then open an invitation from the new location. Verify that a current registration, a different default application and unverified entries are preserved. Repeat on each OS using release packages. |
-| Station sharing | Check all Markdown/HTML styles, previews, copy output, and the gateway's decoded invitation. Change the advertised endpoint and confirm new snippets change without altering previously posted links. |
+| Station sharing | Check all Markdown/HTML styles, previews, copy output, and the Link Gateway's decoded invitation. Change the advertised endpoint and confirm new snippets change without altering previously posted links. |
 | Status panel and scrolling | At minimum and maximized sizes, check scrollable diagnostics, more-content indicator, and fixed Stop control. Test keyboard, ordinary wheel, touchpad reversals, boundary gestures, scrollbar track/drag, nested lists, license text, and share textboxes. Windows filters must not duplicate events, and Linux/macOS must retain native scrolling. |
 
-Run the pure scrolling-policy tests under `src/OpenWave.Tests/Desktop/Workarounds` and repeat hardware checks outside the debugger after Avalonia upgrades. Verify the gateway parser and local hosting independently:
+Run the pure scrolling-policy tests under `src/OpenWave.Tests/Desktop/Workarounds` and repeat hardware checks outside the debugger after Avalonia upgrades. Verify the Link Gateway's parser and local hosting independently:
 
 ```bash
 node --test site/_tests
-python -m http.server 8000 --directory site
+cd site
+bundle exec jekyll serve
 ```
 
-Visit the local `/listen/#invite=...` route with a fully encoded valid invitation and a registered desktop application. Check the manual launch fallback and Pages deployment separately in supported browsers.
+Service worker registration is disabled on `localhost`, `127.0.0.1`, and `[::1]`. Use http://openwave.localhost:4000/ to test the worker locally. Visit the local `/listen/#invite=...` route with a fully encoded valid invitation and a registered desktop application. Check the manual launch fallback and Pages deployment separately in supported browsers.
 
 ## Audio and recording
 
