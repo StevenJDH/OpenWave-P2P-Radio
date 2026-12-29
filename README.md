@@ -61,22 +61,22 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
 <table>
   <tr>
     <td align="center">
-      <a href="screenshots/openwave-station-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-station-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-station-windows.png" width="260" alt="Manage Station"/>
       </a><br>
       <b>Manage Station</b><br>
       Configure the station.
     </td>
     <td align="center">
-      <a href="screenshots/openwave-caster-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-caster-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-caster-windows.png" width="260" alt="OpenWave Caster"/>
       </a><br>
       <b>OpenWave Caster</b><br>
       Live or recast.
     </td>
     <td align="center">
-      <a href="screenshots/openwave-tuner-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
-        <img src="screenshots/openwave-tuner-windows.png?raw=1" width="260" alt="OpenWave Tuner"/>
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-tuner-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
+        <img src="screenshots/openwave-tuner-windows.png" width="260" alt="OpenWave Tuner"/>
       </a><br>
       <b>OpenWave Tuner</b><br>
       Listen and relay.
@@ -84,21 +84,21 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
   </tr>
   <tr>
     <td align="center">
-      <a href="screenshots/openwave-discover-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-discover-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-discover-windows.png" width="260" alt="Discover Stations"/>
       </a><br>
       <b>Discover Stations</b><br>
       Nearby or online.
     </td>
     <td align="center">
-      <a href="screenshots/openwave-favorites-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-favorites-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-favorites-windows.png" width="260" alt="Favorites Stations"/>
       </a><br>
       <b>Favorites Stations</b><br>
       Quickly access broadcasts.
     </td>
     <td align="center">
-      <a href="screenshots/openwave-settings-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-settings-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-settings-windows.png" width="260" alt="Url Handler"/>
       </a><br>
       <b>Url Handler</b><br>
@@ -107,7 +107,7 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
   </tr>
   <tr>
     <td align="center">
-      <a href="screenshots/openwave-discovery-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-discovery-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/openwave-discovery-windows.png" width="260" alt="Station Directory"/>
       </a><br>
       <b>Station Directory</b><br>
