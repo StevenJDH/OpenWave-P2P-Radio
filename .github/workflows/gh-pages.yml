@@ -7,6 +7,7 @@ on:
     paths:
       - 'site/**'
       - '!site/.gitignore'
+      - '!site/_local/**'
       - '.github/workflows/gh-pages.yml'
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - 'site/**'
       - '!site/.gitignore'
+      - '!site/_local/**'
       - '.github/workflows/gh-pages.yml'
   workflow_dispatch:
     inputs:

@@ -8,6 +8,7 @@ on:
     - '**/*.md'
     - '**/*.png'
     - 'site/**'
+    - '.github/workflows/gh-pages.yml'
   pull_request:
     branches:
     - main
@@ -15,6 +16,7 @@ on:
     - '**/*.md'
     - '**/*.png'
     - 'site/**'
+    - '.github/workflows/gh-pages.yml'
     types: [opened, synchronize, reopened] # https://docs.github.com/en/free-pro-team@latest/actions/reference/events-that-trigger-workflows#pull_request
   workflow_dispatch:
     inputs:

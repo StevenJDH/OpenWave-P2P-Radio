@@ -168,16 +168,30 @@ html:has(#qr-dialog[open]) { overflow: hidden; }
 #qr-station { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 #qr-close { align-self: flex-start; margin: -4px -6px 0 0; }
 #qr-close:focus-visible { outline: 2px solid #c0caff; outline-offset: 1px; }
-#qr-image {
-  display: block;
+#qr-preview {
+  position: relative;
   margin: auto;
   width: 100%;
   /* Use whole CSS pixels per module where the browser supports rounding. */
   max-width: max(var(--qr-grid), round(down, 100%, var(--qr-grid)));
+}
+
+#qr-image {
+  display: block;
+  width: 100%;
   height: auto;
   border-radius: 12px;
   image-rendering: pixelated;
   background: white;
+}
+
+/* Cover the canvas logo so its pixelated edges cannot show through the transparent PNG. */
+#qr-logo {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: white;
+  pointer-events: none;
 }
 
 #qr-caption { color: #ced9ed; text-align: center; margin: 15px 0 0; }
@@ -218,7 +232,7 @@ html:has(#qr-dialog[open]) { overflow: hidden; }
     padding: 20px;
   }
   .qr-header { margin: 0; align-self: end; }
-  #qr-image { grid-area: 1 / 1 / 5 / 2; }
+  #qr-preview { grid-area: 1 / 1 / 5 / 2; }
   #qr-caption, #qr-note { margin: 0; text-align: left; }
   #qr-download { grid-area: 4 / 2; align-self: start; margin: 0; }
 }

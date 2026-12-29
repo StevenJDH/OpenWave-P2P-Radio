@@ -90,7 +90,10 @@ script: /assets/js/home.mjs
           </svg>
         </button>
       </header>
-      <canvas id="qr-image" role="img" aria-label="QR code for the shareable station link"></canvas>
+      <div id="qr-preview">
+        <canvas id="qr-image" role="img" aria-label="QR code for the shareable station link"></canvas>
+        <img id="qr-logo" alt="" src="{{ '/assets/images/openwave-logo.png' | relative_url }}" hidden>
+      </div>
       <p class="subtitle" id="qr-caption">Scan to open the station invitation.</p>
       <p class="helper-text" id="qr-note"></p>
       <a class="primary-action" id="qr-download" download="openwave-station-qr.png">

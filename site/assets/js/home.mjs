@@ -6,7 +6,9 @@ const stationName = document.getElementById("station-name");
 const output = document.getElementById("share-link");
 const qrButton = document.getElementById("show-qr");
 const qrDialog = document.getElementById("qr-dialog");
+const qrPreview = document.getElementById("qr-preview");
 const qrImage = document.getElementById("qr-image");
+const qrLogo = document.getElementById("qr-logo");
 const qrDownload = document.getElementById("qr-download");
 const nativeShare = document.getElementById("native-share");
 const copy = document.getElementById("copy");
@@ -57,17 +59,34 @@ async function updateInvitation() {
   updateLink();
 }
 
+async function getQrLogo() {
+  if (!qrLogo) return null;
+
+  try {
+    await qrLogo.decode();
+    return qrLogo;
+  } catch {
+    // Keep the unbranded code available if the image cannot be loaded.
+    return null;
+  }
+}
+
 async function showQrCode() {
   const url = output.value;
   if (!url || qrDialog.open) return;
 
   clearLinkFeedback();
   try {
-    const { drawQrCode } = await import("./qr-code.mjs");
-    // The invitation or station name may have changed while the module loaded.
+    const [{ drawQrCode }, logo] = await Promise.all([import("./qr-code.mjs"), getQrLogo()]);
+    // The invitation or station name may have changed while the module and logo loaded.
     if (url !== output.value || qrDialog.open) return;
 
-    drawQrCode(qrImage, url);
+    const { grid, logoSize } = drawQrCode(qrImage, url, logo);
+    qrPreview.style.setProperty("--qr-grid", `${grid}px`);
+    if (qrLogo) {
+      qrLogo.hidden = logoSize === 0;
+      qrLogo.style.width = `${100 * logoSize / qrImage.width}%`;
+    }
     qrDownload.href = qrImage.toDataURL("image/png");
     document.getElementById("qr-station").textContent = stationName.value.trim() || stationName.placeholder;
     document.getElementById("qr-note").textContent = networkNote.textContent;

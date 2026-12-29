@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseShareFragment } from "../assets/js/invitation.mjs";
+import { generate, correction } from "../assets/js/lib/lean-qr.min.mjs";
 import { drawQrCode } from "../assets/js/qr-code.mjs";
 import { checkInvitation, shareLink } from "../assets/js/share-link.mjs";
 
@@ -23,16 +24,22 @@ test("uses the listener's default name when the optional field is blank", () => 
   assert.equal(parseShareFragment(new URL(link).hash).name, "My OpenWave Station");
 });
 
+function renderQrCode(t, link, logo) {
+  const fills = [];
+  const context = {
+    fillRect(x, y, width, height) {
+      fills.push({ color: this.fillStyle, x, y, width, height });
+    },
+    drawImage: t.mock.fn()
+  };
+  const canvas = { getContext: () => context };
+  const preview = drawQrCode(canvas, link, logo);
+  return { canvas, fills, images: context.drawImage.mock.calls, preview };
+}
+
 test("keeps a four-module white border and whole pixels for short and long QR links", t => {
   for (const name of ["", "音".repeat(80)]) {
-    const fills = [];
-    const context = {
-      fillRect(x, y, width, height) {
-        fills.push({ color: this.fillStyle, x, y, width, height });
-      }
-    };
-    const canvas = { getContext: () => context, style: { setProperty: t.mock.fn() } };
-    drawQrCode(canvas, shareLink(landing, invitation, name));
+    const { canvas, fills, preview } = renderQrCode(t, shareLink(landing, invitation, name));
 
     assert.ok(canvas.width >= 1024);
     assert.equal(canvas.height, canvas.width);
@@ -40,6 +47,7 @@ test("keeps a four-module white border and whole pixels for short and long QR li
     assert.deepEqual(background, { color: "#fff", x: 0, y: 0, width: canvas.width, height: canvas.height });
     const cell = modules[0].width;
     assert.ok(Number.isInteger(cell) && cell > 0);
+    assert.deepEqual(preview, { grid: canvas.width / cell, logoSize: 0 });
     const border = 4 * cell;
     const last = canvas.width - border - cell;
     assert.ok(modules.some(({ x, y }) => x === border && y === border));
@@ -51,6 +59,38 @@ test("keeps a four-module white border and whole pixels for short and long QR li
       assert.ok(y % cell === 0 && y >= border && y <= last);
     }
   }
+});
+
+test("centers the logo on a module-aligned white backing at high error correction", t => {
+  const link = shareLink(landing, invitation, "Jazz & Blues");
+  const logo = {};
+  const { canvas, fills, images, preview } = renderQrCode(t, link, logo);
+  const modules = generate(link, { minCorrectionLevel: correction.H }).size;
+  const cell = fills[1].width;
+  assert.equal(canvas.width, (modules + 8) * cell);
+
+  const { color, x, y, width, height } = fills.at(-1);
+  assert.equal(color, "#fff");
+  assert.equal(x, y);
+  assert.equal(x % cell, 0);
+  assert.equal(width, height);
+  assert.equal(2 * x + width, canvas.width);
+  const maxWidth = modules * cell * 0.20;
+  assert.ok(width <= maxWidth && width + 2 * cell > maxWidth);
+  assert.equal(images.length, 1);
+  assert.deepEqual(images[0].arguments, [logo, x + cell, y + cell, width - 2 * cell, height - 2 * cell]);
+  assert.deepEqual(preview, { grid: modules + 8, logoSize: width - 2 * cell });
+});
+
+test("preserves the full unbranded QR code when a link exceeds level H capacity", t => {
+  const host = `${"音".repeat(50)}.${"音".repeat(50)}.example`;
+  const link = shareLink(landing, invitation.replace("radio.example", host), "音".repeat(80));
+  const plain = renderQrCode(t, link);
+  const fallback = renderQrCode(t, link, {});
+  assert.equal(fallback.images.length, 0);
+  assert.deepEqual(fallback.preview, plain.preview);
+  assert.equal(fallback.canvas.width, plain.canvas.width);
+  assert.deepEqual(fallback.fills, plain.fills);
 });
 
 test("keeps local invitations usable and warns about reachability", async () => {
