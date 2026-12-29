@@ -17,7 +17,7 @@ script: /assets/js/home.mjs
       <section id="share" aria-labelledby="share-title" hidden>
         <h2 id="share-title">Share a station</h2>
         <p class="subtitle">Paste an invitation to create a shareable link that also works in Markdown.
-          The link opens a page with options to launch or download the {{ site.title | escape }} desktop application.</p>
+          The link opens a page with options to launch or <a href="{{ site.github.releases_url | escape }}">download</a> the {{ site.title | escape }} desktop application.</p>
         <div class="field-heading">
           <label for="invitation">Invitation URL</label>
           <span id="validation" role="status"></span>

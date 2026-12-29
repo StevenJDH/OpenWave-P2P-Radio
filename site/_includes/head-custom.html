@@ -1,4 +1,17 @@
 <title>{{ page.title | default: site.title | escape }}</title>
+<meta name="keywords" content="{{ site.title | escape }}, broadcasting, decentralized, p2p, radio, streaming, station invitations, shareable links, QR codes">
+<meta name="theme-color" content="{{ site.theme_color | escape }}">
+
+<!-- Mobile and Apple web apps -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ site.shortname | default: site.title | escape }}">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<!-- PWA manifest and Windows tiles -->
+<link rel="manifest" href="{{ '/assets/icons/site.webmanifest' | relative_url }}">
+<meta name="msapplication-config" content="{{ '/assets/icons/browserconfig.xml' | relative_url }}">
+
 {% capture seo_tags %}{% seo title=false %}{% endcapture -%}
 {{ seo_tags }}
 

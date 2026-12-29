@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#090f1e">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="{{ page.robots | default: 'index, follow' | escape }}">
   {% include head-custom.html %}
@@ -18,6 +17,7 @@
   {%- if page.script %}
   <script type="module" src="{{ page.script | relative_url | escape }}"></script>
   {%- endif %}
+  <script type="module" src="{{ '/assets/js/sw-register.mjs' | relative_url }}"></script>
 </head>
 <body>
 {{ content }}

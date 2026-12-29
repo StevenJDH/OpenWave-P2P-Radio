@@ -75,8 +75,8 @@ p { line-height: 1.55; }
 
 .helper-text { margin: 14px 0 0; color: #aebdd6; font-size: 13px; text-align: center; }
 .download-prompt { margin: 18px 0 0; color: #ccd5e4; text-align: center; font-size: 14px; }
-.download-prompt a { color: #c1ccff; text-underline-offset: 3px; }
-.download-prompt a:hover { color: #ffffff; }
+:is(.download-prompt, .subtitle) a { color: #c1ccff; text-underline-offset: 3px; }
+:is(.download-prompt, .subtitle) a:hover { color: #ffffff; }
 .page-note { width: min(100%, 540px); color: #97a8c4; font-size: 13px; text-align: center; margin: 0; }
 
 .home-card { min-width: 0; }
