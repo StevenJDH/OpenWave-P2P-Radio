@@ -24,7 +24,7 @@ async function matchesStation(id, publicKey) {
 
 export async function checkInvitation(invitation) {
   if (!/^openwave:\/\/join\//i.test(invitation)) {
-    return { error: "Paste an OpenWave invitation starting with openwave://join/." };
+    return { error: "Paste a station invitation starting with openwave://join/." };
   }
   if (invitation.length > 4096 || /[\s#\p{Cs}]/u.test(invitation) ||
       !parseShareFragment(`#invite=${encodeURIComponent(invitation)}`)) {
