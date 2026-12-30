@@ -120,6 +120,7 @@ async function showQrCode() {
       qrLogo.style.width = `${100 * logoSize / qrImage.width}%`;
     }
     qrDownload.href = qrImage.toDataURL("image/png");
+    qrDownload.download = "openwave-station-qr.png";
     document.getElementById("qr-station").textContent = stationName.value.trim() || stationName.placeholder;
     document.getElementById("qr-note").textContent = networkNote.textContent;
     qrDialog.showModal();
@@ -178,6 +179,7 @@ qrDialog.addEventListener("click", event => {
 });
 qrDialog.addEventListener("close", () => {
   if (qrDialog.open) return;
+  qrDownload.removeAttribute("download");
   qrDownload.removeAttribute("href");
   qrImage.width = 0;
 });
