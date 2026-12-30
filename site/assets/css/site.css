@@ -143,8 +143,8 @@ p { line-height: 1.55; }
   cursor: pointer;
 }
 
-.link-action:hover:enabled { background: #2c3d5d; }
-.link-action:disabled { opacity: 0.4; cursor: default; }
+.link-action:hover:enabled:not([aria-disabled="true"]) { background: #2c3d5d; }
+.link-action:disabled, .link-action[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 
 html:has(#qr-dialog[open]) { overflow: hidden; }
 #qr-dialog:not([open]) { display: none; }

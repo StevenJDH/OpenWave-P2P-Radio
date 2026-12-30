@@ -61,15 +61,19 @@ async function updateInvitation() {
 }
 
 async function pasteInvitation() {
+  if (paste.ariaDisabled === "true") return;
+
   const previous = invitation.value;
-  paste.disabled = true;
+  paste.ariaDisabled = "true";
   let text;
   try {
     text = (await navigator.clipboard.readText()).trim();
-  } catch {
+  } catch (failure) {
+    // Dismissing the browser's Paste prompt can look like a permission denial.
+    if (failure?.name === "NotAllowedError" || failure?.name === "AbortError") return;
     text = null;
   } finally {
-    paste.disabled = false;
+    paste.ariaDisabled = "false";
   }
 
   // Keep any edits made while the browser requested clipboard access.
