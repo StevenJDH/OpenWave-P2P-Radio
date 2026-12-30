@@ -2,6 +2,7 @@ import { checkInvitation, shareLink } from "./share-link.mjs";
 
 const landingPage = new URL("listen/", document.baseURI);
 const invitation = document.getElementById("invitation");
+const paste = document.getElementById("paste");
 const stationName = document.getElementById("station-name");
 const output = document.getElementById("share-link");
 const qrButton = document.getElementById("show-qr");
@@ -57,6 +58,33 @@ async function updateInvitation() {
   validation.textContent = "Valid invitation";
   networkNote.textContent = result.note;
   updateLink();
+}
+
+async function pasteInvitation() {
+  const previous = invitation.value;
+  paste.disabled = true;
+  let text;
+  try {
+    text = (await navigator.clipboard.readText()).trim();
+  } catch {
+    text = null;
+  } finally {
+    paste.disabled = false;
+  }
+
+  // Keep any edits made while the browser requested clipboard access.
+  if (invitation.value !== previous) return;
+  if (!text) {
+    invitation.focus();
+    invitation.select();
+    error.textContent = text === null
+      ? "Clipboard access unavailable. Paste the invitation manually."
+      : "The clipboard contains no text. Paste the invitation manually.";
+    return;
+  }
+
+  invitation.value = text;
+  await updateInvitation();
 }
 
 async function getQrLogo() {
@@ -137,6 +165,7 @@ async function copyLink() {
 qrButton.hidden = typeof qrDialog.showModal !== "function";
 nativeShare.hidden = !window.isSecureContext || typeof navigator.share !== "function";
 invitation.addEventListener("input", updateInvitation);
+paste.addEventListener("click", pasteInvitation);
 stationName.addEventListener("input", updateLink);
 qrButton.addEventListener("click", showQrCode);
 document.getElementById("qr-close").addEventListener("click", () => qrDialog.close());
