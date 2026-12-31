@@ -5,13 +5,14 @@
 ![Maintenance](https://img.shields.io/badge/yes-4FCA21?label=maintained&style=flat)
 ![GitHub](https://img.shields.io/github/license/StevenJDH/OpenWave-P2P-Radio)
 
-OpenWave Link Gateway is a free and open-source tool for sharing [OpenWave P2P Radio](../README.md) stations. GitHub does not render `openwave://` station invitations as clickable links in Markdown, so the Link Gateway wraps each invitation in a standard HTTPS link. Websites can use the same shareable link without building a custom launch page. The Link Gateway attempts to open the desktop application and provides a download link even when no URL handler is registered. Direct `openwave://` links still work where supported but bypass the retry and download options.
+OpenWave Link Gateway is a free and open-source tool for sharing [OpenWave P2P Radio](../) stations. GitHub does not render `openwave://` station invitations as clickable links in Markdown, so the Link Gateway wraps each invitation in a standard HTTPS link. Websites can use the same shareable link without building a custom launch page. The Link Gateway attempts to open the desktop application and provides a download link even when no URL handler is registered. Direct `openwave://` links still work where supported but bypass the retry and download options.
 
 [![Buy me a coffee](https://img.shields.io/static/v1?label=Buy%20me%20a&message=coffee&color=important&style=flat&logo=buy-me-a-coffee&logoColor=white)](https://www.buymeacoffee.com/stevenjdh)
 
 ## Features
 
 * Automatic validation of station invitations and warnings for private addresses.
+* Station invitation protocol (`openwave://`) hand-off to system URL handler.
 * Native sharing in supported browsers and devices.
 * QR code generation with PNG downloads.
 * Installable Progressive Web App (PWA) with Add to Home Screen (A2HS) support for offline use.

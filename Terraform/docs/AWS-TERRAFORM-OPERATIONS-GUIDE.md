@@ -277,7 +277,7 @@ Important: Requesting `/` gives HTTP 404 because the Discovery API does not defi
 
 - In Discover, set the optional directory URL to `https://discovery.example.com` (or `http://127.0.0.1:5080` while using the SSH tunnel).
 - Click `Browse directory`.
-- To publish a broadcast, enable `Register broadcasts with directories` in Station, and configure the same registration URL.
+- To publish a broadcast, enable `Broadcasts` under `Register with directories` in Station and configure the same registration URL.
 
 The SSH tunnel carries directory HTTP traffic, not broadcast UDP traffic. Verify playback from a Tuner separately. See [OpenWave Discovery](../../docs/DISCOVERY.md) for the general directory documentation.
 

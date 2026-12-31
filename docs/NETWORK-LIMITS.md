@@ -42,7 +42,7 @@ The initial 100 Mbps is an example, not a measured connection speed. See [Capaci
 | Desktop Caster local UDP port | 43120 | Fixed | UDP port | Fixed Caster bind |
 | Tuner preferred local UDP port | 43122 | Fixed preference with automatic fallback | UDP port | Preferred relay bind or an OS-assigned port on bind conflict |
 | Headless Relay local UDP port | 43122 | 0–65535 | UDP port | `--port`, where 0 asks the OS to assign a port |
-| Advertised endpoint port | Local listening port | 1–65535 | port | Station or Tuner Relay Host in invitation link (`host[:port]`), or eligible public STUN mapping |
+| Advertised endpoint port | Local listening port | 1–65535 | port | `Host in invitation link` in Station or under `Relay options` in Tuner (`host[:port]`), or an eligible public STUN mapping |
 | LAN multicast port | 43121 | Fixed | UDP port | Multicast discovery |
 | LAN advertisement interval | 2 | Fixed | s | When advertisement is eligible |
 | LAN scan duration (Desktop) | 8 | Fixed | s | Discover / LAN scan |

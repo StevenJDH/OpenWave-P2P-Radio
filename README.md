@@ -32,6 +32,9 @@
     <img alt="SonarCloud Vulnerabilities" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=vulnerabilities" />
   </a>
   <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
+    <img alt="Coverage" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&metric=coverage" />
+  </a>
+  <a href="https://sonarcloud.io/summary/new_code?id=StevenJDH_OpenWave-P2P-Radio">
     <img alt="SonarCloud Lines of Code" src="https://sonarcloud.io/api/project_badges/measure?project=StevenJDH_OpenWave-P2P-Radio&amp;metric=ncloc" />
   </a>
   <img alt="Maintenance" src="https://img.shields.io/badge/yes-4FCA21?label=maintained&style=flat" />
@@ -114,6 +117,13 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
       Connect broadcasters worldwide.
     </td>
     <td align="center">
+      <a href="https://raw.githubusercontent.com/StevenJDH/OpenWave-P2P-Radio/main/screenshots/openwave-link-gateway-qr-code.png" title="Ctrl/Cmd + Click to open in a new tab.">
+        <img src="screenshots/openwave-link-gateway-qr-code.png" width="260" alt="Station Directory"/>
+      </a><br>
+      <b>Station Invitation</b><br>
+      Gateway wrapped hand-offs.
+    </td>
+    <td align="center">
       <a href="./screenshots/">More...</a>
     </td>
     <td align="center">
@@ -134,6 +144,7 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
 * Optional headless Relay for unattended peer distribution.
 * Support for adding stations to a favorites list and checking their status.
 * Optionally set the application as the default for `openwave://` invitation links.
+* Use the [Link Gateway](./docs/OPENWAVE-P2P-RADIO.md#invitations-and-website-sharing) to extend invitation link compatibility and features.
 * Generate shareable buttons and banners for Markdown pages and websites to tune into stations.
 * Audio recording, offline listening, and folder/M3U recasts with shuffle and repeat.
 * Custom audio-only [FFmpeg](src/OpenWave.NativeFFmpeg) builds optimized for size and bundled with application releases.

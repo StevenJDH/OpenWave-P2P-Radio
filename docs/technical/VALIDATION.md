@@ -31,13 +31,13 @@ Tests exercise policy and loopback behavior but do not replace hardware, public 
 
 ### Code coverage
 
-In Visual Studio, select `Test` > `Analyze Code Coverage for All Tests`. The tests run against the application assemblies, so the report groups coverage by project. Verify that Desktop (`openwave-p2p-radio.dll`) and Discovery (`openwave-discovery.dll`) appear in the results. The report should exclude `OpenWave.Tests.dll`.
+In Visual Studio, select `src/OpenWave.Tests/coverage.runsettings` under `Test` > `Configure Run Settings` > `Select Solution Wide runsettings File`, then select `Test` > `Analyze Code Coverage for All Tests`. The report groups coverage by project. The shared settings file excludes generated sources under `obj`, including COM interop and ASP.NET Core request delegates. Verify that Desktop (`openwave-p2p-radio.dll`) and Discovery (`openwave-discovery.dll`) appear in the results. The report should exclude `OpenWave.Tests.dll`.
 
 When [FFmpeg](../AUDIO-FILE-FORMATS.md#ffmpeg-runtime) is unavailable, the test runner skips recording and playback integration tests that require it. This can lower the test coverage. The Ubuntu coverage job installs FFmpeg if needed and sets `OPENWAVE_TEST_REQUIRE_FFMPEG=1` so a missing executable fails the job. To generate a comparable Cobertura report locally, make sure FFmpeg is available and run the following command from the repository root.
 
 ```bash
 dotnet tool install --global dotnet-coverage --version 18.12.0
-dotnet-coverage collect "dotnet test" -f cobertura -o coverage.cobertura.xml
+dotnet-coverage collect "dotnet test" --settings src/OpenWave.Tests/coverage.runsettings -f cobertura -o coverage.cobertura.xml
 ```
 
 Open `coverage.cobertura.xml` at the path shown in the test output. Multiply the `line-rate` value on the root `<coverage>` element by 100 to get the overall line coverage percentage.
@@ -46,7 +46,7 @@ Open `coverage.cobertura.xml` at the path shown in the test output. Multiply the
 
 | Scenario | Expected result |
 |---|---|
-| LIVE and RECAST navigation | Station remains available for sharing and registration. The active role remains selected, and disabled navigation is visually distinct. Stop restores idle controls. |
+| LIVE and RECAST navigation | The Station workspace remains available for sharing and registration. The active role remains selected, and disabled navigation is visually distinct. Stop restores idle controls. |
 | Microphone selection | Refresh and choose input while idle or recasting, then switch to LIVE. A pending refresh must not overwrite the selection after transition. LIVE locks input selection. |
 | Window and preferences | Normal/maximized state, separate role preferences, recording quality, and visualization persist. Closing minimized retains the previous normal/maximized state. Invalid settings back up before replacement, while unreadable settings remain protected. |
 | Identity persistence | Restart Desktop, Caster, and Relay. Keys persist independently. Regeneration changes only the selected station identity and invalidates earlier invitations. Simulate failed writes and stale temporary files without overwriting committed files. |
