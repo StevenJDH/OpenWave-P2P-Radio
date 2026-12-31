@@ -78,10 +78,7 @@ public sealed class RadioNodeBoundaryTests
             calls++;
             stop.Cancel();
 
-            if (disposed)
-            {
-                throw new ObjectDisposedException(nameof(UdpClient));
-            }
+            ObjectDisposedException.ThrowIf(disposed, typeof(UdpClient));
 
             throw new SocketException((int)SocketError.OperationAborted);
         }, TimeSpan.FromMilliseconds(10), error => Assert.Fail(error.Message), stop.Token);
