@@ -18,7 +18,7 @@ name: openwave-p2p-radio-testing
 
 services:
   discovery:
-    image: ghcr.io/stevenjdh/openwave-discovery:main
+    image: ghcr.io/stevenjdh/openwave-discovery:latest-preview
     pull_policy: always
     ports:
       - "127.0.0.1:5080:8080/tcp"
@@ -27,7 +27,7 @@ services:
   # REQUIRES a valid broadcaster invitation link to be configured below.
   relay:
     profiles: [relay]
-    image: ghcr.io/stevenjdh/openwave-relay:main
+    image: ghcr.io/stevenjdh/openwave-relay:latest-preview
     pull_policy: always
     ports:
       - "127.0.0.1:43122:43122/udp"
