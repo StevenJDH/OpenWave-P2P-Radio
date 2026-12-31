@@ -19,12 +19,17 @@
 using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenWave.Discovery;
 using OpenWave.Discovery.Infrastructure;
 using OpenWave.Discovery.Registration;
+using OpenWave.Discovery.Stations;
 using OpenWave.Network.Directory;
+using OpenWave.Network.Discovery;
+using OpenWave.Protocol.Identity;
 using Xunit;
+using static OpenWave.Tests.Discovery.DirectoryRegistrationSecurityTests;
 
 namespace OpenWave.Tests.Discovery;
 
@@ -78,6 +83,21 @@ internal sealed class LoopbackDirectory : IAsyncDisposable
 
             throw;
         }
+    }
+
+    // Seed signed listings directly so a paging test needs only the actual browse requests.
+    internal void RegisterCaster(StationIdentity station, string name, int port = 43120)
+    {
+        var directory = _app.Services.GetRequiredService<StationDirectory>();
+        var now = DateTimeOffset.UtcNow;
+        var owner = Owner(station, station, "caster");
+        var listing = new StationAnnouncement(station.StationId, name, "127.0.0.1", port, station.PublicKey, false, "caster")
+        {
+            Descriptor = StationDescriptor.Sign(station, name, 1)
+        };
+        var signed = DirectoryRegistrationSignatures.Sign(listing, owner, station, Challenge(directory, owner, now));
+
+        Assert.Equal(DirectoryRegistrationResult.Created, directory.Register(signed, out _, now));
     }
 
     public async ValueTask DisposeAsync()

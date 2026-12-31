@@ -23,6 +23,70 @@ namespace OpenWave.Tests.Persistence;
 
 public sealed class StationIdentityPersistenceTests
 {
+    [Theory]
+    [InlineData("11111111-1111-1111-1111-111111111111")]
+    [InlineData("00000000-0000-0000-0000-000000000000\nAQ==")]
+    [InlineData("11111111-1111-1111-1111-111111111111\nnot-base64")]
+    public void InvalidIdentityIsRejectedWithoutReplacingTheOriginalFile(string contents)
+    {
+        var folder = Directory.CreateTempSubdirectory("openwave-identity-");
+
+        try
+        {
+            string path = Path.Combine(folder.FullName, "station-identity.txt");
+            byte[] original = System.Text.Encoding.UTF8.GetBytes(contents);
+            File.WriteAllBytes(path, original);
+            var store = new StationIdentityStore(path);
+
+            Assert.Throws<InvalidDataException>(() => store.LoadOrCreate());
+            Assert.Equal(original, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IdentityStorageCreatesMissingDirectoriesAndPreservesExistingPermissions(bool existing)
+    {
+        var root = Directory.CreateTempSubdirectory("openwave-identity-");
+
+        try
+        {
+            string folder = Path.Combine(root.FullName, "profile");
+            string path = Path.Combine(folder, "station-identity.txt");
+            const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+            if (existing)
+            {
+                Directory.CreateDirectory(folder);
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(folder, ownerOnly | UnixFileMode.GroupExecute);
+                }
+            }
+
+            using var created = new StationIdentityStore(path).LoadOrCreate();
+            using var reopened = new StationIdentityStore(path).LoadOrCreate();
+
+            Assert.Equal(created.StationId, reopened.StationId);
+            Assert.Equal(created.PublicKey, reopened.PublicKey);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(existing ? ownerOnly | UnixFileMode.GroupExecute : ownerOnly, File.GetUnixFileMode(folder));
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void IdentityRemainsStableAfterReloadAndCanBeRegenerated()
     {

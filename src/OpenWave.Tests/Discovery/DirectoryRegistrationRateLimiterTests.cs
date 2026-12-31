@@ -27,6 +27,38 @@ namespace OpenWave.Tests.Discovery;
 
 public sealed class DirectoryRegistrationRateLimiterTests
 {
+    [Theory(DisableParallelization = true)]
+    [InlineData(null, 120)]
+    [InlineData("1", 1)]
+    [InlineData("1000000", 1000000)]
+    [InlineData("0", null)]
+    [InlineData("1000001", null)]
+    [InlineData("invalid", null)]
+    public void ClientRateLimitUsesTheDefaultAndRejectsInvalidOverrides(string? value, int? expected)
+    {
+        const string variable = "OPENWAVE_DISCOVERY_CLIENT_PER_MINUTE";
+        string? original = Environment.GetEnvironmentVariable(variable);
+
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, value);
+
+            if (expected is int limit)
+            {
+                Assert.Equal(limit, DirectoryLimits.FromEnvironment().ClientPerMinute);
+            }
+            else
+            {
+                var error = Assert.Throws<ArgumentException>(() => DirectoryLimits.FromEnvironment());
+                Assert.Contains(variable, error.Message, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, original);
+        }
+    }
+
     [Fact]
     public void NetworkLimitsRemainBoundedAndReset()
     {

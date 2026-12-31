@@ -138,7 +138,7 @@ jobs:
           report="$GITHUB_WORKSPACE/coverage.cobertura.xml"
           rm -f -- "$report"
           dotnet-coverage collect "dotnet test --project $TEST_PROJECT_FILE --configuration Debug --no-build" \
-            -f cobertura -o "$report"
+            --settings src/OpenWave.Tests/coverage.runsettings -f cobertura -o "$report"
 
       - name: Validate Cobertura report
         if: env.SONAR_ENABLED == 'true'

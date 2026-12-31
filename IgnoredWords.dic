@@ -80,6 +80,7 @@ Routable
 Runtimeconfig
 stderr
 subnets
+Teardown
 tmpfs
 Tooltip
 truecolor

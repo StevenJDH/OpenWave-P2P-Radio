@@ -168,23 +168,56 @@ public sealed class AudioRecorderIntegrationTests : IDisposable
         Assert.Empty(_root.EnumerateFiles());
     }
 
-    [Fact]
-    public async Task ConflictingDestinationPreservesBothTheExistingFileAndRecoverableAudio()
+    [Theory]
+    [InlineData(".wav")]
+    [InlineData(".m4a")]
+    public async Task ConflictingDestinationPreservesBothTheExistingFileAndRecoverableAudio(string extension)
     {
         var ct = TestContext.Current.CancellationToken;
         await RequireFfmpegAsync(ct);
-        string path = Path.Combine(_root.FullName, "recording.wav");
+        string path = Path.Combine(_root.FullName, "recording" + extension);
         await using var recorder = AudioRecorder.Start(path, _info);
 
         Assert.True(recorder.TryAppend(Tone()));
         await File.WriteAllTextAsync(path, "existing recording", ct);
-        await Assert.ThrowsAsync<IOException>(() => recorder.StopAsync(ct));
+        var error = await Assert.ThrowsAsync<IOException>(() => recorder.StopAsync(ct));
 
         Assert.Equal("existing recording", await File.ReadAllTextAsync(path, ct));
         Assert.False(File.Exists(path + ".openwave.json"));
-        var partial = Assert.Single(_root.EnumerateFiles("*.partial.wav"));
+        Assert.Empty(_root.EnumerateFiles("*.finalizing*"));
+        var partial = Assert.Single(_root.EnumerateFiles("*.partial" + extension));
 
-        Assert.Equal(Tone(), Assert.Single(await DecodeAsync(partial.FullName, ct)));
+        Assert.Contains(partial.FullName, error.Message);
+        var frames = await DecodeAsync(partial.FullName, ct);
+
+        if (extension == ".wav")
+        {
+            Assert.Equal(Tone(), Assert.Single(frames));
+        }
+        else
+        {
+            // The fragmented M4A must remain playable even when the final move failed.
+            Assert.Contains(frames, frame => Array.Exists(frame, sample => sample != 0));
+        }
+    }
+
+    [Fact]
+    public async Task MetadataSaveFailureKeepsTheCompletedRecordingPlayable()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await RequireFfmpegAsync(ct);
+        string path = Path.Combine(_root.FullName, "recording.wav");
+        var tone = Tone();
+        await using var recorder = AudioRecorder.Start(path, _info);
+
+        Assert.True(recorder.TryAppend(tone));
+        Directory.CreateDirectory(path + ".openwave.json");
+        var error = await Record.ExceptionAsync(() => recorder.StopAsync(ct));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.Message);
+        Assert.Equal(tone, Assert.Single(await DecodeAsync(path, ct)));
+        Assert.Empty(_root.EnumerateFiles("*.partial*"));
+        Assert.Empty(_root.EnumerateFiles("*.tmp"));
     }
 
     [Fact]

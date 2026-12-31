@@ -222,6 +222,81 @@ public sealed class DynamicRecastTests
     }
 
     [Fact]
+    public async Task EmptyDecodeSkipsTheTrackWithoutAnnouncingOrPlayingIt()
+    {
+        var diagnostics = new List<string>();
+        using var playback = new PlaylistPlaybackSession(
+            (_, _, _, _, _) => throw new InvalidOperationException("Empty track announced."),
+            (_, _) => throw new InvalidOperationException("Empty track played."),
+            null, null, diagnostics.Add, FakeMetadata, (_, _) => AsyncEnumerable.Empty<short[]>());
+
+        Assert.False(await playback.PlayAsync(new RecastTrack("empty.mp3"), 1, 1, TestContext.Current.CancellationToken));
+        Assert.Equal("Skipping audio file with no decoded samples: empty.mp3", Assert.Single(diagnostics));
+    }
+
+    [Fact]
+    public async Task DecoderErrorsSkipTheTrackButOutputErrorsReachTheCaller()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var diagnostics = new List<string>();
+        var outputError = new IOException("Output unavailable");
+        using var playback = new PlaylistPlaybackSession(
+            (_, _, _, _, _) => Task.CompletedTask, (_, _) => Task.FromException(outputError),
+            null, null, diagnostics.Add, FakeMetadata, FakeDecode);
+
+        Assert.False(await playback.PlayAsync(new RecastTrack("bad.mp3"), 1, 2, ct));
+        var error = await Assert.ThrowsAsync<IOException>(() => playback.PlayAsync(new RecastTrack("good.mp3"), 2, 2, ct));
+
+        Assert.Same(outputError, error);
+        Assert.Contains("Corrupt test file", Assert.Single(diagnostics), StringComparison.Ordinal);
+    }
+
+    [Theory(Timeout = 10000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StandbyFailureCancelsPendingWorkAndPreservesTheOriginalError(bool readingMetadata)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failure = new IOException("Standby output failed");
+        var metadata = new TaskCompletionSource<AudioTrackInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task? pending = null;
+        using var playback = new PlaylistPlaybackSession(
+            (_, _, _, _, _) => Task.CompletedTask, (_, _) => Task.CompletedTask,
+            null, (_, _) => Task.FromException(failure), null,
+            (track, token) =>
+            {
+                if (!readingMetadata)
+                {
+                    return FakeMetadata(track, token);
+                }
+
+                var read = metadata.Task.WaitAsync(token);
+                pending = read;
+                return read;
+            },
+            (_, token) =>
+            {
+                pending = Task.Delay(Timeout.Infinite, token);
+                return PendingFrames(pending);
+            });
+
+        // Start in standby so the test does not depend on the preparation grace period.
+        await playback.WaitAsync(Task.CompletedTask, "Waiting for audio", ct);
+        var error = await Assert.ThrowsAsync<IOException>(() => playback.PlayAsync(new RecastTrack("slow.mp3"), 1, 1, ct));
+
+        Assert.Same(failure, error);
+        Assert.NotNull(pending);
+        Assert.True(pending.IsCanceled);
+        Assert.False(ct.IsCancellationRequested);
+    }
+
+    private static async IAsyncEnumerable<short[]> PendingFrames(Task pending)
+    {
+        await pending;
+        yield break;
+    }
+
+    [Fact]
     public void SignedStandbyFlagsAndMetadataCannotBeChangedByRelays()
     {
         using var origin = StationIdentity.Create();

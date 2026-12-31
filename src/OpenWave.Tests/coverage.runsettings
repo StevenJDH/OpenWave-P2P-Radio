@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+    <DataCollectionRunSettings>
+        <DataCollectors>
+            <DataCollector friendlyName="Code Coverage">
+                <Configuration>
+                    <CodeCoverage>
+                        <Sources>
+                            <Exclude>
+                                <!-- Exclude generated sources under obj, including COM interop and ASP.NET Core request delegates. -->
+                                <Source>^(.*[\\/])?obj[\\/].*</Source>
+                            </Exclude>
+                        </Sources>
+                    </CodeCoverage>
+                </Configuration>
+            </DataCollector>
+        </DataCollectors>
+    </DataCollectionRunSettings>
+</RunSettings>

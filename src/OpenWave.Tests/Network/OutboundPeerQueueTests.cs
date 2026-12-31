@@ -67,6 +67,44 @@ public sealed class OutboundPeerQueueTests
     }
 
     [Fact]
+    public async Task ClearingPendingAudioPreservesTheCurrentSendAndAcceptsFreshFrames()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delivered = new ConcurrentQueue<byte>();
+        var drops = 0;
+        var queue = new OutboundPeerQueue(async (bytes, ct) =>
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            delivered.Enqueue(bytes.Span[0]);
+        }, callbacks: new OutboundPeerQueue.Callbacks(OnDrop: () => Interlocked.Increment(ref drops)),
+            timeProvider: new ManualTimeProvider());
+
+        try
+        {
+            Assert.True(queue.TryEnqueue(new byte[] { 1 }));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            Assert.True(queue.TryEnqueue(new byte[] { 2 }));
+            Assert.True(queue.TryEnqueue(new byte[] { 3 }));
+
+            queue.ClearPending();
+            Assert.Equal(2L, queue.DroppedPackets);
+            Assert.Equal(2, drops);
+
+            Assert.True(queue.TryEnqueue(new byte[] { 4 }));
+            release.TrySetResult();
+            await WaitUntilAsync(() => delivered.Count == 2);
+            Assert.Equal(new byte[] { 1, 4 }, delivered.ToArray());
+        }
+        finally
+        {
+            queue.Stop();
+            await queue.Completion;
+        }
+    }
+
+    [Fact]
     public async Task PerPeerBudgetDropsExcessDataWithoutBlocking()
     {
         var delivered = new ConcurrentQueue<byte>();
@@ -127,6 +165,40 @@ public sealed class OutboundPeerQueueTests
             await WaitUntilAsync(() => delivered.Count == 2);
             Assert.Equal(new byte[] { 1, 3 }, delivered.ToArray());
             Assert.Equal(1L, queue.DroppedPackets);
+        }
+        finally
+        {
+            queue.Stop();
+            await queue.Completion;
+        }
+    }
+
+    [Fact]
+    public async Task SuccessfulSendResetsConsecutiveSocketErrors()
+    {
+        var delivered = new ConcurrentQueue<byte>();
+        var queue = new OutboundPeerQueue((bytes, _) =>
+        {
+            if (bytes.Span[0] == 0)
+            {
+                return ValueTask.FromException(new SocketException((int)SocketError.NetworkUnreachable));
+            }
+
+            delivered.Enqueue(bytes.Span[0]);
+            return ValueTask.CompletedTask;
+        }, timeProvider: new ManualTimeProvider());
+
+        try
+        {
+            foreach (byte value in new byte[] { 0, 0, 1, 0, 0, 2 })
+            {
+                Assert.True(queue.TryEnqueue(new byte[] { value }));
+            }
+
+            await WaitUntilAsync(() => delivered.Count == 2 || queue.Completion.IsCompleted);
+            Assert.Equal(new byte[] { 1, 2 }, delivered.ToArray());
+            Assert.Equal(4L, queue.SendErrors);
+            Assert.False(queue.Completion.IsCompleted);
         }
         finally
         {

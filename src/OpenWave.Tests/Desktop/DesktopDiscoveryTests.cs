@@ -17,6 +17,7 @@
  */
 
 using OpenWave.Desktop.ViewModels;
+using OpenWave.Network.Directory;
 using OpenWave.Network.Discovery;
 using OpenWave.Protocol.Identity;
 using OpenWave.Tests.Discovery;
@@ -27,6 +28,84 @@ namespace OpenWave.Tests.Desktop;
 
 public sealed class DesktopDiscoveryTests
 {
+    [Fact]
+    public async Task LoadMoreKeepsTheCachedSelectionWhenListingsShiftAndStopsAtFourBatches()
+    {
+        await using var directory = await LoopbackDirectory.StartAsync();
+        await using var session = new DesktopSessionFixture();
+        var discover = session.Shell.Discover;
+        const int batchSize = DirectoryBrowseLimits.MaximumGroups;
+
+        using var boundary = StationIdentity.Create();
+        string boundaryName = $"Radio {batchSize:D3}";
+
+        directory.RegisterCaster(boundary, boundaryName);
+        foreach (var index in Enumerable.Range(1, 4 * batchSize).Where(index => index != batchSize))
+        {
+            using var station = StationIdentity.Create();
+
+            directory.RegisterCaster(station, $"Radio {index:D3}");
+        }
+
+        discover.PageSizeIndex = 2;
+        discover.DirectoryUrl = directory.Address.AbsoluteUri;
+        await ExecuteAsync(discover.ScanDirectoryCommand);
+        var stations = discover.Stations!.Cast<DiscoveryTreeItemViewModel>();
+        var selected = stations.Last();
+
+        Assert.Equal(boundary.StationId, selected.Group.StationId);
+        discover.SelectedStation = selected;
+        Assert.True(discover.CanLoadMoreDirectory);
+
+        // A new first result moves the last cached station onto the next directory page.
+        using var earlier = StationIdentity.Create();
+
+        directory.RegisterCaster(earlier, "Earlier");
+        directory.RegisterCaster(boundary, boundaryName, 43122);
+        await ExecuteAsync(discover.LoadMoreDirectoryCommand);
+        Assert.Same(selected, discover.SelectedStation);
+        Assert.Same(selected, stations.Last());
+        Assert.Equal(43120, Assert.Single(selected.Children).Endpoint!.Port);
+        discover.NextPageCommand.Execute(null);
+        Assert.Equal(batchSize - 1, stations.Count());
+        Assert.DoesNotContain(stations, item => item.Group.StationId == selected.Group.StationId);
+
+        await ExecuteAsync(discover.LoadMoreDirectoryCommand);
+        await ExecuteAsync(discover.LoadMoreDirectoryCommand);
+        Assert.False(discover.CanLoadMoreDirectory);
+        Assert.False(discover.ShowLoadMoreDirectory);
+        Assert.Contains("Result limit reached", discover.DiscoveryStatusText);
+    }
+
+    [Fact]
+    public async Task FreshDirectoryBrowseClearsTheTruncatedEndpointsWarning()
+    {
+        await using var directory = await LoopbackDirectory.StartAsync();
+        await using var session = new DesktopSessionFixture();
+        using var large = StationIdentity.Create();
+        using var small = StationIdentity.Create();
+        var discover = session.Shell.Discover;
+
+        for (var index = 0; index <= DirectoryBrowseLimits.MaximumEndpointsPerGroup; index++)
+        {
+            directory.RegisterCaster(large, "National", 43120 + index);
+        }
+
+        directory.RegisterCaster(small, "Local");
+        discover.DirectoryUrl = directory.Address.AbsoluteUri;
+        await ExecuteAsync(discover.ScanDirectoryCommand);
+        var stations = discover.Stations!.Cast<DiscoveryTreeItemViewModel>();
+        var group = Assert.Single(stations, item => item.Group.StationId == large.StationId);
+
+        Assert.Equal(DirectoryBrowseLimits.MaximumEndpointsPerGroup, group.Children.Count);
+        Assert.Contains("additional endpoints", discover.DiscoveryStatusText);
+
+        discover.SearchText = "Local";
+        await ExecuteAsync(discover.ScanDirectoryCommand);
+        Assert.Equal(small.StationId, Assert.Single(stations).Group.StationId);
+        Assert.DoesNotContain("additional endpoints", discover.DiscoveryStatusText);
+    }
+
     [Fact]
     public async Task LanScanGroupsRoutesFiltersPagesAndClearsAnInvisibleSelection()
     {

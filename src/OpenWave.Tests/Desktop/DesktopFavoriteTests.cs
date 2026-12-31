@@ -19,6 +19,7 @@
 using OpenWave.Desktop.ViewModels;
 using OpenWave.Discovery.Registration;
 using OpenWave.Network.Directory;
+using OpenWave.Network.Nodes;
 using OpenWave.Protocol.Identity;
 using OpenWave.Tests.Discovery;
 using Xunit;
@@ -29,6 +30,166 @@ namespace OpenWave.Tests.Desktop;
 
 public sealed class DesktopFavoriteTests
 {
+    [Fact]
+    public async Task FilteredBrowseRecoversAnUnavailableFavoriteWithoutChangingTheSearchResults()
+    {
+        await using var directory = await LoopbackDirectory.StartAsync();
+        await using var origin = new DesktopSessionFixture();
+        var station = origin.Shell.Station;
+
+        station.RegistrationDirectoryUrl = directory.Address.AbsoluteUri;
+        station.RegisterInDirectory = true;
+        await ExecuteAsync(origin.Shell.Caster.GoLiveCommand);
+        await origin.WaitUntilAsync(() => station.ShowRegistrationStatusCheck);
+        Assert.True(StationInvite.TryParse(station.Invitation, out var direct));
+        Assert.NotNull(direct);
+
+        // The saved Relay has no upstream. Only an exact directory lookup can find the Caster.
+        await using var relay = new RadioNode(direct, acceptReverseUplink: true);
+        await using var session = new DesktopSessionFixture();
+        var favorites = session.Shell.Favorites;
+        var discover = session.Shell.Discover;
+        var saved = direct with { Port = relay.Port };
+
+        relay.Start();
+        favorites.Invitation = saved.ToUri().ToString();
+        await ExecuteAsync(favorites.AddCommand);
+        var row = Assert.Single(favorites.Stations!.Cast<FavoriteStationRowViewModel>());
+
+        await ExecuteAsync(favorites.JoinFavoriteCommand, row);
+        Assert.Equal(FavoriteAvailability.Checking, row.Status);
+        Assert.Empty(row.Station.LastVerifiedInvite);
+
+        discover.DirectoryUrl = directory.Address.AbsoluteUri;
+        discover.SearchText = "No matching station";
+        await ExecuteAsync(discover.ScanDirectoryCommand);
+        await session.WaitUntilAsync(() => row.Status == FavoriteAvailability.Streaming && session.Audio.Audible > 0);
+
+        Assert.Empty(discover.Stations!.Cast<DiscoveryTreeItemViewModel>());
+        Assert.Equal("No matching station", discover.SearchText);
+        Assert.Contains($"{direct.Host}:{direct.Port}", session.Shell.PeerDetails);
+        Assert.Equal(saved.ToUri().ToString(), Assert.Single(session.Favorites.Load()).OriginalInvite);
+    }
+
+    [Fact]
+    public async Task PlaybackStartupFailureResetsTheFavoriteAndAllowsAnotherJoin()
+    {
+        await using var origin = new DesktopSessionFixture();
+        await using var session = new DesktopSessionFixture();
+        var favorites = session.Shell.Favorites;
+
+        await ExecuteAsync(origin.Shell.Caster.GoLiveCommand);
+        favorites.Invitation = origin.Shell.Station.Invitation;
+        await ExecuteAsync(favorites.AddCommand);
+        var row = Assert.Single(favorites.Stations!.Cast<FavoriteStationRowViewModel>());
+
+        session.Audio.Failures.Enqueue(new UnauthorizedAccessException("Device access denied."));
+        await ExecuteAsync(favorites.JoinFavoriteCommand, row);
+        Assert.Equal(FavoriteAvailability.Unknown, row.Status);
+        Assert.False(session.Shell.CanStopSession);
+        Assert.Contains("Device access denied", session.Shell.ConnectionStatus);
+
+        await ExecuteAsync(favorites.JoinFavoriteCommand, row);
+        await session.WaitUntilAsync(() => row.Status == FavoriteAvailability.Streaming && session.Audio.Audible > 0);
+        Assert.Single(session.Favorites.Load());
+    }
+
+    [Theory]
+    [InlineData("", "Test station")]
+    [InlineData("My preset", "My preset")]
+    public async Task RefreshLearnsTheDirectoryAndUpdatesOnlyGeneratedNames(string name, string expected)
+    {
+        await using var directory = await LoopbackDirectory.StartAsync();
+        await using var session = new DesktopSessionFixture();
+        using var station = StationIdentity.Create();
+        var favorites = session.Shell.Favorites;
+        var original = station.CreateInvite("127.0.0.1", 43121);
+
+        favorites.Invitation = original.ToUri().ToString();
+        favorites.StationName = name;
+        favorites.DirectoryUrl = string.Empty;
+        await ExecuteAsync(favorites.AddCommand);
+        directory.RegisterCaster(station, "Test station");
+        session.Shell.Discover.DirectoryUrl = directory.Address.AbsoluteUri;
+        favorites.IncludeLanScan = false;
+        await ExecuteAsync(favorites.RefreshCommand);
+
+        var stored = Assert.Single(session.Favorites.Load());
+        var row = Assert.Single(favorites.Stations!.Cast<FavoriteStationRowViewModel>());
+
+        Assert.Equal(expected, row.Name);
+        Assert.Equal(expected, stored.Name);
+        Assert.Equal(directory.Address.AbsoluteUri, stored.DirectoryUrl);
+        Assert.Equal(new[] { original, station.CreateInvite("127.0.0.1", 43120) }, stored.Candidates());
+        Assert.Empty(stored.LastVerifiedInvite);
+    }
+
+    [Fact]
+    public async Task FailedRefreshSaveLeavesRoutesUnchangedAndCanBeRetried()
+    {
+        await using var session = new DesktopSessionFixture();
+        using var station = StationIdentity.Create();
+        var favorites = session.Shell.Favorites;
+        var original = station.CreateInvite("127.0.0.1", 43120);
+        var moved = Listing(station, "caster", 43125);
+
+        favorites.Invitation = original.ToUri().ToString();
+        favorites.StationName = "Local radio";
+        await ExecuteAsync(favorites.AddCommand);
+        var row = Assert.Single(favorites.Stations!.Cast<FavoriteStationRowViewModel>());
+
+        session.Shell.Discover.DirectoryUrl = string.Empty;
+        session.Nearby.Add(moved);
+        favorites.IncludeLanScan = true;
+
+        // A directory at the destination prevents an atomic save on every supported OS.
+        string path = Path.Combine(session.Root, "favorites.json");
+
+        File.Move(path, path + ".bak");
+        Directory.CreateDirectory(path);
+        await ExecuteAsync(favorites.RefreshCommand);
+        Assert.Contains("Favorites refresh failed", favorites.FavoriteMessageText);
+        Assert.True(favorites.CanFavoriteRefresh);
+        Assert.Equal(original, Assert.Single(row.Station.Candidates()));
+
+        Directory.Delete(path);
+        File.Move(path + ".bak", path);
+        await ExecuteAsync(favorites.RefreshCommand);
+        Assert.Contains(moved.ToInvite(), row.Station.Candidates());
+        Assert.Contains(moved.ToInvite(), Assert.Single(session.Favorites.Load()).Candidates());
+    }
+
+    [Fact]
+    public async Task RemovingADiscoveredFavoritePreservesTheSelectedStationAndIgnoresStaleCommands()
+    {
+        await using var session = new DesktopSessionFixture();
+        using var first = StationIdentity.Create();
+        using var second = StationIdentity.Create();
+        var discover = session.Shell.Discover;
+        var favorites = session.Shell.Favorites;
+
+        session.Nearby.Add(Listing(first, "caster", 43120));
+        session.Nearby.Add(Listing(second, "caster", 43122));
+        await ExecuteAsync(discover.ScanLanCommand);
+        var groups = discover.Stations!.Cast<DiscoveryTreeItemViewModel>().ToArray();
+
+        discover.SelectedStation = groups[0];
+        await ExecuteAsync(discover.ToggleDiscoveredFavoriteCommand, groups[0]);
+        await ExecuteAsync(discover.ToggleDiscoveredFavoriteCommand, groups[1]);
+        var removed = favorites.Stations!.Cast<FavoriteStationRowViewModel>().Last();
+
+        await ExecuteAsync(discover.ToggleDiscoveredFavoriteCommand, groups[1]);
+        Assert.False(groups[1].IsFavorite);
+        Assert.True(groups[0].IsFavorite);
+        Assert.Same(groups[0], discover.SelectedStation);
+
+        session.Confirm = true;
+        await ExecuteAsync(favorites.RemoveFavoriteCommand, removed);
+        await ExecuteAsync(favorites.JoinFavoriteCommand, removed);
+        Assert.Empty(session.Audio.Attempts);
+        Assert.Equal(groups[0].Group.StationId, Assert.Single(session.Favorites.Load()).StationId);
+    }
+
     [Fact]
     public async Task ReadingAStationPreservesIdentityAndMergesRoutes()
     {
