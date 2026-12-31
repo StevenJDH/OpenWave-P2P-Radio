@@ -8,6 +8,8 @@ on:
       - 'site/**'
       - '!site/.gitignore'
       - '!site/_local/**'
+      - '!site/**/*.md'
+      - '!site/**/*.png'
       - '.github/workflows/gh-pages.yml'
   pull_request:
     branches:
@@ -16,6 +18,8 @@ on:
       - 'site/**'
       - '!site/.gitignore'
       - '!site/_local/**'
+      - '!site/**/*.md'
+      - '!site/**/*.png'
       - '.github/workflows/gh-pages.yml'
   workflow_dispatch:
     inputs:
