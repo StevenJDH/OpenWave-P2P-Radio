@@ -80,7 +80,8 @@ p { line-height: 1.55; }
 .page-note { width: min(100%, 540px); color: #97a8c4; font-size: 13px; text-align: center; margin: 0; }
 
 .home-card { min-width: 0; }
-.home-card .station-heading { padding-bottom: 22px; border-bottom: 1px solid #303c56; margin-bottom: 22px; }
+.home-card .station-heading { margin-bottom: 0; }
+#share, .home-card noscript p { margin-top: 22px; border-top: 1px solid #303c56; padding-top: 22px; }
 .repository-link { display: flex; flex: 0 0 auto; color: inherit; text-decoration: none; cursor: pointer; }
 .home-card h2 { margin: 0 0 5px; font-size: 21px; }
 .home-card .primary-action { margin-top: 24px; border: 0; font-family: inherit; cursor: pointer; }
