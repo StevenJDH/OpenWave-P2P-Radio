@@ -224,6 +224,7 @@ jobs:
           executable-name: ${{ env.DESKTOP_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
           archive-path: release-assets/${{ env.DESKTOP_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
@@ -236,6 +237,7 @@ jobs:
           executable-name: ${{ env.CASTER_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
           archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
@@ -248,6 +250,7 @@ jobs:
           executable-name: ${{ env.RELAY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
           archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
@@ -259,6 +262,7 @@ jobs:
           executable-name: ${{ env.DISCOVERY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
           archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
@@ -704,6 +708,7 @@ jobs:
           executable-name: ${{ env.CASTER_APP_NAME }}
           archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: ''
           additional-files: THIRD-PARTY-NOTICES.md
 
@@ -714,6 +719,7 @@ jobs:
           executable-name: ${{ env.RELAY_APP_NAME }}
           archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: ''
 
       - name: Create macOS Discovery release package
@@ -723,6 +729,7 @@ jobs:
           executable-name: ${{ env.DISCOVERY_APP_NAME }}
           archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
           include-dependencies: 'true'
+          optional-files: LICENSE
           exclude-patterns: ''
 
       - name: Display macOS release packages
