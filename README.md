@@ -126,8 +126,6 @@ OpenWave P2P Radio is a free and open-source platform for decentralized radio. S
     <td align="center">
       <a href="./screenshots/">More...</a>
     </td>
-    <td align="center">
-    </td>
   </tr>
 </table>
 
