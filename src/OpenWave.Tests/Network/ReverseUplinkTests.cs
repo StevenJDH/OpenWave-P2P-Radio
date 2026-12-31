@@ -34,105 +34,74 @@ public sealed class ReverseUplinkTests
     public async Task UnansweredRequestsRetryTheSameSessionThenRecoverWithAFreshHandshake(ReverseUplinkKind request)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        using var station = StationIdentity.Create();
-        await using var caster = new RadioNode(station);
-        using var relay = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        int port = ((IPEndPoint)relay.Client.LocalEndPoint!).Port;
-        var endpoint = new IPEndPoint(IPAddress.Loopback, caster.Port);
+        await using var session = new ReverseUplinkSession(ct);
+        var hello = await ReceiveControlAsync(session.Relay, ct);
 
-        caster.Start();
-        var uplink = caster.RunReverseUplinkAsync("127.0.0.1", port, stop.Token);
+        Assert.Equal(ReverseUplinkKind.Hello, hello.Kind);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            session.Caster.RunReverseUplinkAsync("127.0.0.1", session.RelayPort, ct));
+        var challenge = hello with { Kind = ReverseUplinkKind.Challenge, Challenge = Guid.NewGuid() };
+        var pending = hello;
 
-        try
+        if (request == ReverseUplinkKind.Proof)
         {
-            var hello = await ReceiveControlAsync(relay, ct);
+            await session.Relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(challenge), session.CasterEndpoint, ct);
+            pending = await ReceiveControlAsync(session.Relay, ct);
+            var stale = challenge with { Kind = ReverseUplinkKind.Ready, Challenge = Guid.NewGuid() };
 
-            Assert.Equal(ReverseUplinkKind.Hello, hello.Kind);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => caster.RunReverseUplinkAsync("127.0.0.1", port, ct));
-            var challenge = hello with { Kind = ReverseUplinkKind.Challenge, Challenge = Guid.NewGuid() };
-            var pending = hello;
-
-            if (request == ReverseUplinkKind.Proof)
-            {
-                await relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(challenge), endpoint, ct);
-                pending = await ReceiveControlAsync(relay, ct);
-                var stale = challenge with { Kind = ReverseUplinkKind.Ready, Challenge = Guid.NewGuid() };
-
-                await relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(stale), endpoint, ct);
-            }
-
-            Assert.Equal(request, pending.Kind);
-            Assert.Equal(pending, await ReceiveControlAsync(relay, ct));
-            Assert.Equal(pending, await ReceiveControlAsync(relay, ct));
-            var retry = await ReceiveControlAsync(relay, ct);
-
-            Assert.False(caster.ReverseUplinkConnected);
-            Assert.Equal(ReverseUplinkKind.Hello, retry.Kind);
-            Assert.NotEqual(hello.SessionId, retry.SessionId);
-
-            // A delayed challenge from the abandoned attempt must not complete the new handshake.
-            await relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(challenge), endpoint, ct);
-            await CompleteHandshakeAsync(relay, endpoint, retry, ct);
-            await WaitUntilAsync(() => caster.ReverseUplinkConnected, ct);
-        }
-        finally
-        {
-            await stop.CancelAsync();
-            await uplink.WaitAsync(ct);
+            await session.Relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(stale), session.CasterEndpoint, ct);
         }
 
-        Assert.False(caster.ReverseUplinkConnected);
-        Assert.Equal(ReverseUplinkKind.Close, (await ReceiveControlAsync(relay, ct)).Kind);
+        Assert.Equal(request, pending.Kind);
+        Assert.Equal(pending, await ReceiveControlAsync(session.Relay, ct));
+        Assert.Equal(pending, await ReceiveControlAsync(session.Relay, ct));
+        var retry = await ReceiveControlAsync(session.Relay, ct);
+
+        Assert.False(session.Caster.ReverseUplinkConnected);
+        Assert.Equal(ReverseUplinkKind.Hello, retry.Kind);
+        Assert.NotEqual(hello.SessionId, retry.SessionId);
+
+        // A delayed challenge from the abandoned attempt must not complete the new handshake.
+        await session.Relay.SendAsync(ReverseUplinkWire.EncodeUnsigned(challenge), session.CasterEndpoint, ct);
+        await CompleteHandshakeAsync(session.Relay, session.CasterEndpoint, retry, ct);
+        await WaitUntilAsync(() => session.Caster.ReverseUplinkConnected, ct);
+
+        await session.StopAsync();
+
+        Assert.False(session.Caster.ReverseUplinkConnected);
+        Assert.Equal(ReverseUplinkKind.Close, (await ReceiveControlAsync(session.Relay, ct)).Kind);
     }
 
     [Fact(Timeout = 25000)]
     public async Task LostHeartbeatAcknowledgementsCloseTheOldSessionBeforeReconnecting()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        using var station = StationIdentity.Create();
-        await using var caster = new RadioNode(station);
-        using var relay = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        int port = ((IPEndPoint)relay.Client.LocalEndPoint!).Port;
-        var endpoint = new IPEndPoint(IPAddress.Loopback, caster.Port);
+        await using var session = new ReverseUplinkSession(ct);
+        var hello = await ReceiveControlAsync(session.Relay, ct);
+        var challenge = await CompleteHandshakeAsync(session.Relay, session.CasterEndpoint, hello, ct);
 
-        caster.Start();
-        var uplink = caster.RunReverseUplinkAsync("127.0.0.1", port, stop.Token);
+        await WaitUntilAsync(() => session.Caster.ReverseUplinkConnected, ct);
+        var frame = await ReceiveControlAsync(session.Relay, ct);
+        ulong last = 0;
 
-        try
+        while (frame.Kind == ReverseUplinkKind.KeepAlive)
         {
-            var hello = await ReceiveControlAsync(relay, ct);
-            var challenge = await CompleteHandshakeAsync(relay, endpoint, hello, ct);
-
-            await WaitUntilAsync(() => caster.ReverseUplinkConnected, ct);
-            var frame = await ReceiveControlAsync(relay, ct);
-            ulong last = 0;
-
-            while (frame.Kind == ReverseUplinkKind.KeepAlive)
-            {
-                Assert.Equal(hello.SessionId, frame.SessionId);
-                Assert.True(frame.Counter > last);
-                last = frame.Counter;
-                frame = await ReceiveControlAsync(relay, ct);
-            }
-
-            Assert.True(last > 0);
-            Assert.Equal(ReverseUplinkKind.Close, frame.Kind);
             Assert.Equal(hello.SessionId, frame.SessionId);
-            Assert.Equal(challenge, frame.Challenge);
             Assert.True(frame.Counter > last);
-            var next = await ReceiveControlAsync(relay, ct);
+            last = frame.Counter;
+            frame = await ReceiveControlAsync(session.Relay, ct);
+        }
 
-            Assert.Equal(ReverseUplinkKind.Hello, next.Kind);
-            Assert.NotEqual(hello.SessionId, next.SessionId);
-            Assert.False(caster.ReverseUplinkConnected);
-        }
-        finally
-        {
-            await stop.CancelAsync();
-            await uplink.WaitAsync(ct);
-        }
+        Assert.True(last > 0);
+        Assert.Equal(ReverseUplinkKind.Close, frame.Kind);
+        Assert.Equal(hello.SessionId, frame.SessionId);
+        Assert.Equal(challenge, frame.Challenge);
+        Assert.True(frame.Counter > last);
+        var next = await ReceiveControlAsync(session.Relay, ct);
+
+        Assert.Equal(ReverseUplinkKind.Hello, next.Kind);
+        Assert.NotEqual(hello.SessionId, next.SessionId);
+        Assert.False(session.Caster.ReverseUplinkConnected);
     }
 
     private static async Task<Guid> CompleteHandshakeAsync(UdpClient relay, IPEndPoint endpoint,
@@ -368,6 +337,63 @@ public sealed class ReverseUplinkTests
         while (!predicate())
         {
             await Task.Delay(20, timeout.Token);
+        }
+    }
+
+    private sealed class ReverseUplinkSession : IAsyncDisposable
+    {
+        private readonly StationIdentity _station = StationIdentity.Create();
+        private readonly CancellationTokenSource _stop;
+        private readonly CancellationToken _testToken;
+        private readonly Task _uplink;
+
+        public RadioNode Caster { get; }
+        public UdpClient Relay { get; }
+        public int RelayPort => ((IPEndPoint)Relay.Client.LocalEndPoint!).Port;
+        public IPEndPoint CasterEndpoint { get; }
+
+        public ReverseUplinkSession(CancellationToken ct)
+        {
+            _testToken = ct;
+            _stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+            try
+            {
+                Relay = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+                Caster = new RadioNode(_station);
+            }
+            catch
+            {
+                Relay?.Dispose();
+                _station.Dispose();
+                _stop.Dispose();
+                throw;
+            }
+
+            CasterEndpoint = new IPEndPoint(IPAddress.Loopback, Caster.Port);
+
+            Caster.Start();
+            _uplink = Caster.RunReverseUplinkAsync("127.0.0.1", RelayPort, _stop.Token);
+        }
+
+        public async Task StopAsync()
+        {
+            await _stop.CancelAsync();
+            await _uplink.WaitAsync(_testToken);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            using (_stop)
+            using (_station)
+            await using (Caster)
+            using (Relay)
+            {
+                if (!_uplink.IsCompletedSuccessfully)
+                {
+                    await StopAsync();
+                }
+            }
         }
     }
 }
