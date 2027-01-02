@@ -4,7 +4,7 @@ OpenWave P2P Radio combines Caster and Tuner in a single desktop application for
 
 ## Starting the application
 
-Extract the native release for the operating system and architecture. Run `openwave-p2p-radio.exe` on Windows, `./openwave-p2p-radio` on Linux, or open `OpenWave P2P Radio.app` on macOS. Published packages include the native audio runtime. Separate instances can run on the same computer, allowing local listening while another instance broadcasts.
+Extract the release ZIP for the operating system and architecture. From the `OpenWave P2P Radio` folder, run `openwave-p2p-radio.exe` on Windows or `./openwave-p2p-radio` on Linux. On macOS, open the universal DMG at the root of the extracted ZIP and drag `OpenWave P2P Radio.app` to the Applications folder as shown in the DMG window. Published packages include the native audio runtime. Separate instances can run on the same computer, allowing local listening while another instance broadcasts.
 
 ## Broadcasting and listening
 

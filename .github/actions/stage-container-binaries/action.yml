@@ -23,8 +23,13 @@ inputs:
     required: true
 
   artifact-prefix:
-    description: 'Artifact folder prefix preceding RID, e.g. myapp-. '
+    description: 'Artifact folder or ZIP filename prefix, e.g. myapp-.'
     required: true
+
+  application-directory:
+    description: Top-level application directory to extract from each ZIP archive. Leave empty to use individual TAR.GZ archives.
+    required: false
+    default: ''
 
   executable-name:
     description: Linux executable filename.
@@ -47,6 +52,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         INPUT_ARTIFACT_DIRECTORY: ${{ inputs.artifact-directory }}
         INPUT_ARTIFACT_PREFIX: ${{ inputs.artifact-prefix }}
+        INPUT_APPLICATION_DIRECTORY: ${{ inputs.application-directory }}
         INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}

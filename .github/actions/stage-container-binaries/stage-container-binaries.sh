@@ -45,11 +45,15 @@ fail() {
 name="$INPUT_EXECUTABLE_NAME"
 version="$INPUT_VERSION"
 prefix="$INPUT_ARTIFACT_PREFIX"
+folder="${INPUT_APPLICATION_DIRECTORY:-}"
 
 for value in "$name" "$version"; do
   [[ "$value" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || fail 'Invalid executable name or version.'
 done
 [[ "$prefix" =~ ^[a-zA-Z0-9._-]+$ && "$prefix" != . && "$prefix" != .. ]] || fail 'Invalid artifact prefix.'
+if [[ -n "$folder" && ! "$folder" =~ ^[a-zA-Z0-9][a-zA-Z0-9._\ -]*$ ]]; then
+  fail 'Invalid application directory.'
+fi
 
 artifacts="$(cd "$INPUT_ARTIFACT_DIRECTORY" && pwd -P)"
 [[ -n "$INPUT_OUTPUT_DIRECTORY" && ! -L "$INPUT_OUTPUT_DIRECTORY" ]] || fail 'Invalid output directory.'
@@ -84,11 +88,19 @@ for rid in linux-x64 linux-arm64; do
       ;;
   esac
 
-  archive="$artifacts/$prefix$rid/$name-$version-$rid.tar.gz"
-  [[ -f "$archive" ]] || fail "Missing archive: $archive"
-  mkdir "$stage/$arch"
-  # The archive is produced by a trusted caller's build job, not arbitrary downloads.
-  tar -xzf "$archive" -C "$stage/$arch" --no-same-owner --no-same-permissions
+  # Both layouts come from the caller's trusted build jobs.
+  if [[ -n "$folder" ]]; then
+    archive="$artifacts/$prefix$version-$rid.zip"
+    [[ -f "$archive" ]] || fail "Missing archive: $archive"
+    unzip -q "$archive" "$folder/*" -d "$stage/$rid"
+    mv "$stage/$rid/$folder" "$stage/$arch"
+    rmdir "$stage/$rid"
+  else
+    archive="$artifacts/$prefix$rid/$name-$version-$rid.tar.gz"
+    [[ -f "$archive" ]] || fail "Missing archive: $archive"
+    mkdir "$stage/$arch"
+    tar -xzf "$archive" -C "$stage/$arch" --no-same-owner --no-same-permissions
+  fi
 
   binary="$stage/$arch/$name"
   [[ -f "$binary" && ! -L "$binary" ]] || fail "Missing executable: $binary"

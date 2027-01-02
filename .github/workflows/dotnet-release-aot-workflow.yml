@@ -38,7 +38,11 @@ env:
   CASTER_PROJECT_FILE: src/OpenWave.Caster/OpenWave.Caster.csproj
   RELAY_PROJECT_FILE: src/OpenWave.Relay/OpenWave.Relay.csproj
   DISCOVERY_PROJECT_FILE: src/OpenWave.Discovery/OpenWave.Discovery.csproj
-  MACOS_APP_NAME: OpenWave P2P Radio
+  DESKTOP_PACKAGE_DIRECTORY: &desktop_name OpenWave P2P Radio
+  CASTER_PACKAGE_DIRECTORY: Caster
+  RELAY_PACKAGE_DIRECTORY: Relay
+  DISCOVERY_PACKAGE_DIRECTORY: Discovery
+  MACOS_APP_NAME: *desktop_name
   MACOS_BUNDLE_ID: io.github.stevenjdh.openwave-p2p-radio
   MACOS_ICON_FILE: src/OpenWave.Desktop/Assets/OpenWave.icns
 
@@ -132,6 +136,7 @@ jobs:
       CASTER_APP_NAME: ${{ needs.prepare.outputs.caster_app_name }}
       RELAY_APP_NAME: ${{ needs.prepare.outputs.relay_app_name }}
       DISCOVERY_APP_NAME: ${{ needs.prepare.outputs.discovery_app_name }}
+      PACKAGE_NAME: openwave-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.zip
 
     steps:
       - name: Checkout
@@ -215,14 +220,14 @@ jobs:
           retention-days: 1
 
       # ----------------------------------------------------------
-      # Package the complete publish output for each application.
+      # Stage the complete publish output for each application.
       # ----------------------------------------------------------
-      - name: Create Desktop release package
+      - name: Stage Desktop release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/Desktop/${{ matrix.rid }}
           executable-name: ${{ env.DESKTOP_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
-          archive-path: release-assets/${{ env.DESKTOP_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          output-directory: release-assets/${{ env.DESKTOP_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: |-
@@ -230,12 +235,12 @@ jobs:
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
           additional-files: THIRD-PARTY-NOTICES.md
 
-      - name: Create Caster release package
+      - name: Stage Caster release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/Caster/${{ matrix.rid }}
           executable-name: ${{ env.CASTER_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
-          archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          output-directory: release-assets/${{ env.CASTER_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: |-
@@ -243,35 +248,40 @@ jobs:
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
           additional-files: THIRD-PARTY-NOTICES.md
 
-      - name: Create Relay release package
+      - name: Stage Relay release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/Relay/${{ matrix.rid }}
           executable-name: ${{ env.RELAY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
-          archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          output-directory: release-assets/${{ env.RELAY_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
 
-      - name: Create Discovery release package
+      - name: Stage Discovery release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/Discovery/${{ matrix.rid }}
           executable-name: ${{ env.DISCOVERY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
-          archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          output-directory: release-assets/${{ env.DISCOVERY_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: |-
             *.pdb
             ${{ matrix.os == 'linux' && '*.dbg' || '' }}
 
-      - name: Upload release packages
+      - name: Create platform release package
+        shell: pwsh
+        run: |
+          [IO.Compression.ZipFile]::CreateFromDirectory('release-assets', $env:PACKAGE_NAME)
+
+      - name: Upload release package
         uses: actions/upload-artifact@v7
         with:
-          name: openwave-${{ matrix.rid }}
-          path: release-assets/*
+          path: ${{ env.PACKAGE_NAME }}
+          archive: false
           if-no-files-found: error
           retention-days: 1
 
@@ -287,6 +297,7 @@ jobs:
       CASTER_APP_NAME: ${{ needs.prepare.outputs.caster_app_name }}
       RELAY_APP_NAME: ${{ needs.prepare.outputs.relay_app_name }}
       DISCOVERY_APP_NAME: ${{ needs.prepare.outputs.discovery_app_name }}
+      PACKAGE_NAME: openwave-${{ needs.prepare.outputs.version }}-macos-universal.zip
 
     steps:
       - name: Checkout
@@ -683,7 +694,7 @@ jobs:
           executable-name: ${{ env.DISCOVERY_APP_NAME }}
 
       # ----------------------------------------------------------
-      # Package the .app and universal headless applications.
+      # Stage the DMG and universal headless applications.
       # ----------------------------------------------------------
       - name: Create macOS Desktop release package
         uses: ./.github/actions/package-macos-dmg
@@ -701,47 +712,47 @@ jobs:
           install-tools: 'true'
           require-signature: 'true'
 
-      - name: Create macOS Caster release package
+      - name: Stage macOS Caster release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/macos-universal/Caster
           executable-name: ${{ env.CASTER_APP_NAME }}
-          archive-path: release-assets/${{ env.CASTER_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          output-directory: release-assets/${{ env.CASTER_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: ''
           additional-files: THIRD-PARTY-NOTICES.md
 
-      - name: Create macOS Relay release package
+      - name: Stage macOS Relay release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/macos-universal/Relay
           executable-name: ${{ env.RELAY_APP_NAME }}
-          archive-path: release-assets/${{ env.RELAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          output-directory: release-assets/${{ env.RELAY_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: ''
 
-      - name: Create macOS Discovery release package
+      - name: Stage macOS Discovery release files
         uses: ./.github/actions/package-binaries
         with:
           source-directory: publish/macos-universal/Discovery
           executable-name: ${{ env.DISCOVERY_APP_NAME }}
-          archive-path: release-assets/${{ env.DISCOVERY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          output-directory: release-assets/${{ env.DISCOVERY_PACKAGE_DIRECTORY }}
           include-dependencies: 'true'
           optional-files: LICENSE
           exclude-patterns: ''
 
-      - name: Display macOS release packages
-        shell: bash
+      - name: Create macOS release package
+        shell: pwsh
         run: |
-          ls -lh release-assets/*
+          [IO.Compression.ZipFile]::CreateFromDirectory('release-assets', $env:PACKAGE_NAME)
 
-      - name: Upload macOS release packages
+      - name: Upload macOS release package
         uses: actions/upload-artifact@v7
         with:
-          name: openwave-macos-universal
-          path: release-assets/*
+          path: ${{ env.PACKAGE_NAME }}
+          archive: false
           if-no-files-found: error
           retention-days: 1
 
@@ -776,15 +787,17 @@ jobs:
       - name: Download Linux Native AOT packages
         uses: actions/download-artifact@v8
         with:
-          pattern: openwave-linux-*
+          pattern: openwave-${{ env.RELEASE_VERSION }}-linux-*.zip
           path: docker-artifacts
-          merge-multiple: false
+          merge-multiple: true
+          skip-decompress: true
 
       - name: Stage AOT Binaries for Docker
         uses: ./.github/actions/stage-container-binaries
         with:
           artifact-directory: docker-artifacts
           artifact-prefix: openwave-
+          application-directory: ${{ env.DISCOVERY_PACKAGE_DIRECTORY }}
           executable-name: ${{ env.DISCOVERY_APP_NAME }}
           version: ${{ env.RELEASE_VERSION }}
           output-directory: src/OpenWave.Discovery/publish
@@ -831,15 +844,17 @@ jobs:
       - name: Download Linux Native AOT packages
         uses: actions/download-artifact@v8
         with:
-          pattern: openwave-linux-*
+          pattern: openwave-${{ env.RELEASE_VERSION }}-linux-*.zip
           path: docker-artifacts
-          merge-multiple: false
+          merge-multiple: true
+          skip-decompress: true
 
       - name: Stage AOT Binaries for Docker
         uses: ./.github/actions/stage-container-binaries
         with:
           artifact-directory: docker-artifacts
           artifact-prefix: openwave-
+          application-directory: ${{ env.RELAY_PACKAGE_DIRECTORY }}
           executable-name: ${{ env.RELAY_APP_NAME }}
           version: ${{ env.RELEASE_VERSION }}
           output-directory: src/OpenWave.Relay/publish
@@ -886,15 +901,17 @@ jobs:
       - name: Download Linux Native AOT packages
         uses: actions/download-artifact@v8
         with:
-          pattern: openwave-linux-*
+          pattern: openwave-${{ env.RELEASE_VERSION }}-linux-*.zip
           path: docker-artifacts
-          merge-multiple: false
+          merge-multiple: true
+          skip-decompress: true
 
       - name: Stage AOT Binaries for Docker
         uses: ./.github/actions/stage-container-binaries
         with:
           artifact-directory: docker-artifacts
           artifact-prefix: openwave-
+          application-directory: ${{ env.CASTER_PACKAGE_DIRECTORY }}
           executable-name: ${{ env.CASTER_APP_NAME }}
           version: ${{ env.RELEASE_VERSION }}
           output-directory: src/OpenWave.Caster/publish
@@ -993,18 +1010,27 @@ jobs:
       - name: Download release packages
         uses: actions/download-artifact@v8
         with:
-          pattern: openwave-*
+          pattern: 'openwave-${{ needs.prepare.outputs.version }}-{win-*,linux-*,macos-universal}.zip'
           path: dist
           merge-multiple: true
+          skip-decompress: true
 
-      - name: Display release packages
+      - name: Download FFmpeg corresponding source
+        uses: actions/download-artifact@v8
+        with:
+          name: openwave-ffmpeg-source
+          path: dist
+
+      - name: Verify platform release packages
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          ls -lah dist
-          if ! compgen -G 'dist/openwave-*' >/dev/null; then
-            echo '::error::No release packages were downloaded.'
-            exit 1
-          fi
+          set -euo pipefail
+          cd dist
+          for platform in win-x64 win-arm64 linux-x64 linux-arm64 macos-universal; do
+            unzip -tq "openwave-${RELEASE_VERSION}-$platform.zip"
+          done
 
       - name: Verify FFmpeg corresponding-source asset
         shell: bash

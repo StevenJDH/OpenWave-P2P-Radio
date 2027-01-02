@@ -24,13 +24,13 @@ The optional fourth version component sets `AssemblyVersion`/`FileVersion` witho
 
 ## Native AOT matrix
 
-| Operating system | Native builds | Artifact format |
+| Operating system | Native builds | Platform ZIPs |
 |---|---|---|
-| Windows | `win-x64`, `win-arm64` | ZIP |
-| Linux | `linux-x64`, `linux-arm64` | tar.gz |
-| macOS | `osx-x64`, `osx-arm64` | Universal DMG (Desktop), tar.gz (headless) |
+| Windows | `win-x64`, `win-arm64` | One per architecture |
+| Linux | `linux-x64`, `linux-arm64` | One per architecture |
+| macOS | `osx-x64`, `osx-arm64` | One universal ZIP (`macos-universal`) |
 
-Windows and Linux have separate Desktop, Caster, Relay, and Discovery archives for each RID. macOS has one universal package per application. FFmpeg is built and smoke-tested on the same runners as RNNoise. The `macos-latest` Apple Silicon job builds and tests ARM64 and Intel (via Rosetta), then uses the `merge-ffmpeg-macos-universal` composite action to produce a shared universal runtime before signing. A separate aggregation job combines six verified RID source inputs into one `openwave-ffmpeg-source-<version>.tar.gz` asset, including in artifacts-only mode. Identical source files are stored once, while architecture-specific files and build records are retained separately. The release job requires the consolidated asset and includes all release assets in `SHA256SUMS.txt`. Native AOT requires the SDK, native compilers, and platform-compatible native dependencies. Linux prerequisites include native AOT and FFmpeg build utilities. The consolidated six-RID source asset is published with stable and preview [GitHub Releases](https://github.com/StevenJDH/OpenWave-P2P-Radio/releases). Retain the matching source asset for every distributed version. Some runner architectures may require compatible GitHub plan entitlements.
+All three release modes upload five packages named `openwave-<version>-<platform>.zip` to GitHub Actions. Each ZIP contains `Caster`, `Relay`, and `Discovery` folders. Windows and Linux packages also include the `OpenWave P2P Radio` folder, while the macOS package contains the universal DMG at the root of the ZIP. Stable and preview [GitHub Releases](https://github.com/StevenJDH/OpenWave-P2P-Radio/releases) publish the same ZIPs without repackaging. FFmpeg is built and smoke-tested on the same runners as RNNoise. The `macos-latest` Apple Silicon job builds and tests ARM64 and Intel (via Rosetta), then uses the `merge-ffmpeg-macos-universal` composite action to produce a shared universal runtime before signing. A separate aggregation job combines six verified RID source inputs into one `openwave-ffmpeg-source-<version>.tar.gz` asset, including in artifacts-only mode. Identical source files are stored once, while architecture-specific files and build records are retained separately. `SHA256SUMS.txt` lists the checksums for the five ZIPs and the separate FFmpeg source archive. Source assets are retained for every distributed version. Native AOT requires the SDK, native compilers, and platform-compatible native dependencies. Linux prerequisites include native AOT and FFmpeg build utilities. Some runner architectures may require compatible GitHub plan entitlements.
 
 The .NET 10 `global.json` selects Microsoft.Testing.Platform. Its settings and the `src/OpenWave.Tests/` path are respected by both workflows.
 
@@ -53,7 +53,7 @@ The workflow verifies universal architectures, signs the nested helper before si
 
 ## Container publication
 
-After staging the Caster AOT archives, the release workflow calls `verify-ffmpeg-runtime` separately for Linux x64 and ARM64 before invoking `publish-container`. The latter checks the Dockerfile and builds the images. See [FFmpeg Runtime Verification](FFMPEG-BUILD.md#runtime-verification) for the shared validation logic.
+Each container job extracts its application folder from both Linux ZIPs and checks the executable architecture. The Caster job calls `verify-ffmpeg-runtime` separately for Linux x64 and ARM64 before invoking `publish-container`. The latter checks the Dockerfile and builds the images. See [FFmpeg Runtime Verification](FFMPEG-BUILD.md#runtime-verification) for the shared validation logic.
 
 The local `publish-container` action publishes a multi-platform index and creates architecture-specific aliases from its immutable digest. The alias script checks both manifest digests without duplicating layers. A publishing failure does not roll back tags already pushed. Reserve branch names ending in `-amd64` or `-arm64` for architecture aliases. Do not remove untagged manifests referenced by retained indexes. Release tags are the unsuffixed resolved version, while preview container tags include `-preview`. Stable and preview releases require distinct Git tags.
 
